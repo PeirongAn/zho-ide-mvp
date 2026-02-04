@@ -1,0 +1,19 @@
+{
+	"FileVersion": 3,
+	"EngineAssociation": "5.3",
+	"Category": "",
+	"Description": "Zho IDE UE5 Client - 态势感知可视化",
+	"Modules": [
+		{
+			"Name": "ZhoClient",
+			"Type": "Runtime",
+			"LoadingPhase": "Default"
+		}
+	],
+	"Plugins": [
+		{
+			"Name": "WebSocketsLibrary",
+			"Enabled": true
+		}
+	]
+}

@@ -1,0 +1,102 @@
+.node-panel {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    padding: 10px;
+    font-family: var(--theia-ui-font-family);
+    font-size: var(--theia-ui-font-size1);
+    color: var(--theia-foreground);
+    background-color: var(--theia-editor-background);
+}
+
+.node-panel-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--theia-panel-border);
+    margin-bottom: 10px;
+}
+
+.node-panel-header h3 {
+    margin: 0;
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.node-count {
+    font-size: 12px;
+    color: var(--theia-descriptionForeground);
+}
+
+.node-list {
+    flex: 1;
+    overflow-y: auto;
+}
+
+.node-list-placeholder {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 100px;
+    color: var(--theia-descriptionForeground);
+    font-style: italic;
+}
+
+.node-item {
+    display: flex;
+    align-items: center;
+    padding: 8px 10px;
+    border-bottom: 1px solid var(--theia-panel-border);
+    cursor: pointer;
+    transition: background-color 0.15s ease;
+}
+
+.node-item:hover {
+    background-color: var(--theia-list-hoverBackground);
+}
+
+.node-item.selected {
+    background-color: var(--theia-list-activeSelectionBackground);
+    color: var(--theia-list-activeSelectionForeground);
+}
+
+.status-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    margin-right: 10px;
+    flex-shrink: 0;
+}
+
+.node-item.online .status-dot {
+    background-color: #4caf50;
+    box-shadow: 0 0 4px #4caf50;
+}
+
+.node-item.offline .status-dot {
+    background-color: #f44336;
+}
+
+.node-name {
+    flex: 1;
+    font-weight: 500;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.node-type {
+    font-size: 11px;
+    padding: 2px 6px;
+    border-radius: 3px;
+    background-color: var(--theia-badge-background);
+    color: var(--theia-badge-foreground);
+    margin-left: 8px;
+}
+
+.heartbeat {
+    font-size: 11px;
+    color: var(--theia-descriptionForeground);
+    margin-left: 10px;
+}

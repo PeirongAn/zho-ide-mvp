@@ -1,0 +1,92 @@
+syntax = "proto3";
+package zho;
+
+// 心跳消息
+message Heartbeat {
+    string node_id = 1;
+    int64 timestamp = 2;
+}
+
+// 节点状态
+message NodeStatus {
+    string node_id = 1;
+    string node_type = 2;
+    bool online = 3;
+    int64 last_heartbeat = 4;
+    repeated string capabilities = 5;
+}
+
+// UI 通知消息
+message UINotify {
+    string msg = 1;
+    int32 level = 2;  // 0=info, 1=warning, 2=error
+    int64 timestamp = 3;
+}
+
+// 节点注册请求
+message RegisterRequest {
+    string node_id = 1;
+    string node_type = 2;
+    repeated string capabilities = 3;
+}
+
+// 节点注册响应
+message RegisterResponse {
+    bool success = 1;
+    string message = 2;
+}
+
+// 节点列表请求
+message NodeListRequest {
+    string filter = 1;  // 可选的节点类型过滤
+}
+
+// 节点列表响应
+message NodeListResponse {
+    repeated NodeStatus nodes = 1;
+}
+
+// 任务状态
+enum TaskState {
+    TASK_PENDING = 0;
+    TASK_RUNNING = 1;
+    TASK_SUCCESS = 2;
+    TASK_FAILED = 3;
+    TASK_CANCELLED = 4;
+}
+
+// 任务信息
+message TaskInfo {
+    string task_id = 1;
+    string task_name = 2;
+    string node_id = 3;
+    TaskState state = 4;
+    int64 created_at = 5;
+    int64 started_at = 6;
+    int64 finished_at = 7;
+    string error_msg = 8;
+}
+
+// 任务执行请求
+message TaskExecuteRequest {
+    string task_id = 1;
+    string task_name = 2;
+    string target_node_id = 3;
+    map<string, string> parameters = 4;
+}
+
+// 任务执行响应
+message TaskExecuteResponse {
+    bool success = 1;
+    string task_id = 2;
+    string message = 3;
+}
+
+// 日志消息
+message LogMessage {
+    string node_id = 1;
+    int32 level = 2;  // 0=debug, 1=info, 2=warn, 3=error
+    string message = 3;
+    int64 timestamp = 4;
+    string source = 5;
+}

@@ -1,0 +1,126 @@
+/* AI Config Widget Styles */
+
+.ai-config-container {
+    padding: 16px;
+    color: #ccc;
+    font-size: 13px;
+}
+
+.ai-config-container h3 {
+    margin: 0 0 16px 0;
+    font-size: 14px;
+    font-weight: 600;
+    color: #fff;
+}
+
+.config-section {
+    margin-bottom: 16px;
+}
+
+.config-section label {
+    display: block;
+    margin-bottom: 6px;
+    font-weight: 500;
+    color: #bbb;
+}
+
+.config-section select,
+.config-section input[type="text"],
+.config-section input[type="password"] {
+    width: 100%;
+    padding: 8px 10px;
+    border: 1px solid #3c3c3c;
+    border-radius: 4px;
+    background: #2d2d2d;
+    color: #ccc;
+    font-size: 13px;
+}
+
+.config-section select:focus,
+.config-section input:focus {
+    outline: none;
+    border-color: #0e639c;
+}
+
+.config-section .hint {
+    display: block;
+    margin-top: 4px;
+    font-size: 11px;
+    color: #888;
+}
+
+.config-actions {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin: 20px 0;
+}
+
+.config-actions .test-btn {
+    padding: 8px 16px;
+    border: none;
+    border-radius: 4px;
+    background: #0e639c;
+    color: white;
+    font-size: 13px;
+    cursor: pointer;
+    transition: background 0.2s;
+}
+
+.config-actions .test-btn:hover {
+    background: #1177bb;
+}
+
+.config-actions .test-btn:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+.config-actions .status {
+    font-size: 12px;
+}
+
+.config-actions .status.connected {
+    color: #4ec9b0;
+}
+
+.config-actions .status.disconnected {
+    color: #f48771;
+}
+
+.config-actions .status.checking {
+    color: #dcdcaa;
+}
+
+.config-section.info {
+    margin-top: 24px;
+    padding: 12px;
+    background: #252526;
+    border-radius: 6px;
+    border: 1px solid #3c3c3c;
+}
+
+.config-section.info h4 {
+    margin: 0 0 12px 0;
+    font-size: 13px;
+    font-weight: 500;
+    color: #ccc;
+}
+
+.config-section.info ol {
+    margin: 0;
+    padding-left: 20px;
+}
+
+.config-section.info li {
+    margin-bottom: 6px;
+    line-height: 1.5;
+}
+
+.config-section.info code {
+    background: #333;
+    padding: 2px 6px;
+    border-radius: 3px;
+    font-family: 'Consolas', monospace;
+    font-size: 12px;
+}

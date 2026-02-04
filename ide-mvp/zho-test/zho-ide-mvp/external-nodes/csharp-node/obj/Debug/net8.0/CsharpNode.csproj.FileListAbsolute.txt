@@ -1,0 +1,15 @@
+D:\codes\zho-test\zho-ide-mvp\external-nodes\csharp-node\bin\Debug\net8.0\CsharpNode.exe
+D:\codes\zho-test\zho-ide-mvp\external-nodes\csharp-node\bin\Debug\net8.0\CsharpNode.deps.json
+D:\codes\zho-test\zho-ide-mvp\external-nodes\csharp-node\bin\Debug\net8.0\CsharpNode.runtimeconfig.json
+D:\codes\zho-test\zho-ide-mvp\external-nodes\csharp-node\bin\Debug\net8.0\CsharpNode.dll
+D:\codes\zho-test\zho-ide-mvp\external-nodes\csharp-node\bin\Debug\net8.0\CsharpNode.pdb
+D:\codes\zho-test\zho-ide-mvp\external-nodes\csharp-node\obj\Debug\net8.0\CsharpNode.GeneratedMSBuildEditorConfig.editorconfig
+D:\codes\zho-test\zho-ide-mvp\external-nodes\csharp-node\obj\Debug\net8.0\CsharpNode.AssemblyInfoInputs.cache
+D:\codes\zho-test\zho-ide-mvp\external-nodes\csharp-node\obj\Debug\net8.0\CsharpNode.AssemblyInfo.cs
+D:\codes\zho-test\zho-ide-mvp\external-nodes\csharp-node\obj\Debug\net8.0\CsharpNode.csproj.CoreCompileInputs.cache
+D:\codes\zho-test\zho-ide-mvp\external-nodes\csharp-node\obj\Debug\net8.0\CsharpNode.sourcelink.json
+D:\codes\zho-test\zho-ide-mvp\external-nodes\csharp-node\obj\Debug\net8.0\CsharpNode.dll
+D:\codes\zho-test\zho-ide-mvp\external-nodes\csharp-node\obj\Debug\net8.0\refint\CsharpNode.dll
+D:\codes\zho-test\zho-ide-mvp\external-nodes\csharp-node\obj\Debug\net8.0\CsharpNode.pdb
+D:\codes\zho-test\zho-ide-mvp\external-nodes\csharp-node\obj\Debug\net8.0\CsharpNode.genruntimeconfig.cache
+D:\codes\zho-test\zho-ide-mvp\external-nodes\csharp-node\obj\Debug\net8.0\ref\CsharpNode.dll

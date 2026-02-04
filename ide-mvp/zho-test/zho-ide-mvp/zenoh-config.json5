@@ -1,0 +1,21 @@
+{
+  // Zenoh 配置文件
+  // 用于启动 zenohd: zenohd -c zenoh-config.json5
+  
+  // 监听端口
+  "listen": {
+    "endpoints": [
+      "tcp/0.0.0.0:7447"
+    ]
+  },
+  
+  // 路由模式
+  "mode": "router",
+  
+  // 启用 remote_api 插件 (zenoh-ts 需要)
+  "plugins": {
+    "remote_api": {
+      "websocket_port": 10000
+    }
+  }
+}

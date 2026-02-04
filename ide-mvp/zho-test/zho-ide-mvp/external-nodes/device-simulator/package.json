@@ -1,0 +1,20 @@
+{
+  "name": "device-simulator",
+  "version": "0.1.0",
+  "description": "Device simulator for Zho IDE testing",
+  "license": "MIT",
+  "main": "lib/index.js",
+  "scripts": {
+    "build": "tsc",
+    "start": "node lib/index.js",
+    "dev": "ts-node src/index.ts"
+  },
+  "dependencies": {
+    "@eclipse-zenoh/zenoh-ts": "^1.7.2"
+  },
+  "devDependencies": {
+    "@types/node": "^18.0.0",
+    "ts-node": "^10.9.2",
+    "typescript": "^5.0.0"
+  }
+}

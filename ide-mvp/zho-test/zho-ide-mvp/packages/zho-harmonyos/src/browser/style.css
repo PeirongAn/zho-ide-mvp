@@ -1,0 +1,189 @@
+/* HarmonyOS Panel Styles */
+
+.harmonyos-panel {
+    padding: 12px;
+    color: #ccc;
+    font-size: 13px;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    overflow: auto;
+}
+
+.harmonyos-panel .section {
+    margin-bottom: 16px;
+}
+
+.harmonyos-panel h4 {
+    margin: 0 0 8px 0;
+    font-size: 12px;
+    font-weight: 600;
+    color: #888;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+
+.harmonyos-panel .button-group {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.harmonyos-panel button {
+    padding: 6px 12px;
+    border: 1px solid #3c3c3c;
+    border-radius: 4px;
+    background: #2d2d2d;
+    color: #ccc;
+    font-size: 12px;
+    cursor: pointer;
+    transition: all 0.2s;
+}
+
+.harmonyos-panel button:hover {
+    background: #3c3c3c;
+    border-color: #505050;
+}
+
+.harmonyos-panel button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.harmonyos-panel button.install-btn {
+    padding: 4px 8px;
+    font-size: 11px;
+    background: #0e639c;
+    border-color: #0e639c;
+    color: white;
+}
+
+.harmonyos-panel button.install-btn:hover {
+    background: #1177bb;
+}
+
+/* Device List */
+.device-list {
+    background: #252526;
+    border-radius: 4px;
+    padding: 8px;
+    margin-bottom: 8px;
+}
+
+.device-list .empty {
+    color: #666;
+    font-style: italic;
+    text-align: center;
+    padding: 12px;
+}
+
+.device-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px;
+    background: #2d2d2d;
+    border-radius: 4px;
+    margin-bottom: 4px;
+}
+
+.device-item:last-child {
+    margin-bottom: 0;
+}
+
+.device-id {
+    font-family: monospace;
+    font-size: 12px;
+}
+
+.device-status {
+    font-size: 11px;
+    padding: 2px 6px;
+    border-radius: 3px;
+}
+
+.device-status.device {
+    background: #2d4a2d;
+    color: #4ec9b0;
+}
+
+.device-status.offline {
+    background: #4a2d2d;
+    color: #f48771;
+}
+
+.device-status.unauthorized {
+    background: #4a4a2d;
+    color: #dcdcaa;
+}
+
+.device-model {
+    color: #888;
+    font-size: 11px;
+    flex: 1;
+}
+
+/* Tools Status */
+.tools-status {
+    display: flex;
+    gap: 12px;
+}
+
+.tools-status .tool {
+    font-size: 12px;
+    font-family: monospace;
+}
+
+.tools-status .tool.available {
+    color: #4ec9b0;
+}
+
+.tools-status .tool.missing {
+    color: #f48771;
+}
+
+/* Logs */
+.section.logs {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-height: 150px;
+}
+
+.log-container {
+    flex: 1;
+    background: #1e1e1e;
+    border: 1px solid #3c3c3c;
+    border-radius: 4px;
+    padding: 8px;
+    overflow: auto;
+    font-family: monospace;
+    font-size: 11px;
+}
+
+.log-entry {
+    display: flex;
+    gap: 8px;
+    padding: 2px 0;
+}
+
+.log-time {
+    color: #666;
+    flex-shrink: 0;
+}
+
+.log-entry.info .log-message {
+    color: #ccc;
+}
+
+.log-entry.success .log-message {
+    color: #4ec9b0;
+}
+
+.log-entry.warning .log-message {
+    color: #dcdcaa;
+}
+
+.log-entry.error .log-message {
+    color: #f48771;
+}
