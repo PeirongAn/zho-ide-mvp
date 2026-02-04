@@ -1,0 +1,9 @@
+{
+  "name": "zho-test",
+  "version": "1.0.0",
+  "type": "module",
+  "dependencies": {
+    "@eclipse-zenoh/zenoh-ts": "^1.7.2",
+    "protobufjs": "^8.0.0"
+  }
+}

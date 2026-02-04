@@ -1,0 +1,13 @@
+syntax = "proto3";
+package zho;
+
+message OrchestrationCmd {
+    string target_ide = 1; // "IDEA" 或 "DEVECO"
+    string command = 2;    // "LAUNCH"
+    string project_path = 3;
+}
+
+message UINotify {
+    string msg = 1;
+    uint32 level = 2;
+}

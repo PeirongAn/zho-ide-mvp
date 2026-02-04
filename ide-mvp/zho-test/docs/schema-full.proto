@@ -1,0 +1,561 @@
+// ZHO - Zero-latency Heterogeneous Orchestration
+// 完整 Protobuf 协议定义
+// 版本: 2.0
+
+syntax = "proto3";
+package zho;
+
+option csharp_namespace = "Zho.Protocol";
+
+// ============================================================================
+// 基础类型
+// ============================================================================
+
+// 地理位置
+message GeoPosition {
+    double latitude = 1;              // 纬度
+    double longitude = 2;             // 经度
+    double altitude = 3;              // 海拔 (m)
+    float heading = 4;                // 航向角 (度)
+    float speed = 5;                  // 速度 (m/s)
+    float accuracy = 6;               // 精度 (m)
+    int64 timestamp = 7;              // 时间戳 (ms)
+}
+
+// 三维向量
+message Vector3 {
+    float x = 1;
+    float y = 2;
+    float z = 3;
+}
+
+// 四元数
+message Quaternion {
+    float x = 1;
+    float y = 2;
+    float z = 3;
+    float w = 4;
+}
+
+// 时间范围
+message TimeRange {
+    int64 start = 1;
+    int64 end = 2;
+}
+
+// ============================================================================
+// 通用消息
+// ============================================================================
+
+// 通用响应
+message Response {
+    string request_id = 1;
+    bool success = 2;
+    int32 code = 3;
+    string message = 4;
+    bytes data = 5;
+}
+
+// UI 通知
+message UINotify {
+    string msg = 1;
+    uint32 level = 2;                 // 0=info, 1=success, 2=warning, 3=error
+    string source = 3;
+    int64 timestamp = 4;
+}
+
+// 诊断信息
+message Diagnostic {
+    string file = 1;
+    int32 line = 2;
+    int32 column = 3;
+    string severity = 4;              // "error", "warning", "info", "hint"
+    string message = 5;
+    string source = 6;                // "omnisharp", "typescript", "hvigorw"
+    string code = 7;                  // 错误码
+}
+
+// ============================================================================
+// 指令消息
+// ============================================================================
+
+// 通用指令
+message ZhoCommand {
+    string request_id = 1;
+    string source = 2;                // 发送方
+    string target = 3;                // 目标节点/设备
+    CommandType type = 4;
+    bytes payload = 5;
+    int64 timestamp = 6;
+    int32 priority = 7;               // 优先级 0-10
+    int64 timeout_ms = 8;             // 超时时间
+    
+    enum CommandType {
+        UNKNOWN = 0;
+        // 开发指令
+        BUILD = 1;
+        CHECK = 2;
+        FORMAT = 3;
+        DEPLOY = 4;
+        // 设备指令
+        DEVICE_CONTROL = 10;
+        DEVICE_QUERY = 11;
+        // 任务指令
+        TASK_START = 20;
+        TASK_STOP = 21;
+        TASK_PAUSE = 22;
+        TASK_RESUME = 23;
+        // 系统指令
+        HEARTBEAT = 90;
+        SHUTDOWN = 91;
+        CUSTOM = 99;
+    }
+}
+
+// 构建指令
+message BuildCommand {
+    string project_path = 1;
+    string configuration = 2;         // "Debug", "Release"
+    string target = 3;                // 构建目标
+    repeated string args = 4;         // 额外参数
+}
+
+// 设备控制指令
+message DeviceControlCommand {
+    string device_id = 1;
+    string action = 2;                // "start", "stop", "move", "rotate"
+    map<string, string> params = 3;
+}
+
+// ============================================================================
+// 状态消息
+// ============================================================================
+
+// 节点状态
+message NodeStatus {
+    string node_id = 1;
+    string node_name = 2;
+    string node_type = 3;             // "lsp", "cli", "device", "ai"
+    NodeState state = 4;
+    int64 last_heartbeat = 5;
+    map<string, string> capabilities = 6;
+    map<string, double> metrics = 7;
+    string version = 8;
+    
+    enum NodeState {
+        UNKNOWN = 0;
+        OFFLINE = 1;
+        ONLINE = 2;
+        BUSY = 3;
+        ERROR = 4;
+        MAINTENANCE = 5;
+    }
+}
+
+// 任务状态
+message TaskStatus {
+    string task_id = 1;
+    string task_name = 2;
+    TaskState state = 3;
+    float progress = 4;               // 0.0 - 1.0
+    string message = 5;
+    int64 started_at = 6;
+    int64 updated_at = 7;
+    int64 estimated_completion = 8;
+    
+    enum TaskState {
+        PENDING = 0;
+        RUNNING = 1;
+        PAUSED = 2;
+        COMPLETED = 3;
+        FAILED = 4;
+        CANCELLED = 5;
+    }
+}
+
+// 任务结果
+message TaskResult {
+    string request_id = 1;
+    string task_id = 2;
+    bool success = 3;
+    string message = 4;
+    bytes data = 5;
+    repeated Diagnostic diagnostics = 6;
+    int64 duration_ms = 7;
+    map<string, string> outputs = 8;
+}
+
+// ============================================================================
+// 设备消息
+// ============================================================================
+
+// 设备能力描述
+message DeviceCapability {
+    string device_id = 1;
+    string device_type = 2;           // "uav", "ugv", "robot", "display", "input"
+    string manufacturer = 3;
+    string model = 4;
+    repeated string capabilities = 5; // ["fly", "camera", "lidar", "arm"]
+    PhysicalConstraints constraints = 6;
+    CommunicationParams comm = 7;
+}
+
+message PhysicalConstraints {
+    float max_speed = 1;              // m/s
+    float max_altitude = 2;           // m
+    float min_altitude = 3;           // m
+    float battery_capacity = 4;       // mAh
+    float payload_capacity = 5;       // kg
+    float operation_radius = 6;       // m
+    float operation_time = 7;         // 分钟
+}
+
+message CommunicationParams {
+    string protocol = 1;              // "zenoh", "mqtt", "ros2", "http"
+    int32 latency_ms = 2;
+    float bandwidth_mbps = 3;
+    bool supports_video = 4;
+}
+
+// 设备状态
+message DeviceState {
+    string device_id = 1;
+    bool is_online = 2;
+    DeviceMode mode = 3;
+    float battery_level = 4;          // 0.0 - 1.0
+    float health_score = 5;           // 0.0 - 1.0
+    GeoPosition position = 6;
+    Vector3 velocity = 7;
+    Quaternion orientation = 8;
+    string current_task_id = 9;
+    map<string, double> sensors = 10;
+    repeated string alerts = 11;
+    int64 timestamp = 12;
+    
+    enum DeviceMode {
+        UNKNOWN = 0;
+        IDLE = 1;
+        WORKING = 2;
+        CHARGING = 3;
+        MAINTENANCE = 4;
+        EMERGENCY = 5;
+        ERROR = 6;
+    }
+}
+
+// 设备遥测数据
+message DeviceTelemetry {
+    string device_id = 1;
+    int64 timestamp = 2;
+    GeoPosition position = 3;
+    map<string, double> sensors = 4;
+    map<string, string> status = 5;
+}
+
+// ============================================================================
+// 人员元数据
+// ============================================================================
+
+message PersonMeta {
+    string person_id = 1;
+    string name = 2;
+    string role = 3;                  // "operator", "supervisor", "commander"
+    string department = 4;
+    repeated Skill skills = 5;
+    repeated Certification certifications = 6;
+    PersonState state = 7;
+    CapabilityBoundary capability = 8;
+    int64 created_at = 9;
+    int64 updated_at = 10;
+}
+
+message Skill {
+    string skill_name = 1;
+    string category = 2;              // "flight", "coding", "analysis"
+    int32 proficiency_level = 3;      // 1-10
+    int32 experience_hours = 4;
+    int64 last_practiced = 5;
+}
+
+message Certification {
+    string cert_name = 1;
+    string cert_id = 2;
+    string issuer = 3;
+    int64 issue_date = 4;
+    int64 expiry_date = 5;
+    bool is_valid = 6;
+}
+
+message PersonState {
+    bool is_online = 1;
+    string current_task_id = 2;
+    float workload = 3;               // 0.0 - 1.0
+    float fatigue_level = 4;          // 0.0 - 1.0
+    string location = 5;
+    int64 last_active_time = 6;
+    repeated string active_devices = 7;
+}
+
+message CapabilityBoundary {
+    int32 max_concurrent_tasks = 1;
+    repeated string operable_devices = 2;
+    float avg_reaction_time_ms = 3;
+    float accuracy_rate = 4;
+    float endurance_hours = 5;
+}
+
+// ============================================================================
+// 任务定义
+// ============================================================================
+
+message Task {
+    string task_id = 1;
+    string task_name = 2;
+    string task_type = 3;             // "inspection", "delivery", "coding"
+    string description = 4;
+    TaskPriority priority = 5;
+    TaskRequirements requirements = 6;
+    repeated TaskStep steps = 7;
+    ResourceAssignment assignment = 8;
+    TaskConstraints constraints = 9;
+    TaskStatus status = 10;
+    int64 created_at = 11;
+    int64 scheduled_at = 12;
+    
+    enum TaskPriority {
+        LOW = 0;
+        NORMAL = 1;
+        HIGH = 2;
+        URGENT = 3;
+        CRITICAL = 4;
+    }
+}
+
+message TaskRequirements {
+    repeated string required_skills = 1;
+    repeated string required_devices = 2;
+    int32 min_operators = 3;
+    float estimated_duration_min = 4;
+}
+
+message TaskStep {
+    string step_id = 1;
+    string step_name = 2;
+    int32 order = 3;
+    string executor_type = 4;         // "human", "machine", "hybrid"
+    string action = 5;
+    map<string, string> params = 6;
+    repeated string dependencies = 7;
+}
+
+message ResourceAssignment {
+    repeated string assigned_persons = 1;
+    repeated string assigned_devices = 2;
+    string collaboration_strategy = 3; // "human_lead", "machine_lead", "parallel"
+}
+
+message TaskConstraints {
+    TimeRange time_window = 1;
+    GeoPosition location = 2;
+    float location_radius = 3;
+    repeated string prerequisite_tasks = 4;
+}
+
+// ============================================================================
+// 人机协同
+// ============================================================================
+
+// 能力分析
+message CapabilityAnalysis {
+    string analysis_id = 1;
+    int64 timestamp = 2;
+    HumanCapability human = 3;
+    MachineCapability machine = 4;
+    SynergyGain synergy = 5;
+    repeated Recommendation recommendations = 6;
+}
+
+message HumanCapability {
+    float cognitive_load = 1;         // 0-1
+    float physical_endurance = 2;     // 0-1
+    float decision_accuracy = 3;      // 0-1
+    float reaction_speed_ms = 4;
+    repeated string bottlenecks = 5;
+}
+
+message MachineCapability {
+    float processing_capacity = 1;    // 0-1
+    float sensor_coverage = 2;        // 0-1
+    float action_precision = 3;       // 0-1
+    float reliability = 4;            // 0-1
+    repeated string limitations = 5;
+}
+
+message SynergyGain {
+    float efficiency_boost = 1;
+    float error_reduction = 2;
+    float coverage_expansion = 3;
+    float overall_improvement = 4;
+}
+
+message Recommendation {
+    string type = 1;                  // "workload", "training", "equipment"
+    string description = 2;
+    float priority = 3;
+    string action = 4;
+}
+
+// 协同策略
+message CollaborationPlan {
+    string plan_id = 1;
+    string task_id = 2;
+    CollaborationStrategy strategy = 3;
+    repeated CollaborationPhase phases = 4;
+    
+    enum CollaborationStrategy {
+        HUMAN_LEAD = 0;               // 人主导，机辅助
+        MACHINE_LEAD = 1;             // 机主导，人监督
+        PARALLEL = 2;                 // 并行协作
+        SEQUENTIAL = 3;               // 串行接力
+        ADAPTIVE = 4;                 // 自适应切换
+    }
+}
+
+message CollaborationPhase {
+    string phase_id = 1;
+    string phase_name = 2;
+    int32 order = 3;
+    string primary_executor = 4;      // person_id 或 device_id
+    repeated string support_executors = 5;
+    string handover_condition = 6;
+}
+
+// ============================================================================
+// 绩效指标
+// ============================================================================
+
+message PerformanceMetrics {
+    string task_id = 1;
+    string session_id = 2;
+    int64 start_time = 3;
+    int64 end_time = 4;
+    EfficiencyMetrics efficiency = 5;
+    QualityMetrics quality = 6;
+    CollaborationMetrics collaboration = 7;
+    ResourceConsumption resources = 8;
+}
+
+message EfficiencyMetrics {
+    int64 total_duration_ms = 1;
+    int64 active_duration_ms = 2;
+    int64 idle_duration_ms = 3;
+    float throughput = 4;
+    float resource_utilization = 5;
+    float vs_estimated = 6;           // 相对预估的比例
+}
+
+message QualityMetrics {
+    bool task_completed = 1;
+    float success_rate = 2;
+    int32 error_count = 3;
+    int32 retry_count = 4;
+    float accuracy = 5;
+    float consistency = 6;
+}
+
+message CollaborationMetrics {
+    int32 handover_count = 1;
+    int64 avg_handover_time_ms = 2;
+    int32 conflict_count = 3;
+    int64 avg_response_time_ms = 4;
+    float sync_score = 5;
+    float communication_efficiency = 6;
+}
+
+message ResourceConsumption {
+    float human_workload_hours = 1;
+    float machine_runtime_hours = 2;
+    float energy_consumed_kwh = 3;
+    float network_traffic_mb = 4;
+    map<string, double> custom = 5;
+}
+
+// ============================================================================
+// AI 编排
+// ============================================================================
+
+// Coze 任务请求
+message CozeTaskRequest {
+    string request_id = 1;
+    string workflow_id = 2;
+    string user_input = 3;            // 自然语言输入
+    map<string, string> context = 4;  // 上下文信息
+    int64 timestamp = 5;
+}
+
+// Coze 任务响应
+message CozeTaskResponse {
+    string request_id = 1;
+    bool success = 2;
+    ExecutionPlan plan = 3;
+    string explanation = 4;           // AI 解释
+    repeated string suggestions = 5;
+    int64 timestamp = 6;
+}
+
+// 执行计划
+message ExecutionPlan {
+    string plan_id = 1;
+    string plan_name = 2;
+    repeated PlannedTask tasks = 3;
+    repeated ResourceAllocation allocations = 4;
+    TimeRange time_window = 5;
+    float confidence = 6;             // AI 置信度
+}
+
+message PlannedTask {
+    string task_id = 1;
+    string task_name = 2;
+    int32 order = 3;
+    repeated string dependencies = 4;
+    string executor_type = 5;
+    map<string, string> params = 6;
+}
+
+message ResourceAllocation {
+    string resource_id = 1;
+    string resource_type = 2;         // "person", "device"
+    repeated string assigned_tasks = 3;
+    TimeRange availability = 4;
+}
+
+// ============================================================================
+// 系统遥测
+// ============================================================================
+
+message SystemTelemetry {
+    string source = 1;
+    string category = 2;              // "log", "metric", "event"
+    string log_line = 3;
+    int64 timestamp = 4;
+    map<string, double> metrics = 5;
+    map<string, string> tags = 6;
+}
+
+// 系统事件
+message SystemEvent {
+    string event_id = 1;
+    string event_type = 2;            // "node_online", "task_complete", "alert"
+    string source = 3;
+    string message = 4;
+    map<string, string> data = 5;
+    int64 timestamp = 6;
+    EventSeverity severity = 7;
+    
+    enum EventSeverity {
+        INFO = 0;
+        WARNING = 1;
+        ERROR = 2;
+        CRITICAL = 3;
+    }
+}

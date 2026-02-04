@@ -1,0 +1,77 @@
+核心逻辑：从“触发”转向“管控”
+在 ZHO 架构中，Theia (Node.js) 与 Rider (子节点) 的关系应包含以下三个层级的管控：
+
+1. 进程级管控 (Process Governance)
+目前你使用的是 exec，它属于“放养”模式，执行完命令后 Node.js 就失去了对 Rider 进程的引用。
+
+改进方案：使用 spawn。这会返回一个流式的进程句柄。
+
+验证点：
+
+存活监控：如果 Rider 进程被意外关闭（Crash 或手动关掉），Node.js 端应能立即捕获 exit 事件并打印警告。
+
+强制回收：当主程序退出时，自动通过 riderProcess.kill() 清理掉打开的 IDE 实例，防止资源泄露。
+
+2. 生命周期联动 (Lifecycle Sync)
+目前的 C# 代码是手动点击运行的，这不符合“IDE 节点”的定义。
+
+改进方案：利用 Rider 的 Command Line Control 特性。
+
+验证点：在 Node.js 中通过命令控制 Rider 自动执行构建任务。你可以尝试让 Node.js 发送指令，触发 Rider 后端的静默编译（Silent Build）。
+
+3. 数据契约的深度集成 (Protobuf Reflection)
+目前两个进程是“各玩各的”。
+
+改进方案：在 Node.js 中实现一个心跳超时机制。
+
+验证点：如果 Node.js 超过 10 秒没有收到来自 Rider (C#) 的 ZhoMessage 数据包，就判定该“重型能力节点”离线，并在终端弹出红色警告。
+
+🛠️ 下一步实验：在 Pure Node.js 中实现深度管控
+请按照以下代码修改你的 master.ts，重点验证 进程生命周期管理：
+
+TypeScript
+import { spawn } from 'child_process';
+import zenoh from '@eclipse-zenoh/zenoh-ts';
+import * as protobuf from 'protobufjs';
+
+async function startManagedZHO() {
+    console.log("🛠️ ZHO 深度管控模式启动...");
+
+    // 1. 使用 spawn 替代 exec 以获取进程句柄
+    const riderPath = "E:\\Program Files\\JetBrains\\JetBrains Rider 2025.3.1\\bin\\rider64.exe";
+    const riderProcess = spawn(riderPath, ["."], {
+        shell: true,
+        detached: false // 设置为 false，尝试建立部分生命周期关联
+    });
+
+    // --- 关键：进程存活监控 ---
+    riderProcess.on('exit', (code) => {
+        console.error(`\n⚠️ 警告：Rider 进程已退出！[Code: ${code}]`);
+        console.log("ZHO 正在标记 'Rider 能力节点' 为离线状态...");
+    });
+
+    // 2. Zenoh 通信闭环
+    const session = await zenoh.Session.open(new zenoh.Config("ws/127.0.0.1:10000"));
+    const root = await protobuf.load("schema.proto");
+    const UINotify = root.lookupType("zho.UINotify");
+
+    // 监听来自 Rider 的反馈 (C# 需要发布到这个 topic)
+    const sub = await session.declareSubscriber(zenoh.KeyExpr.autocanonize("zho/rider/feedback"), (sample) => {
+        const feedback = UINotify.decode(sample.payload);
+        console.log(`\n📥 收到 Rider 节点的主动反馈: ${feedback.msg}`);
+    });
+
+    console.log("📡 调度中枢已就绪，正在监控 Rider 状态...");
+}
+
+startManagedZHO().catch(console.error);
+📅 验证步骤与目标
+运行脚本：观察 Rider 是否被正常打开。
+
+强制关闭 Rider：在任务栏手动关掉 Rider，查看 Cursor 终端是否立刻跳出 ⚠️ 警告：Rider 进程已退出！。
+
+这证明了你的 Node.js 已经掌握了对重型 IDE 的生命周期感知力。
+
+C# 反向通信：修改你的 Rider C# 项目，让它每 5 秒发送一个 msg: "Rider_Ready" 的 Protobuf 包到 zho/rider/feedback。
+
+这证明了子节点具备了主动向基座汇报“健康状态”和“任务进度”的能力。
