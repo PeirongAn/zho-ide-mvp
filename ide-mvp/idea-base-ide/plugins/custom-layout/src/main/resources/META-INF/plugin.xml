@@ -1,0 +1,59 @@
+<idea-plugin>
+    <id>com.ideabase.custom-layout</id>
+    <name>IdeaBase Custom Layout</name>
+    <version>0.1.0</version>
+    <vendor email="support@ideabase.dev" url="https://ideabase.dev">IdeaBase</vendor>
+
+    <description><![CDATA[
+        <h2>IdeaBase Custom Layout</h2>
+        <p>自定义 IDE 布局框架，提供：</p>
+        <ul>
+            <li>自定义顶部工具栏</li>
+            <li>自定义 Tool Window 布局</li>
+            <li>隐藏默认 IntelliJ 面板</li>
+            <li>IdeaBase 专属布局模式</li>
+        </ul>
+    ]]></description>
+
+    <depends>com.intellij.modules.platform</depends>
+
+    <extensions defaultExtensionNs="com.intellij">
+        <!-- 项目打开后初始化布局 -->
+        <postStartupActivity
+                implementation="com.ideabase.layout.startup.LayoutInitializer"/>
+
+        <!-- 应用级服务 -->
+        <applicationService
+                serviceInterface="com.ideabase.layout.service.LayoutService"
+                serviceImplementation="com.ideabase.layout.service.LayoutServiceImpl"/>
+
+        <!-- 设置页面 -->
+        <applicationConfigurable
+                parentId="appearance"
+                instance="com.ideabase.layout.settings.LayoutSettingsConfigurable"
+                id="com.ideabase.layout.settings"
+                displayName="IdeaBase Layout"/>
+    </extensions>
+
+    <actions>
+        <!-- 布局切换菜单 -->
+        <group id="IdeaBase.Layout.Menu" text="Layout" popup="true">
+            <add-to-group group-id="ViewMenu" anchor="last"/>
+
+            <action id="IdeaBase.Layout.Default"
+                    class="com.ideabase.layout.action.SwitchToDefaultLayoutAction"
+                    text="Default IntelliJ Layout"
+                    description="Switch to default IntelliJ layout"/>
+
+            <action id="IdeaBase.Layout.IdeaBase"
+                    class="com.ideabase.layout.action.SwitchToIdeaBaseLayoutAction"
+                    text="IdeaBase Layout"
+                    description="Switch to IdeaBase custom layout"/>
+
+            <action id="IdeaBase.Layout.Focus"
+                    class="com.ideabase.layout.action.SwitchToFocusModeAction"
+                    text="Focus Mode"
+                    description="Hide all panels, maximize editor"/>
+        </group>
+    </actions>
+</idea-plugin>

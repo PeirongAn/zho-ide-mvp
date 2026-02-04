@@ -1,0 +1,224 @@
+syntax = "proto3";
+
+package ideabase.device;
+
+option java_package = "com.ideabase.protocol.device";
+option java_outer_classname = "DeviceProtos";
+option java_multiple_files = true;
+
+// ============================================================================
+// 基础类型
+// ============================================================================
+
+message Vector3 {
+    float x = 1;
+    float y = 2;
+    float z = 3;
+}
+
+message Quaternion {
+    float x = 1;
+    float y = 2;
+    float z = 3;
+    float w = 4;
+}
+
+message GPSCoordinate {
+    double latitude = 1;
+    double longitude = 2;
+    double altitude = 3;
+    float accuracy = 4;  // 精度（米）
+}
+
+message Timestamp {
+    int64 seconds = 1;
+    int32 nanos = 2;
+}
+
+// ============================================================================
+// 设备信息
+// ============================================================================
+
+enum DeviceType {
+    DEVICE_TYPE_UNKNOWN = 0;
+    DEVICE_TYPE_XR_HEADSET = 1;
+    DEVICE_TYPE_DRONE_UAV = 2;
+    DEVICE_TYPE_ROBOT_ROS2 = 3;
+    DEVICE_TYPE_MCU_SENSOR = 4;
+    DEVICE_TYPE_ANDROID_DEVICE = 5;
+}
+
+enum DeviceStatus {
+    DEVICE_STATUS_OFFLINE = 0;
+    DEVICE_STATUS_ONLINE = 1;
+    DEVICE_STATUS_CONNECTING = 2;
+    DEVICE_STATUS_BUSY = 3;
+    DEVICE_STATUS_ERROR = 4;
+}
+
+message DeviceInfo {
+    string device_id = 1;
+    DeviceType device_type = 2;
+    string name = 3;
+    string manufacturer = 4;
+    string model = 5;
+    string firmware_version = 6;
+    DeviceStatus status = 7;
+    map<string, string> metadata = 8;
+    int64 last_seen_ms = 9;
+}
+
+message DeviceStatusUpdate {
+    string device_id = 1;
+    DeviceStatus status = 2;
+    int64 timestamp_ms = 3;
+    string message = 4;  // 可选的状态消息
+}
+
+// ============================================================================
+// 姿态数据 (XR/无人机/机器人通用)
+// ============================================================================
+
+message PoseData {
+    int64 timestamp_us = 1;      // 微秒级时间戳
+    Vector3 position = 2;        // 位置 (x, y, z)
+    Quaternion rotation = 3;     // 旋转四元数
+    Vector3 velocity = 4;        // 线速度
+    Vector3 angular_velocity = 5; // 角速度
+    float confidence = 6;        // 跟踪置信度 [0, 1]
+}
+
+// XR 控制器数据
+message ControllerData {
+    int64 timestamp_us = 1;
+    PoseData pose = 2;
+    
+    // 按钮状态 (位掩码)
+    uint32 button_pressed = 3;
+    uint32 button_touched = 4;
+    
+    // 摇杆
+    float thumbstick_x = 5;
+    float thumbstick_y = 6;
+    
+    // 扳机
+    float trigger_value = 7;
+    float grip_value = 8;
+}
+
+// XR 头显完整数据包
+message XRFrameData {
+    int64 frame_number = 1;
+    int64 timestamp_us = 2;
+    PoseData head_pose = 3;
+    ControllerData left_controller = 4;
+    ControllerData right_controller = 5;
+    
+    // 眼动追踪（可选）
+    Vector3 eye_gaze_direction = 6;
+    float eye_openness_left = 7;
+    float eye_openness_right = 8;
+}
+
+// ============================================================================
+// 无人机遥测
+// ============================================================================
+
+message DroneTelemetry {
+    int64 timestamp_us = 1;
+    string drone_id = 2;
+    
+    // 位置和姿态
+    PoseData pose = 3;
+    GPSCoordinate gps = 4;
+    
+    // 飞行状态
+    float battery_percent = 5;
+    float altitude_agl = 6;      // 相对地面高度 (m)
+    float altitude_msl = 7;      // 海拔高度 (m)
+    float ground_speed = 8;      // 地速 (m/s)
+    float air_speed = 9;         // 空速 (m/s)
+    float climb_rate = 10;       // 爬升率 (m/s)
+    float heading = 11;          // 航向 (度)
+    
+    // 系统状态
+    DroneFlightMode flight_mode = 12;
+    bool armed = 13;
+    bool gps_fix = 14;
+    int32 satellite_count = 15;
+    float signal_strength = 16;  // 信号强度 [0, 1]
+}
+
+enum DroneFlightMode {
+    DRONE_FLIGHT_MODE_UNKNOWN = 0;
+    DRONE_FLIGHT_MODE_MANUAL = 1;
+    DRONE_FLIGHT_MODE_STABILIZE = 2;
+    DRONE_FLIGHT_MODE_ALT_HOLD = 3;
+    DRONE_FLIGHT_MODE_LOITER = 4;
+    DRONE_FLIGHT_MODE_RTL = 5;        // Return to Launch
+    DRONE_FLIGHT_MODE_AUTO = 6;
+    DRONE_FLIGHT_MODE_GUIDED = 7;
+    DRONE_FLIGHT_MODE_LAND = 8;
+}
+
+// ============================================================================
+// 机器人数据 (ROS2 兼容)
+// ============================================================================
+
+message RobotTwist {
+    Vector3 linear = 1;   // 线速度 (m/s)
+    Vector3 angular = 2;  // 角速度 (rad/s)
+}
+
+message RobotJointState {
+    repeated string name = 1;
+    repeated double position = 2;
+    repeated double velocity = 3;
+    repeated double effort = 4;
+}
+
+message RobotOdometry {
+    int64 timestamp_us = 1;
+    PoseData pose = 2;
+    RobotTwist twist = 3;
+}
+
+// ============================================================================
+// 传感器数据 (MCU)
+// ============================================================================
+
+message SensorReading {
+    int64 timestamp_us = 1;
+    string sensor_id = 2;
+    SensorType sensor_type = 3;
+    
+    oneof value {
+        float float_value = 4;
+        int32 int_value = 5;
+        bool bool_value = 6;
+        bytes raw_value = 7;
+        Vector3 vector3_value = 8;
+    }
+    
+    string unit = 9;  // 单位（如 "°C", "m/s²", "%"）
+}
+
+enum SensorType {
+    SENSOR_TYPE_UNKNOWN = 0;
+    SENSOR_TYPE_TEMPERATURE = 1;
+    SENSOR_TYPE_HUMIDITY = 2;
+    SENSOR_TYPE_PRESSURE = 3;
+    SENSOR_TYPE_ACCELEROMETER = 4;
+    SENSOR_TYPE_GYROSCOPE = 5;
+    SENSOR_TYPE_MAGNETOMETER = 6;
+    SENSOR_TYPE_GPS = 7;
+    SENSOR_TYPE_LIDAR = 8;
+    SENSOR_TYPE_ULTRASONIC = 9;
+    SENSOR_TYPE_CAMERA = 10;
+}
+
+message SensorBundle {
+    int64 timestamp_us = 1;
+    string device_id = 2;
+    repeated SensorReading readings = 3;
+}

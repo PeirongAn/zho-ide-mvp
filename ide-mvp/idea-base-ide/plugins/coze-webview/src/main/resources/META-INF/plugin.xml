@@ -1,0 +1,62 @@
+<idea-plugin>
+    <id>com.ideabase.coze-webview</id>
+    <name>IdeaBase Coze WebView</name>
+    <version>0.1.0</version>
+    <vendor email="support@ideabase.dev" url="https://ideabase.dev">IdeaBase</vendor>
+
+    <description><![CDATA[
+        <h2>IdeaBase Coze WebView</h2>
+        <p>WebView 容器插件，支持嵌入 Web 应用：</p>
+        <ul>
+            <li>Coze Agent AI 助手集成</li>
+            <li>自定义 Web 面板</li>
+            <li>JavaScript - Kotlin 双向通信</li>
+        </ul>
+        <p>基于 JCEF (Java Chromium Embedded Framework) 实现。</p>
+    ]]></description>
+
+    <depends>com.intellij.modules.platform</depends>
+
+    <extensions defaultExtensionNs="com.intellij">
+        <!-- Coze Agent 工具窗口 -->
+        <toolWindow id="Coze Agent"
+                    anchor="bottom"
+                    icon="AllIcons.Toolwindows.WebToolWindow"
+                    factoryClass="com.ideabase.webview.ui.CozeAgentToolWindowFactory"/>
+
+        <!-- 应用级服务 -->
+        <applicationService
+                serviceInterface="com.ideabase.webview.service.WebViewService"
+                serviceImplementation="com.ideabase.webview.service.WebViewServiceImpl"/>
+
+        <!-- 通知组 -->
+        <notificationGroup id="IdeaBase WebView"
+                           displayType="BALLOON"
+                           key="notification.group.webview"/>
+    </extensions>
+
+    <!-- 自定义扩展点 -->
+    <extensionPoints>
+        <!-- WebView 面板提供者 -->
+        <extensionPoint name="webViewPanelProvider"
+                        interface="com.ideabase.webview.extension.WebViewPanelProvider"
+                        dynamic="true"/>
+    </extensionPoints>
+
+    <actions>
+        <action id="IdeaBase.WebView.OpenCoze"
+                class="com.ideabase.webview.action.OpenCozeAgentAction"
+                text="Open Coze Agent"
+                description="Open Coze Agent in WebView"
+                icon="AllIcons.Toolwindows.WebToolWindow">
+            <add-to-group group-id="ToolsMenu" anchor="last"/>
+        </action>
+        
+        <action id="IdeaBase.WebView.OpenUrl"
+                class="com.ideabase.webview.action.OpenUrlAction"
+                text="Open URL in WebView..."
+                description="Open a URL in WebView panel">
+            <add-to-group group-id="ToolsMenu" anchor="last"/>
+        </action>
+    </actions>
+</idea-plugin>

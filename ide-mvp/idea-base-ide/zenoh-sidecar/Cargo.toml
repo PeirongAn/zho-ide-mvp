@@ -1,0 +1,43 @@
+[package]
+name = "zenoh-sidecar"
+version = "0.1.0"
+edition = "2021"
+authors = ["IdeaBase Team"]
+description = "Zenoh Sidecar service with gRPC bridge for IdeaBase IDE"
+
+[dependencies]
+# Zenoh
+zenoh = "0.11"
+zenoh-config = "0.11"
+
+# gRPC
+tonic = "0.11"
+prost = "0.12"
+prost-types = "0.12"
+
+# Async runtime
+tokio = { version = "1.36", features = ["full"] }
+tokio-stream = "0.1"
+
+# Serialization
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+
+# Logging
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+
+# CLI
+clap = { version = "4.5", features = ["derive"] }
+
+# Utils
+anyhow = "1.0"
+async-trait = "0.1"
+futures = "0.3"
+
+[build-dependencies]
+tonic-build = "0.11"
+
+[[bin]]
+name = "zenoh-sidecar"
+path = "src/main.rs"

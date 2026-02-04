@@ -1,0 +1,92 @@
+<idea-plugin>
+    <id>com.ideabase.ue-bridge</id>
+    <name>IdeaBase UE Bridge</name>
+    <version>0.1.0</version>
+    <vendor email="support@ideabase.dev" url="https://ideabase.dev">IdeaBase</vendor>
+
+    <description><![CDATA[
+        <h2>IdeaBase Unreal Engine Bridge</h2>
+        <p>Unreal Engine 调度与集成插件，提供：</p>
+        <ul>
+            <li><b>启动控制</b>：启动/停止 UE Editor 和 Game 实例</li>
+            <li><b>远程控制</b>：通过 Remote Control API 控制运行中的 UE</li>
+            <li><b>数据同步</b>：XR 姿态数据实时同步到 UE Actor</li>
+            <li><b>构建编排</b>：自动化打包和部署</li>
+        </ul>
+    ]]></description>
+
+    <depends>com.intellij.modules.platform</depends>
+
+    <extensions defaultExtensionNs="com.intellij">
+        <!-- UE 控制工具窗口 -->
+        <toolWindow id="Unreal Engine"
+                    anchor="right"
+                    icon="AllIcons.Providers.Unreal"
+                    factoryClass="com.ideabase.ue.ui.UEToolWindowFactory"/>
+
+        <!-- 应用级服务 -->
+        <applicationService
+                serviceInterface="com.ideabase.ue.service.UEBridgeService"
+                serviceImplementation="com.ideabase.ue.service.UEBridgeServiceImpl"/>
+
+        <!-- 项目级服务 -->
+        <projectService
+                serviceInterface="com.ideabase.ue.service.UEProjectService"
+                serviceImplementation="com.ideabase.ue.service.UEProjectServiceImpl"/>
+
+        <!-- 设置页面 -->
+        <applicationConfigurable
+                parentId="tools"
+                instance="com.ideabase.ue.settings.UEBridgeSettingsConfigurable"
+                id="com.ideabase.ue.settings"
+                displayName="Unreal Engine Bridge"/>
+
+        <!-- 通知组 -->
+        <notificationGroup id="IdeaBase UE Bridge"
+                           displayType="BALLOON"
+                           key="notification.group.ue.bridge"/>
+    </extensions>
+
+    <actions>
+        <!-- UE 菜单 -->
+        <group id="IdeaBase.UE.Menu" text="Unreal Engine" popup="true">
+            <add-to-group group-id="ToolsMenu" anchor="last"/>
+
+            <action id="IdeaBase.UE.LaunchEditor"
+                    class="com.ideabase.ue.action.LaunchUEEditorAction"
+                    text="Launch UE Editor"
+                    description="Launch Unreal Engine Editor"
+                    icon="AllIcons.Actions.Execute"/>
+
+            <action id="IdeaBase.UE.LaunchGame"
+                    class="com.ideabase.ue.action.LaunchGameAction"
+                    text="Launch Game (PIE)"
+                    description="Launch game in Play-In-Editor mode"/>
+
+            <action id="IdeaBase.UE.StopGame"
+                    class="com.ideabase.ue.action.StopGameAction"
+                    text="Stop Game"
+                    description="Stop running game instance"/>
+
+            <separator/>
+
+            <action id="IdeaBase.UE.Build"
+                    class="com.ideabase.ue.action.BuildProjectAction"
+                    text="Build Project"
+                    description="Build UE project"
+                    icon="AllIcons.Actions.Compile"/>
+
+            <action id="IdeaBase.UE.Package"
+                    class="com.ideabase.ue.action.PackageProjectAction"
+                    text="Package Project..."
+                    description="Package project for distribution"/>
+
+            <separator/>
+
+            <action id="IdeaBase.UE.RemoteControl"
+                    class="com.ideabase.ue.action.OpenRemoteControlAction"
+                    text="Remote Control Panel"
+                    description="Open Remote Control settings"/>
+        </group>
+    </actions>
+</idea-plugin>

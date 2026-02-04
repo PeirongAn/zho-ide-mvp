@@ -1,0 +1,258 @@
+syntax = "proto3";
+
+package ideabase.command;
+
+option java_package = "com.ideabase.protocol.command";
+option java_outer_classname = "CommandProtos";
+option java_multiple_files = true;
+
+import "device.proto";
+
+// ============================================================================
+// 通用命令框架
+// ============================================================================
+
+message DeviceCommand {
+    string command_id = 1;          // 命令唯一标识
+    string target_device_id = 2;    // 目标设备 ID
+    int64 timestamp_ms = 3;         // 发送时间戳
+    int32 priority = 4;             // 优先级 (0-10)
+    int64 timeout_ms = 5;           // 超时时间
+    
+    oneof command {
+        // 通用命令
+        GenericCommand generic = 10;
+        
+        // 无人机命令
+        DroneCommand drone = 20;
+        
+        // 机器人命令
+        RobotCommand robot = 30;
+        
+        // XR 命令
+        XRCommand xr = 40;
+    }
+}
+
+message CommandResult {
+    string command_id = 1;
+    string device_id = 2;
+    ResultStatus status = 3;
+    string message = 4;
+    bytes data = 5;
+    int64 execution_time_ms = 6;
+}
+
+enum ResultStatus {
+    RESULT_STATUS_UNKNOWN = 0;
+    RESULT_STATUS_SUCCESS = 1;
+    RESULT_STATUS_FAILED = 2;
+    RESULT_STATUS_TIMEOUT = 3;
+    RESULT_STATUS_REJECTED = 4;
+    RESULT_STATUS_PENDING = 5;
+}
+
+// ============================================================================
+// 通用命令
+// ============================================================================
+
+message GenericCommand {
+    GenericCommandType type = 1;
+    map<string, string> parameters = 2;
+}
+
+enum GenericCommandType {
+    GENERIC_COMMAND_UNKNOWN = 0;
+    GENERIC_COMMAND_PING = 1;
+    GENERIC_COMMAND_REBOOT = 2;
+    GENERIC_COMMAND_SHUTDOWN = 3;
+    GENERIC_COMMAND_GET_INFO = 4;
+    GENERIC_COMMAND_SET_CONFIG = 5;
+    GENERIC_COMMAND_GET_CONFIG = 6;
+    GENERIC_COMMAND_OTA_UPDATE = 7;
+}
+
+// ============================================================================
+// 无人机命令
+// ============================================================================
+
+message DroneCommand {
+    DroneCommandType type = 1;
+    
+    oneof payload {
+        TakeoffCommand takeoff = 10;
+        LandCommand land = 11;
+        GotoCommand goto = 12;
+        VelocityCommand velocity = 13;
+        AttitudeCommand attitude = 14;
+        MissionCommand mission = 15;
+        CameraCommand camera = 16;
+    }
+}
+
+enum DroneCommandType {
+    DRONE_COMMAND_UNKNOWN = 0;
+    DRONE_COMMAND_ARM = 1;
+    DRONE_COMMAND_DISARM = 2;
+    DRONE_COMMAND_TAKEOFF = 3;
+    DRONE_COMMAND_LAND = 4;
+    DRONE_COMMAND_RTL = 5;
+    DRONE_COMMAND_GOTO = 6;
+    DRONE_COMMAND_VELOCITY = 7;
+    DRONE_COMMAND_ATTITUDE = 8;
+    DRONE_COMMAND_MISSION_START = 9;
+    DRONE_COMMAND_MISSION_PAUSE = 10;
+    DRONE_COMMAND_MISSION_RESUME = 11;
+    DRONE_COMMAND_EMERGENCY_STOP = 12;
+}
+
+message TakeoffCommand {
+    float altitude = 1;  // 目标高度 (m)
+}
+
+message LandCommand {
+    bool precision_land = 1;  // 是否精确降落
+}
+
+message GotoCommand {
+    ideabase.device.GPSCoordinate target = 1;
+    float speed = 2;      // 飞行速度 (m/s)
+    float heading = 3;    // 目标航向 (度)
+}
+
+message VelocityCommand {
+    ideabase.device.Vector3 velocity = 1;  // 速度 (m/s)
+    float yaw_rate = 2;                     // 偏航角速度 (deg/s)
+    int32 duration_ms = 3;                  // 持续时间
+}
+
+message AttitudeCommand {
+    float roll = 1;    // 横滚 (度)
+    float pitch = 2;   // 俯仰 (度)
+    float yaw = 3;     // 偏航 (度)
+    float thrust = 4;  // 油门 [0, 1]
+}
+
+message MissionCommand {
+    repeated Waypoint waypoints = 1;
+}
+
+message Waypoint {
+    int32 sequence = 1;
+    ideabase.device.GPSCoordinate position = 2;
+    float hold_time = 3;     // 悬停时间 (s)
+    float acceptance_radius = 4;  // 到达半径 (m)
+    WaypointAction action = 5;
+}
+
+enum WaypointAction {
+    WAYPOINT_ACTION_NONE = 0;
+    WAYPOINT_ACTION_HOVER = 1;
+    WAYPOINT_ACTION_TAKE_PHOTO = 2;
+    WAYPOINT_ACTION_START_VIDEO = 3;
+    WAYPOINT_ACTION_STOP_VIDEO = 4;
+}
+
+message CameraCommand {
+    CameraAction action = 1;
+    float zoom_level = 2;
+    float gimbal_pitch = 3;
+    float gimbal_yaw = 4;
+}
+
+enum CameraAction {
+    CAMERA_ACTION_NONE = 0;
+    CAMERA_ACTION_TAKE_PHOTO = 1;
+    CAMERA_ACTION_START_VIDEO = 2;
+    CAMERA_ACTION_STOP_VIDEO = 3;
+    CAMERA_ACTION_SET_ZOOM = 4;
+    CAMERA_ACTION_SET_GIMBAL = 5;
+}
+
+// ============================================================================
+// 机器人命令
+// ============================================================================
+
+message RobotCommand {
+    RobotCommandType type = 1;
+    
+    oneof payload {
+        ideabase.device.RobotTwist twist = 10;
+        NavigationGoal nav_goal = 11;
+        JointTrajectory joint_trajectory = 12;
+    }
+}
+
+enum RobotCommandType {
+    ROBOT_COMMAND_UNKNOWN = 0;
+    ROBOT_COMMAND_STOP = 1;
+    ROBOT_COMMAND_VELOCITY = 2;
+    ROBOT_COMMAND_NAV_GOAL = 3;
+    ROBOT_COMMAND_JOINT_MOVE = 4;
+    ROBOT_COMMAND_HOME = 5;
+}
+
+message NavigationGoal {
+    ideabase.device.PoseData target_pose = 1;
+    float xy_tolerance = 2;
+    float yaw_tolerance = 3;
+}
+
+message JointTrajectory {
+    repeated string joint_names = 1;
+    repeated JointTrajectoryPoint points = 2;
+}
+
+message JointTrajectoryPoint {
+    repeated double positions = 1;
+    repeated double velocities = 2;
+    repeated double accelerations = 3;
+    int64 time_from_start_ms = 4;
+}
+
+// ============================================================================
+// XR 命令
+// ============================================================================
+
+message XRCommand {
+    XRCommandType type = 1;
+    
+    oneof payload {
+        HapticFeedback haptic = 10;
+        SceneCommand scene = 11;
+        AnchorCommand anchor = 12;
+    }
+}
+
+enum XRCommandType {
+    XR_COMMAND_UNKNOWN = 0;
+    XR_COMMAND_HAPTIC = 1;
+    XR_COMMAND_LOAD_SCENE = 2;
+    XR_COMMAND_SET_ANCHOR = 3;
+    XR_COMMAND_CLEAR_ANCHORS = 4;
+    XR_COMMAND_RECENTER = 5;
+}
+
+message HapticFeedback {
+    Controller controller = 1;
+    float amplitude = 2;   // 振幅 [0, 1]
+    float frequency = 3;   // 频率 (Hz)
+    int32 duration_ms = 4; // 持续时间
+}
+
+enum Controller {
+    CONTROLLER_UNKNOWN = 0;
+    CONTROLLER_LEFT = 1;
+    CONTROLLER_RIGHT = 2;
+    CONTROLLER_BOTH = 3;
+}
+
+message SceneCommand {
+    string scene_name = 1;
+    map<string, string> parameters = 2;
+}
+
+message AnchorCommand {
+    string anchor_id = 1;
+    ideabase.device.PoseData pose = 2;
+}

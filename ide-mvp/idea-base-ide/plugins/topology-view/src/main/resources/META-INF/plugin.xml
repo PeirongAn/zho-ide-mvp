@@ -1,0 +1,66 @@
+<idea-plugin>
+    <id>com.ideabase.topology-view</id>
+    <name>IdeaBase Topology View</name>
+    <version>0.1.0</version>
+    <vendor email="support@ideabase.dev" url="https://ideabase.dev">IdeaBase</vendor>
+
+    <description><![CDATA[
+        <h2>IdeaBase Topology View</h2>
+        <p>设备拓扑可视化编辑器，支持：</p>
+        <ul>
+            <li>设备网络拓扑可视化</li>
+            <li>拖拽式节点布局</li>
+            <li>实时连接状态监控</li>
+            <li>设备集群管理</li>
+            <li>从设备自动生成拓扑</li>
+        </ul>
+    ]]></description>
+
+    <depends>com.intellij.modules.platform</depends>
+    <depends optional="true" config-file="optional-device-hub.xml">com.ideabase.device-hub</depends>
+
+    <extensions defaultExtensionNs="com.intellij">
+        <!-- 拓扑文件编辑器 -->
+        <fileEditorProvider
+                implementation="com.ideabase.topology.editor.TopologyEditorProvider"/>
+
+        <!-- 文件类型 -->
+        <fileType
+                name="IdeaBase Topology"
+                implementationClass="com.ideabase.topology.file.TopologyFileType"
+                fieldName="INSTANCE"
+                language="JSON"
+                extensions="topology"/>
+
+        <!-- 工具窗口 -->
+        <toolWindow id="Topology View"
+                    anchor="right"
+                    icon="AllIcons.Graph.Layout"
+                    factoryClass="com.ideabase.topology.ui.TopologyToolWindowFactory"/>
+
+        <!-- 应用级服务 -->
+        <applicationService
+                serviceImplementation="com.ideabase.topology.service.TopologyService"/>
+
+        <!-- 通知组 -->
+        <notificationGroup id="IdeaBase Topology"
+                           displayType="BALLOON"/>
+    </extensions>
+
+    <actions>
+        <action id="IdeaBase.Topology.New"
+                class="com.ideabase.topology.action.NewTopologyAction"
+                text="新建拓扑"
+                description="创建新的拓扑文件">
+            <add-to-group group-id="NewGroup" anchor="last"/>
+        </action>
+
+        <action id="IdeaBase.Topology.Generate"
+                class="com.ideabase.topology.action.GenerateTopologyAction"
+                text="从设备生成拓扑"
+                description="从已连接设备自动生成拓扑图"
+                icon="AllIcons.Actions.Refresh">
+            <add-to-group group-id="IdeaBase.DeviceHub.Menu" anchor="last"/>
+        </action>
+    </actions>
+</idea-plugin>

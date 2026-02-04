@@ -1,0 +1,120 @@
+<idea-plugin>
+    <id>com.ideabase.device-hub</id>
+    <name>IdeaBase Device Hub</name>
+    <version>0.1.0</version>
+    <vendor email="support@ideabase.dev" url="https://ideabase.dev">IdeaBase</vendor>
+
+    <description><![CDATA[
+        <h2>IdeaBase Device Hub</h2>
+        <p>统一设备管理中心，支持：</p>
+        <ul>
+            <li>XR 头显设备</li>
+            <li>无人机 (UAV)</li>
+            <li>ROS2 机器人</li>
+            <li>MCU 传感器</li>
+            <li>Android 设备</li>
+        </ul>
+        <p>基于 Zenoh 通信协议，实现微秒级延迟的设备控制与数据同步。</p>
+    ]]></description>
+
+    <change-notes><![CDATA[
+        <h3>0.1.0</h3>
+        <ul>
+            <li>初始版本</li>
+            <li>设备发现与注册</li>
+            <li>设备状态监控</li>
+            <li>实时遥测数据展示</li>
+        </ul>
+    ]]></change-notes>
+
+    <depends>com.intellij.modules.platform</depends>
+
+    <extensions defaultExtensionNs="com.intellij">
+        <!-- 工具窗口 -->
+        <toolWindow id="Device Hub"
+                    anchor="right"
+                    icon="AllIcons.Toolwindows.ToolWindowHierarchy"
+                    factoryClass="com.ideabase.devicehub.ui.DeviceHubToolWindowFactory"/>
+
+        <!-- 设置页面 -->
+        <applicationConfigurable
+                parentId="tools"
+                instance="com.ideabase.devicehub.settings.DeviceHubSettingsConfigurable"
+                id="com.ideabase.devicehub.settings"
+                displayName="Device Hub"/>
+
+        <!-- 持久化设置状态 -->
+        <applicationService
+                serviceImplementation="com.ideabase.devicehub.settings.DeviceHubState"/>
+
+        <!-- 应用级服务 -->
+        <applicationService
+                serviceInterface="com.ideabase.devicehub.service.DeviceHubService"
+                serviceImplementation="com.ideabase.devicehub.service.DeviceHubServiceImpl"/>
+
+        <!-- 项目级服务 -->
+        <projectService
+                serviceInterface="com.ideabase.devicehub.service.ProjectDeviceManager"
+                serviceImplementation="com.ideabase.devicehub.service.ProjectDeviceManagerImpl"/>
+
+        <!-- 通知组 -->
+        <notificationGroup id="IdeaBase Device Hub"
+                           displayType="BALLOON"
+                           key="notification.group.device.hub"/>
+    </extensions>
+
+    <!-- 自定义扩展点 -->
+    <extensionPoints>
+        <!-- 设备类型提供者 -->
+        <extensionPoint name="deviceTypeProvider"
+                        interface="com.ideabase.devicehub.extension.DeviceTypeProvider"
+                        dynamic="true"/>
+
+        <!-- 遥测数据渲染器 -->
+        <extensionPoint name="telemetryRenderer"
+                        interface="com.ideabase.devicehub.extension.TelemetryRenderer"
+                        dynamic="true"/>
+    </extensionPoints>
+
+    <actions>
+        <!-- 设备操作菜单 -->
+        <group id="IdeaBase.DeviceHub.Menu" text="Device" popup="true">
+            <add-to-group group-id="MainMenu" anchor="before" relative-to-action="ToolsMenu"/>
+
+            <action id="IdeaBase.DeviceHub.Connect"
+                    class="com.ideabase.devicehub.action.ConnectDeviceAction"
+                    text="连接 Sidecar..."
+                    description="连接到 Zenoh Sidecar 服务"
+                    icon="AllIcons.Actions.Execute"/>
+
+            <action id="IdeaBase.DeviceHub.Discover"
+                    class="com.ideabase.devicehub.action.DiscoverDevicesAction"
+                    text="发现设备"
+                    description="开始设备发现"
+                    icon="AllIcons.Actions.Find"/>
+
+            <action id="IdeaBase.DeviceHub.Refresh"
+                    class="com.ideabase.devicehub.action.RefreshDevicesAction"
+                    text="刷新设备列表"
+                    description="刷新设备列表"
+                    icon="AllIcons.Actions.Refresh"/>
+
+            <separator/>
+
+            <action id="IdeaBase.DeviceHub.Topology"
+                    class="com.ideabase.devicehub.action.OpenTopologyAction"
+                    text="打开拓扑视图"
+                    description="打开设备拓扑视图"
+                    icon="AllIcons.Graph.Layout"/>
+        </group>
+
+        <!-- 工具栏按钮 -->
+        <action id="IdeaBase.DeviceHub.QuickConnect"
+                class="com.ideabase.devicehub.action.QuickConnectAction"
+                text="连接 Sidecar"
+                description="快速连接到 Zenoh Sidecar"
+                icon="AllIcons.Actions.Execute">
+            <add-to-group group-id="MainToolBar" anchor="last"/>
+        </action>
+    </actions>
+</idea-plugin>

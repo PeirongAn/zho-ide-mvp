@@ -1,0 +1,40 @@
+syntax = "proto3";
+
+package ideabase.device;
+
+option java_package = "com.ideabase.protocol.device";
+option java_outer_classname = "DeviceProtos";
+option java_multiple_files = true;
+
+// ============================================================================
+// 设备信息（与 protocols/proto/device.proto 保持一致）
+// ============================================================================
+
+enum DeviceType {
+    DEVICE_TYPE_UNKNOWN = 0;
+    DEVICE_TYPE_XR_HEADSET = 1;
+    DEVICE_TYPE_DRONE_UAV = 2;
+    DEVICE_TYPE_ROBOT_ROS2 = 3;
+    DEVICE_TYPE_MCU_SENSOR = 4;
+    DEVICE_TYPE_ANDROID_DEVICE = 5;
+}
+
+enum DeviceStatus {
+    DEVICE_STATUS_OFFLINE = 0;
+    DEVICE_STATUS_ONLINE = 1;
+    DEVICE_STATUS_CONNECTING = 2;
+    DEVICE_STATUS_BUSY = 3;
+    DEVICE_STATUS_ERROR = 4;
+}
+
+message DeviceInfo {
+    string device_id = 1;
+    DeviceType device_type = 2;
+    string name = 3;
+    string manufacturer = 4;
+    string model = 5;
+    string firmware_version = 6;
+    DeviceStatus status = 7;
+    map<string, string> metadata = 8;
+    int64 last_seen_ms = 9;
+}

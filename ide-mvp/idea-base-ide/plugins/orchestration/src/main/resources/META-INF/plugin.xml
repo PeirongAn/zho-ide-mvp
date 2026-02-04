@@ -1,0 +1,103 @@
+<idea-plugin>
+    <id>com.ideabase.orchestration</id>
+    <name>IdeaBase Orchestration Engine</name>
+    <version>0.1.0</version>
+    <vendor email="support@ideabase.dev" url="https://ideabase.dev">IdeaBase</vendor>
+
+    <description><![CDATA[
+        <h2>IdeaBase 任务编排引擎</h2>
+        <p>可视化设备任务编排与自动化：</p>
+        <ul>
+            <li>拖拽式流程编辑器</li>
+            <li>多种节点类型：触发器、动作、条件、并行、循环</li>
+            <li>实时执行监控</li>
+            <li>流程持久化（JSON/YAML）</li>
+            <li>设备联动控制</li>
+        </ul>
+    ]]></description>
+
+    <change-notes><![CDATA[
+        <h3>0.1.0</h3>
+        <ul>
+            <li>初始版本</li>
+            <li>基础流程编辑器</li>
+            <li>核心节点类型支持</li>
+            <li>流程执行引擎</li>
+        </ul>
+    ]]></change-notes>
+
+    <depends>com.intellij.modules.platform</depends>
+    <depends>com.ideabase.device-hub</depends>
+
+    <extensions defaultExtensionNs="com.intellij">
+        <!-- 编排编辑器 -->
+        <fileEditorProvider 
+                implementation="com.ideabase.orchestration.editor.OrchestrationEditorProvider"/>
+
+        <!-- 文件类型 -->
+        <fileType 
+                name="IdeaBase Flow"
+                implementationClass="com.ideabase.orchestration.file.FlowFileType"
+                fieldName="INSTANCE"
+                language="JSON"
+                extensions="flow"/>
+
+        <!-- 工具窗口 -->
+        <toolWindow id="Orchestration"
+                    anchor="bottom"
+                    icon="AllIcons.Actions.ProfileCPU"
+                    factoryClass="com.ideabase.orchestration.ui.OrchestrationToolWindowFactory"/>
+
+        <!-- 应用级服务 -->
+        <applicationService
+                serviceImplementation="com.ideabase.orchestration.service.OrchestrationService"/>
+
+        <!-- 项目级服务 -->
+        <projectService
+                serviceImplementation="com.ideabase.orchestration.service.FlowExecutionService"/>
+
+        <!-- 通知组 -->
+        <notificationGroup id="IdeaBase Orchestration"
+                           displayType="BALLOON"/>
+    </extensions>
+
+    <!-- 节点类型扩展点 -->
+    <extensionPoints>
+        <extensionPoint name="nodeType"
+                        interface="com.ideabase.orchestration.node.NodeTypeProvider"
+                        dynamic="true"/>
+    </extensionPoints>
+
+    <actions>
+        <!-- 编排菜单 -->
+        <group id="IdeaBase.Orchestration.Menu" text="Orchestration" popup="true">
+            <add-to-group group-id="IdeaBase.DeviceHub.Menu" anchor="last"/>
+
+            <action id="IdeaBase.Orchestration.NewFlow"
+                    class="com.ideabase.orchestration.action.NewFlowAction"
+                    text="新建流程"
+                    description="创建新的编排流程"
+                    icon="AllIcons.Actions.New"/>
+
+            <action id="IdeaBase.Orchestration.OpenFlow"
+                    class="com.ideabase.orchestration.action.OpenFlowAction"
+                    text="打开流程..."
+                    description="打开现有编排流程"
+                    icon="AllIcons.Actions.Menu_open"/>
+
+            <separator/>
+
+            <action id="IdeaBase.Orchestration.RunFlow"
+                    class="com.ideabase.orchestration.action.RunFlowAction"
+                    text="运行流程"
+                    description="执行当前编排流程"
+                    icon="AllIcons.Actions.Execute"/>
+
+            <action id="IdeaBase.Orchestration.StopFlow"
+                    class="com.ideabase.orchestration.action.StopFlowAction"
+                    text="停止流程"
+                    description="停止当前执行的流程"
+                    icon="AllIcons.Actions.Suspend"/>
+        </group>
+    </actions>
+</idea-plugin>
