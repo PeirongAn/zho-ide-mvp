@@ -47,13 +47,8 @@ export class ZhoCoreBackendService implements BackendApplicationContribution {
 
             // 3. 连接到 Zenoh（如果可用）
             // 注意：如果 zenohd 未启动，这里会失败，但不影响其他功能
-            try {
-                await this.zenohClient.connect('ws://localhost:10000');
-                await this.setupZenohSubscriptions();
-            } catch (error) {
-                console.warn('[ZhoCore] Zenoh connection failed (will retry later):', error);
-                // 可以设置重试逻辑
-            }
+            // 使用后台连接，不阻塞后端启动
+            this.connectZenohInBackground();
 
             // 4. 设置事件监听
             this.setupEventHandlers();
@@ -64,6 +59,37 @@ export class ZhoCoreBackendService implements BackendApplicationContribution {
             console.error('[ZhoCore] Failed to initialize backend service:', error);
             throw error;
         }
+    }
+
+    /**
+     * 在后台连接 Zenoh，不阻塞后端启动
+     * zenoh.Session.open() 在无法连接时可能永远不会 resolve/reject，
+     * 所以必须加超时并在后台运行
+     */
+    private connectZenohInBackground(): void {
+        const ZENOH_CONNECT_TIMEOUT_MS = 5000;
+
+        const connectWithTimeout = async (): Promise<void> => {
+            const timeoutPromise = new Promise<never>((_, reject) =>
+                setTimeout(() => reject(new Error('Zenoh connection timed out')), ZENOH_CONNECT_TIMEOUT_MS)
+            );
+            try {
+                await Promise.race([
+                    this.zenohClient.connect('ws://localhost:10000'),
+                    timeoutPromise
+                ]);
+                await this.setupZenohSubscriptions();
+                console.log('[ZhoCore] Zenoh connected and subscriptions ready');
+            } catch (error) {
+                console.warn('[ZhoCore] Zenoh connection failed (zenohd may not be running):', error);
+                console.warn('[ZhoCore] IDE will continue without Zenoh. Start zenohd and restart IDE to enable Zenoh features.');
+            }
+        };
+
+        // 不 await，让它在后台运行
+        connectWithTimeout().catch(err => {
+            console.warn('[ZhoCore] Unexpected error during Zenoh background connect:', err);
+        });
     }
 
     /**
