@@ -38,6 +38,6 @@ export const UEPanelCommands = {
 };
 
 export const DEFAULT_CONFIG: UEConnectionConfig = {
-    streamUrl: 'http://localhost:8080',
+    streamUrl: 'http://localhost:81',
     remoteControlUrl: 'http://localhost:30010'
 };
