@@ -24,24 +24,24 @@ export default new ContainerModule((bind, unbind, isBound, rebind) => {
     bind(FrontendApplicationContribution).toService(BottomNormContribution);
     bind(CommandContribution).toService(BottomNormContribution);
     
-    // 添加样式来控制底部面板高度
+    // 在 frontend-module.ts 的样式部分
     const styleElement = document.createElement('style');
     styleElement.textContent = `
-        /* 设置底部面板的初始高度 */
-        .p-BottomPanel {
-            min-height: 300px !important;
-            max-height: 80vh !important;
-        }
-        
-        /* 确保分割手柄可见 */
-        .p-SplitPanel-handle[data-orientation='horizontal'] {
-            height: 5px !important;
-            background-color: var(--theia-panel-border) !important;
-        }
-        
-        /* 底部面板内容区域 */
-        .theia-bottom-content-panel {
+        .bottom-norm-widget {
+            display: flex;
+            flex-direction: column;
             height: 100%;
+            overflow: hidden;
+        }
+    
+        .bottom-norm-container {
+            flex: 1;
+            overflow: hidden;
+        }
+    
+        /* 隐藏底部面板的标题栏（如果不需要） */
+        .p-TabBar.theia-app-bottom .p-TabBar-content {
+            display: none;
         }
     `;
     document.head.appendChild(styleElement);

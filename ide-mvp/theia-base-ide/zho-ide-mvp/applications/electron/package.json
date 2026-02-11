@@ -23,7 +23,7 @@
     "target": "electron",
     "frontend": {
       "config": {
-        "applicationName": "Theia IDE",
+        "applicationName": "启智平台",
         "reloadOnReconnect": true,
         "preferences": {
           "toolbar.showToolbar": true,
@@ -33,8 +33,8 @@
           "showWindowEarly": false,
           "splashScreenOptions": {
             "content": "resources/TheiaIDESplash.svg",
-            "height": 276,
-            "width": 446
+            "height": 1014,
+            "width": 3737
           }
         }
       }
@@ -136,7 +136,9 @@
     "zho-ue-panel": "0.1.0",
     "zho-ai": "0.1.0",
     "zho-harmonyos": "0.1.0",
-    "bottom-norm": "0.1.0"
+    "bottom-norm": "0.1.0",
+    "left-metadata": "0.1.0",
+    "right-workflow": "0.1.0"
   },
   "devDependencies": {
     "@theia/cli": "1.67.0",

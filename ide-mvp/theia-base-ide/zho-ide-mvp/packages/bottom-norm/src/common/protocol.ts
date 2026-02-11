@@ -3,7 +3,7 @@
  */
 export namespace BottomNormConstants {
     export const WIDGET_ID = 'bottom-norm-widget';
-    export const WIDGET_LABEL = 'Bottom Panel';
+    export const WIDGET_LABEL = '绩效指标';
     export const DEFAULT_URL = 'http://localhost:81/';
 }
 
