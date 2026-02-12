@@ -3,7 +3,7 @@
  */
 export namespace LeftMetadataConstants {
     export const WIDGET_ID = 'left-metadata-widget';
-    export const WIDGET_LABEL = '人机物Metadata';
+    export const WIDGET_LABEL = '人机物元数据';
     export const DEFAULT_URL = 'http://localhost:81/';
 }
 

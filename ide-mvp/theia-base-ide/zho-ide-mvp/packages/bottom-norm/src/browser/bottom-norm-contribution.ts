@@ -52,10 +52,10 @@ export class BottomNormContribution extends AbstractViewContribution<BottomNormW
     /**
      * 在应用启动时初始化布局
      */
-    async initializeLayout(app: FrontendApplication): Promise<void> {
-        // 延迟打开，确保布局系统已就绪
-        setTimeout(() => this.ensureWidgetVisible(), 1000);
-    }
+    // async initializeLayout(app: FrontendApplication): Promise<void> {
+    //     // 延迟打开，确保布局系统已就绪
+    //     setTimeout(() => this.ensureWidgetVisible(), 1000);
+    // }
     
     /**
      * 在布局初始化完成后确保widget可见
@@ -70,7 +70,8 @@ export class BottomNormContribution extends AbstractViewContribution<BottomNormW
      */
     async onStart(app: FrontendApplication): Promise<void> {
         // 最终检查并确保widget显示
-        setTimeout(() => this.ensureWidgetVisible(), 2000);
+        await this.ensureWidgetVisible()
+        // setTimeout(() => this.ensureWidgetVisible(), 2000);
     }
     
     /**
