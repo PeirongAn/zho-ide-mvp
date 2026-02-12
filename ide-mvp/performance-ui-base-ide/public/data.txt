@@ -1,0 +1,126 @@
+{
+  "lineData": [
+    {
+      "month": "1",
+      "value1": 93,
+      "value2": 81
+    },
+    {
+      "month": "2",
+      "value1": 76,
+      "value2": 51
+    },
+    {
+      "month": "3",
+      "value1": 86,
+      "value2": 41
+    },
+    {
+      "month": "4",
+      "value1": 38,
+      "value2": 25
+    },
+    {
+      "month": "5",
+      "value1": 5,
+      "value2": 81
+    },
+    {
+      "month": "6",
+      "value1": 15,
+      "value2": 7
+    },
+    {
+      "month": "7",
+      "value1": 73,
+      "value2": 32
+    },
+    {
+      "month": "8",
+      "value1": 98,
+      "value2": 0
+    },
+    {
+      "month": "9",
+      "value1": 92,
+      "value2": 18
+    },
+    {
+      "month": "10",
+      "value1": 48,
+      "value2": 90
+    },
+    {
+      "month": "11",
+      "value1": 66,
+      "value2": 83
+    },
+    {
+      "month": "12",
+      "value1": 40,
+      "value2": 58
+    }
+  ],
+  "barData": [
+    {
+      "month": "1",
+      "value1": 7,
+      "value2": 45
+    },
+    {
+      "month": "2",
+      "value1": 63,
+      "value2": 5
+    },
+    {
+      "month": "3",
+      "value1": 25,
+      "value2": 16
+    },
+    {
+      "month": "4",
+      "value1": 98,
+      "value2": 40
+    },
+    {
+      "month": "5",
+      "value1": 85,
+      "value2": 98
+    },
+    {
+      "month": "6",
+      "value1": 4,
+      "value2": 55
+    },
+    {
+      "month": "7",
+      "value1": 33,
+      "value2": 96
+    },
+    {
+      "month": "8",
+      "value1": 94,
+      "value2": 62
+    },
+    {
+      "month": "9",
+      "value1": 90,
+      "value2": 80
+    },
+    {
+      "month": "10",
+      "value1": 73,
+      "value2": 71
+    },
+    {
+      "month": "11",
+      "value1": 47,
+      "value2": 32
+    },
+    {
+      "month": "12",
+      "value1": 8,
+      "value2": 66
+    }
+  ]
+}
