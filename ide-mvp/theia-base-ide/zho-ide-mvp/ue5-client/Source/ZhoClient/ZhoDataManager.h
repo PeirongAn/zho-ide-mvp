@@ -86,6 +86,10 @@ public:
 	UPROPERTY(BlueprintAssignable, Category = "Zho|Events")
 	FOnDeviceRemoved OnDeviceRemoved;
 
+	/** 获取内部 WebSocket 实例（供 SpatialInputComponent 等共享使用） */
+	UFUNCTION(BlueprintPure, Category = "Zho")
+	UZhoWebSocket* GetWebSocket() const { return WebSocket; }
+
 private:
 	UFUNCTION()
 	void OnMessageReceived(const FString& Message);

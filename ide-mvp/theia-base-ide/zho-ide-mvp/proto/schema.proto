@@ -90,3 +90,198 @@ message LogMessage {
     int64 timestamp = 4;
     string source = 5;
 }
+
+// =============================================
+// Plan Mode 消息定义 (模块 3)
+// =============================================
+
+// 地理坐标
+message GeoPoint {
+    double x = 1;
+    double y = 2;
+    double z = 3;
+}
+
+// 实体引用
+message EntityRef {
+    string id = 1;      // "dog-A", "uav-001"
+    string type = 2;    // "robot", "uav", "scene"
+}
+
+// 任务目标类型
+enum MissionType {
+    MISSION_IMMEDIATE = 0;   // 即时指令
+    MISSION_PLANNING = 1;    // 规划指令
+}
+
+// 意图解析输出 (A: Intent Resolver)
+message MissionGoal {
+    string id = 1;
+    MissionType type = 2;
+    string action = 3;              // "patrol", "move", "inspect"
+    repeated EntityRef targets = 4;
+    GeoPoint location = 5;
+    map<string, string> params = 6;
+    float confidence = 7;           // 0.0 ~ 1.0
+    string raw_input = 8;
+    int64 timestamp = 9;
+}
+
+// 实体上下文快照 (B: Context Indexer)
+message EntityContext {
+    string entity_id = 1;
+    string entity_type = 2;
+    
+    message Pose {
+        double x = 1;
+        double y = 2;
+        double z = 3;
+        float yaw = 4;
+    }
+    Pose pose = 3;
+    
+    float battery = 4;              // 0.0 ~ 1.0
+    
+    enum EntityState {
+        IDLE = 0;
+        WORKING = 1;
+        ERROR = 2;
+        CHARGING = 3;
+    }
+    EntityState state = 5;
+    
+    message Velocity {
+        float linear_x = 1;
+        float linear_y = 2;
+        float angular_z = 3;
+    }
+    Velocity velocity = 6;
+    
+    repeated string capabilities = 7;
+    
+    message Constraints {
+        float max_speed = 1;
+        float max_payload = 2;
+        float max_range = 3;
+        float max_climb = 4;
+    }
+    Constraints constraints = 8;
+    
+    map<string, string> sensor_status = 9;  // "lidar" -> "OK"
+    int64 last_updated = 10;
+}
+
+// 原子动作 (C: Generative Planner)
+message AtomicAction {
+    int32 seq = 1;
+    string type = 2;                // "MOVE", "SCAN", "WAIT", "PICK"
+    string target_entity = 3;
+    map<string, string> params = 4;
+    int64 expected_duration = 5;    // ms
+    repeated string preconditions = 6;
+    repeated string postconditions = 7;
+}
+
+// 约束校验结果
+message ConstraintCheck {
+    string name = 1;
+    bool passed = 2;
+    string message = 3;
+    
+    enum Severity {
+        INFO = 0;
+        WARNING = 1;
+        CRITICAL = 2;
+    }
+    Severity severity = 4;
+}
+
+// 影子推演结果
+message ShadowSimResult {
+    bool passed = 1;
+    int32 collisions = 2;
+    repeated string warnings = 3;
+    repeated GeoPoint estimated_path = 4;
+}
+
+// 计划状态
+enum PlanState {
+    PLAN_PROPOSED = 0;
+    PLAN_PENDING_APPROVAL = 1;
+    PLAN_APPROVED = 2;
+    PLAN_REJECTED = 3;
+    PLAN_MODIFIED = 4;
+    PLAN_EXECUTING = 5;
+    PLAN_COMPLETED = 6;
+    PLAN_FAILED = 7;
+}
+
+// 提议的计划 (C: Generative Planner -> D: Decision Gate)
+message ProposedPlan {
+    string id = 1;
+    string mission_goal_id = 2;
+    float confidence = 3;
+    repeated AtomicAction steps = 4;
+    repeated ConstraintCheck constraints = 5;
+    ShadowSimResult shadow_sim_result = 6;
+    int64 estimated_duration = 7;
+    float estimated_energy_cost = 8;
+    PlanState state = 9;
+    int64 created_at = 10;
+    int64 modified_at = 11;
+}
+
+// 计划决策 (D: Decision Gate)
+enum DecisionType {
+    DECISION_APPROVE = 0;
+    DECISION_MODIFY = 1;
+    DECISION_REJECT = 2;
+}
+
+message PlanDecision {
+    string plan_id = 1;
+    DecisionType decision = 2;
+    string operator = 3;
+    map<string, string> modified_params = 4;
+    string reason = 5;
+    int64 timestamp = 6;
+}
+
+// 执行动作信号 (E: Executor -> Robot)
+message ActionSignal {
+    string plan_id = 1;
+    int32 step_seq = 2;
+    string target_entity = 3;
+    string action_type = 4;
+    map<string, string> params = 5;
+    int64 timestamp = 6;
+}
+
+// 执行反馈 (Robot -> E: Executor)
+message FeedbackReport {
+    string plan_id = 1;
+    int32 step_seq = 2;
+    string entity_id = 3;
+    GeoPoint actual_pose = 4;
+    GeoPoint expected_pose = 5;
+    float deviation = 6;            // 偏差距离 (米)
+    int64 time_deviation = 7;       // 时间偏差 (ms)
+    
+    enum FeedbackStatus {
+        ON_TRACK = 0;
+        MINOR_DEVIATION = 1;
+        MAJOR_DEVIATION = 2;
+        ANOMALY = 3;
+    }
+    FeedbackStatus status = 8;
+    int64 timestamp = 9;
+}
+
+// 重规划请求 (E: Executor -> C: Planner)
+message ReplanRequest {
+    string plan_id = 1;
+    string reason = 2;
+    int32 failed_step_seq = 3;
+    FeedbackReport trigger_feedback = 4;
+    int64 timestamp = 5;
+}

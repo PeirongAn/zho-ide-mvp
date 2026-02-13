@@ -1,10 +1,27 @@
 import { injectable, postConstruct } from '@theia/core/shared/inversify';
+import { Emitter, Event } from '@theia/core';
 import { BackendApplicationContribution } from '@theia/core/lib/node';
 import { ZenohClient } from '../zenoh/client';
 import { NodeRegistry, NodeInfo } from '../registry/node-registry';
 import { ZhoWebSocketServer, WsMessage } from '../websocket/server';
 // Proto helper 保留用于未来 Protobuf 支持
 // import { getProtoHelper, MessageTypes } from '../proto/proto-helper';
+
+/**
+ * 空间打点事件（从 UE5 WebSocket 消息解析）
+ */
+export interface SpatialPointMessage {
+    source: string;
+    x: number;
+    y: number;
+    z: number;
+    targetEntity?: string;
+    targetEntityType?: string;
+    hitActor?: string;
+    hitNormalX?: number;
+    hitNormalY?: number;
+    hitNormalZ?: number;
+}
 
 /**
  * Zho Core 后端服务
@@ -16,6 +33,10 @@ export class ZhoCoreBackendService implements BackendApplicationContribution {
     private nodeRegistry: NodeRegistry;
     private wsServer: ZhoWebSocketServer;
     private isInitialized = false;
+
+    // 空间打点事件 — 供 PlanModeOrchestrator 等外部模块订阅
+    private readonly onSpatialPointEmitter = new Emitter<SpatialPointMessage>();
+    readonly onSpatialPoint: Event<SpatialPointMessage> = this.onSpatialPointEmitter.event;
 
     constructor() {
         this.zenohClient = new ZenohClient();
@@ -265,9 +286,96 @@ export class ZhoCoreBackendService implements BackendApplicationContribution {
                 });
                 break;
 
+            case 'register':
+                // UE5 客户端注册
+                this.handleUE5Registration(clientId, message.data);
+                break;
+
+            case 'spatial_point':
+                // 空间打点事件（来自 UE5 指环/手柄）
+                this.handleSpatialPoint(clientId, message.data);
+                break;
+
             default:
-                console.warn(`[ZhoCore] Unknown message type: ${message.type}`);
+                console.log(`[ZhoCore] Unhandled message type: ${message.type}`);
         }
+    }
+
+    /**
+     * 处理 UE5 客户端注册
+     */
+    private handleUE5Registration(clientId: string, data: any): void {
+        if (!data?.nodeId) return;
+
+        // 将 WebSocket 客户端元数据关联到注册信息
+        const client = this.wsServer.getClient(clientId);
+        if (client) {
+            client.metadata = { ...client.metadata, nodeId: data.nodeId, nodeType: data.nodeType };
+        }
+
+        // 注册到节点中心
+        this.nodeRegistry.register({
+            nodeId: data.nodeId,
+            nodeType: data.nodeType || 'ue5',
+            capabilities: data.capabilities || ['scene', 'render', 'spatial_input']
+        });
+
+        console.log(`[ZhoCore] UE5 client registered: ${data.nodeId} (ws: ${clientId})`);
+
+        // 回复确认
+        this.wsServer.sendToClient(clientId, {
+            type: 'register_ack',
+            data: { nodeId: data.nodeId, status: 'ok' }
+        });
+    }
+
+    /**
+     * 处理空间打点事件
+     *
+     * 从 UE5 WebSocket 消息中提取打点坐标，
+     * 发射 onSpatialPoint 事件供 PlanModeOrchestrator 消费。
+     */
+    private handleSpatialPoint(clientId: string, data: any): void {
+        if (!data || (data.x === undefined && data.X === undefined)) {
+            console.warn(`[ZhoCore] Invalid spatial_point from ${clientId}:`, data);
+            return;
+        }
+
+        // 兼容 UE5 SendJson 的 TMap<FString, FString>（值为字符串）
+        const pointMsg: SpatialPointMessage = {
+            source: String(data.source || 'ring'),
+            x: parseFloat(data.x ?? data.X ?? '0'),
+            y: parseFloat(data.y ?? data.Y ?? '0'),
+            z: parseFloat(data.z ?? data.Z ?? '0'),
+            targetEntity: data.targetEntity || data.target_entity || undefined,
+            targetEntityType: data.targetEntityType || data.target_entity_type || undefined,
+            hitActor: data.hitActor || data.hit_actor || undefined,
+            hitNormalX: data.hitNormalX !== undefined ? parseFloat(data.hitNormalX) : undefined,
+            hitNormalY: data.hitNormalY !== undefined ? parseFloat(data.hitNormalY) : undefined,
+            hitNormalZ: data.hitNormalZ !== undefined ? parseFloat(data.hitNormalZ) : undefined,
+        };
+
+        console.log(`[ZhoCore] Spatial point from ${clientId}: (${pointMsg.x}, ${pointMsg.y}, ${pointMsg.z}) [source: ${pointMsg.source}]`);
+
+        // 发射事件
+        this.onSpatialPointEmitter.fire(pointMsg);
+
+        // 同时通过 Zenoh 广播（供其他订阅者使用）
+        if (this.zenohClient.isConnected()) {
+            this.zenohClient.publish('zho/input/spatial/point', JSON.stringify({
+                ...pointMsg,
+                timestamp: Date.now(),
+                wsClientId: clientId,
+            })).catch(err => {
+                console.warn('[ZhoCore] Failed to publish spatial point to Zenoh:', err);
+            });
+        }
+
+        // 回复确认
+        this.wsServer.sendToClient(clientId, {
+            type: 'spatial_point_ack',
+            data: { received: true, timestamp: Date.now() }
+        });
     }
 
     /**
@@ -305,10 +413,25 @@ export class ZhoCoreBackendService implements BackendApplicationContribution {
     }
 
     /**
+     * 获取 WebSocket 服务器实例（用于外部模块注册消息处理）
+     */
+    getWebSocketServer(): ZhoWebSocketServer {
+        return this.wsServer;
+    }
+
+    /**
+     * 获取 Zenoh 客户端实例
+     */
+    getZenohClient(): ZenohClient {
+        return this.zenohClient;
+    }
+
+    /**
      * 销毁服务
      */
     dispose(): void {
         console.log('[ZhoCore] Disposing backend service...');
+        this.onSpatialPointEmitter.dispose();
         this.wsServer.dispose();
         this.nodeRegistry.dispose();
         this.zenohClient.disconnect();

@@ -19,7 +19,50 @@ void AZhoGameMode::StartPlay()
 	DataManager->OnDeviceRemoved.AddDynamic(this, &AZhoGameMode::OnDeviceRemoved);
 	DataManager->Initialize(ServerUrl);
 
+	// 创建空间输入组件并连接到 WebSocket（与 DataManager 共享同一连接）
+	SpatialInput = NewObject<USpatialInputComponent>(this);
+	SpatialInput->RegisterComponent();
+	SpatialInput->SetWebSocket(DataManager->GetWebSocket());
+	SpatialInput->OnSpatialPointPlaced.AddDynamic(this, &AZhoGameMode::OnSpatialPointPlaced);
+
 	UE_LOG(LogZhoClient, Log, TEXT("ZhoGameMode started, connecting to %s"), *ServerUrl);
+}
+
+UZhoWebSocket* AZhoGameMode::GetWebSocket() const
+{
+	if (DataManager)
+	{
+		return DataManager->GetWebSocket();
+	}
+	return nullptr;
+}
+
+void AZhoGameMode::OnSpatialPointPlaced(FVector Location, FHitResult HitResult)
+{
+	UE_LOG(LogZhoClient, Log, TEXT("[GameMode] Spatial point placed at (%s)"),
+		*Location.ToString());
+
+	// 查找最近的 DeviceActor 作为可能的目标（可选逻辑）
+	float MinDist = MAX_FLT;
+	FString NearestDeviceId;
+	for (const auto& Pair : DeviceActors)
+	{
+		if (Pair.Value)
+		{
+			float Dist = FVector::Dist(Location, Pair.Value->GetActorLocation());
+			if (Dist < MinDist)
+			{
+				MinDist = Dist;
+				NearestDeviceId = Pair.Key;
+			}
+		}
+	}
+
+	if (!NearestDeviceId.IsEmpty())
+	{
+		UE_LOG(LogZhoClient, Log, TEXT("[GameMode] Nearest device to point: %s (%.1f cm)"),
+			*NearestDeviceId, MinDist);
+	}
 }
 
 void AZhoGameMode::EndPlay(const EEndPlayReason::Type EndPlayReason)
