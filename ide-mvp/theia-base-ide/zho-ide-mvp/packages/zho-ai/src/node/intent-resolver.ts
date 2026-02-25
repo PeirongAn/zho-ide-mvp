@@ -8,6 +8,7 @@
 import { injectable, inject, optional } from '@theia/core/shared/inversify';
 import { ParsedIntent, IntentActions, AIService } from '../common/protocol';
 import { LocalIntentParser } from './local-intent-parser';
+import { CozeWorkflowClient } from './coze-workflow-client';
 import {
     MissionGoal,
     MissionType,
@@ -68,6 +69,9 @@ export class IntentResolver {
     @inject(AIService) @optional()
     protected aiService?: AIService;
 
+    @inject(CozeWorkflowClient) @optional()
+    protected cozeClient?: CozeWorkflowClient;
+
     /**
      * 解析用户输入为 MissionGoal
      */
@@ -79,7 +83,7 @@ export class IntentResolver {
             return this.buildMissionGoal(localResult, input);
         }
 
-        // Step 2: LLM 增强解析（Ollama / Coze）
+        // Step 2: LLM 增强解析（Ollama）
         if (this.config.enableLLMFallback && this.aiService) {
             try {
                 const available = await this.aiService.isAvailable();
@@ -94,7 +98,19 @@ export class IntentResolver {
             }
         }
 
-        // Step 3: 使用本地结果兜底
+        // Step 3: Coze 工作流增强（如果 Coze Runtime 可用）
+        if (this.cozeClient) {
+            try {
+                const cozeAvailable = await this.cozeClient.isAvailable();
+                if (cozeAvailable) {
+                    console.log('[IntentResolver] Coze Runtime available, can delegate complex tasks');
+                }
+            } catch (error) {
+                console.warn('[IntentResolver] Coze check failed:', error);
+            }
+        }
+
+        // Step 4: 使用本地结果兜底
         return this.buildMissionGoal(localResult, input);
     }
 
@@ -211,7 +227,7 @@ export class IntentResolver {
         }
 
         // 规则 4: 已知的即时指令 → IMMEDIATE
-        if (IMMEDIATE_ACTIONS.has(intent.action)) {
+        if ((IMMEDIATE_ACTIONS as Set<string>).has(intent.action)) {
             return 'IMMEDIATE';
         }
 

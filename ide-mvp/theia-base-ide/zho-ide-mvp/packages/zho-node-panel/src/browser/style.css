@@ -1,102 +1,582 @@
+/* ===== 主面板 ===== */
 .node-panel {
     display: flex;
     flex-direction: column;
     height: 100%;
-    padding: 10px;
     font-family: var(--theia-ui-font-family);
     font-size: var(--theia-ui-font-size1);
     color: var(--theia-foreground);
     background-color: var(--theia-editor-background);
 }
 
-.node-panel-header {
+/* ===== 泳道视图（甘特图布局） ===== */
+.swimlane-view {
+    flex: 1;
     display: flex;
-    justify-content: space-between;
+    flex-direction: column;
+    overflow: hidden;
+}
+
+.swimlane-empty {
+    display: flex;
     align-items: center;
-    padding-bottom: 10px;
-    border-bottom: 1px solid var(--theia-panel-border);
-    margin-bottom: 10px;
-}
-
-.node-panel-header h3 {
-    margin: 0;
-    font-size: 14px;
-    font-weight: 600;
-}
-
-.node-count {
-    font-size: 12px;
+    justify-content: center;
+    padding: 10px 4px;
     color: var(--theia-descriptionForeground);
+    font-style: italic;
+    font-size: 11px;
 }
 
-.node-list {
+/* -- 甘特表头 -- */
+.gantt-header {
+    display: grid;
+    grid-template-columns: 64px 1fr 1fr 1fr;
+    border-bottom: 2px solid var(--theia-panel-border);
+    flex-shrink: 0;
+}
+
+.gantt-time-col-header {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 6px 4px;
+    font-weight: 600;
+    font-size: 11px;
+    color: var(--theia-descriptionForeground);
+    border-right: 1px solid var(--theia-panel-border);
+}
+
+.gantt-cat-col-header {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    padding: 6px 4px;
+    font-weight: 600;
+    font-size: 13px;
+}
+
+.gantt-cat-col-header:not(:last-child) {
+    border-right: 1px solid var(--theia-panel-border);
+}
+
+.gantt-cat-title {
+    /* inherits */
+}
+
+.gantt-cat-count {
+    font-size: 10px;
+    font-weight: 400;
+    padding: 1px 5px;
+    border-radius: 8px;
+    background-color: var(--theia-badge-background);
+    color: var(--theia-badge-foreground);
+    min-width: 14px;
+    text-align: center;
+}
+
+/* -- 实体卡片行 -- */
+.gantt-entity-row {
+    display: grid;
+    grid-template-columns: 64px 1fr 1fr 1fr;
+    border-bottom: 1px solid var(--theia-panel-border);
+    flex-shrink: 0;
+}
+
+.gantt-entity-cell {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    padding: 4px;
+    min-height: 40px;
+}
+
+.gantt-entity-cell:not(:last-child) {
+    border-right: 1px solid var(--theia-panel-border);
+}
+
+/* -- 时间线滚动区 -- */
+.gantt-scroll {
     flex: 1;
     overflow-y: auto;
 }
 
-.node-list-placeholder {
+.gantt-empty-row {
+    display: grid;
+    grid-template-columns: 64px 1fr;
+}
+
+.gantt-full-cell {
+    grid-column: span 3;
+}
+
+/* -- 甘特行 -- */
+.gantt-row {
+    display: grid;
+    grid-template-columns: 64px 1fr 1fr 1fr;
+    min-height: 28px;
+    border-bottom: 1px solid rgba(128, 128, 128, 0.1);
+}
+
+.gantt-row.clickable {
+    cursor: pointer;
+}
+
+.gantt-row.clickable:hover {
+    background-color: var(--theia-list-hoverBackground, rgba(255, 255, 255, 0.04));
+}
+
+.gantt-row.selected {
+    background-color: rgba(255, 152, 0, 0.1);
+}
+
+/* -- 时间列 -- */
+.gantt-time-cell {
     display: flex;
     align-items: center;
     justify-content: center;
-    height: 100px;
-    color: var(--theia-descriptionForeground);
-    font-style: italic;
+    padding: 2px 4px;
+    border-right: 1px solid var(--theia-panel-border);
+    position: relative;
 }
 
-.node-item {
+.gantt-time {
+    font-size: 10px;
+    font-family: var(--theia-editor-font-family, monospace);
+    color: var(--theia-descriptionForeground);
+    white-space: nowrap;
+}
+
+/* -- 分类列 -- */
+.gantt-cat-cell {
     display: flex;
     align-items: center;
-    padding: 8px 10px;
-    border-bottom: 1px solid var(--theia-panel-border);
-    cursor: pointer;
+    padding: 2px 6px;
+    min-height: 28px;
+}
+
+.gantt-cat-cell:not(:last-child) {
+    border-right: 1px solid rgba(128, 128, 128, 0.08);
+}
+
+/* -- 事件内容 -- */
+.gantt-event {
+    display: flex;
+    align-items: flex-start;
+    gap: 5px;
+    width: 100%;
+}
+
+.gantt-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    flex-shrink: 0;
+    margin-top: 4px;
+}
+
+.gantt-event-text {
+    font-size: 11px;
+    color: var(--theia-foreground);
+    line-height: 1.4;
+    word-break: break-all;
+    flex: 1;
+    min-width: 0;
+}
+
+/* ===== 实体卡片 ===== */
+.entity-card {
+    display: flex;
+    flex-direction: column;
+    padding: 6px 8px;
+    border-radius: 4px;
+    background-color: var(--theia-list-hoverBackground, rgba(255, 255, 255, 0.04));
+    border: 1px solid var(--theia-panel-border);
+    gap: 3px;
     transition: background-color 0.15s ease;
 }
 
-.node-item:hover {
-    background-color: var(--theia-list-hoverBackground);
+.entity-card:hover {
+    background-color: var(--theia-list-activeSelectionBackground, rgba(255, 255, 255, 0.08));
 }
 
-.node-item.selected {
-    background-color: var(--theia-list-activeSelectionBackground);
-    color: var(--theia-list-activeSelectionForeground);
+.entity-card-header {
+    display: flex;
+    align-items: center;
+    gap: 5px;
 }
 
-.status-dot {
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
-    margin-right: 10px;
+.entity-card-icon {
+    font-size: 13px;
+    opacity: 0.8;
     flex-shrink: 0;
 }
 
-.node-item.online .status-dot {
-    background-color: #4caf50;
-    box-shadow: 0 0 4px #4caf50;
-}
-
-.node-item.offline .status-dot {
-    background-color: #f44336;
-}
-
-.node-name {
+.entity-card-name {
     flex: 1;
+    font-weight: 500;
+    font-size: 12px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.entity-card-meta {
+    padding-left: 18px;
+    font-size: 11px;
+    color: var(--theia-descriptionForeground);
+}
+
+.entity-card-pos {
+    font-family: var(--theia-editor-font-family, monospace);
+    font-size: 10px;
+}
+
+/* ===== 回溯模式指示条 ===== */
+.rewind-banner {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 10px;
+    background: rgba(255, 152, 0, 0.18);
+    border-bottom: 2px solid rgba(255, 152, 0, 0.5);
+    flex-shrink: 0;
+    font-size: 12px;
+}
+
+.rewind-icon {
+    font-size: 14px;
+    color: #ff9800;
+}
+
+.rewind-text {
+    flex: 1;
+    font-weight: 500;
+    color: #ff9800;
+}
+
+.rewind-exit-btn {
+    padding: 2px 10px;
+    font-size: 11px;
+    border: 1px solid rgba(255, 152, 0, 0.5);
+    border-radius: 3px;
+    background: rgba(255, 152, 0, 0.15);
+    color: #ff9800;
+    cursor: pointer;
+    flex-shrink: 0;
+}
+
+.rewind-exit-btn:hover {
+    background: rgba(255, 152, 0, 0.3);
+}
+
+/* ===== 实体卡片状态和历史标记 ===== */
+.entity-card.historical {
+    border-color: rgba(255, 152, 0, 0.4);
+    background-color: rgba(255, 152, 0, 0.06);
+}
+
+.entity-card-state {
+    font-size: 10px;
+    padding: 1px 4px;
+    border-radius: 3px;
+    background-color: rgba(66, 165, 245, 0.2);
+    color: #42a5f5;
+    flex-shrink: 0;
+}
+
+.entity-card-badge {
+    font-size: 9px;
+    padding: 1px 4px;
+    border-radius: 3px;
+    background-color: rgba(255, 152, 0, 0.25);
+    color: #ff9800;
+    flex-shrink: 0;
+}
+
+/* ===== 时间轴 ===== */
+.timeline-label {
+    font-size: 10px;
+    font-weight: 600;
+    color: var(--theia-descriptionForeground);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    padding: 0 4px 4px;
+}
+
+.timeline-entry {
+    display: flex;
+    align-items: flex-start;
+    gap: 6px;
+    padding: 3px 4px;
+    position: relative;
+}
+
+.timeline-entry:not(:last-child)::before {
+    content: '';
+    position: absolute;
+    left: 7px;
+    top: 14px;
+    bottom: -3px;
+    width: 1px;
+    background-color: var(--theia-panel-border);
+}
+
+.timeline-entry.clickable {
+    cursor: pointer;
+    border-radius: 3px;
+}
+
+.timeline-entry.clickable:hover {
+    background-color: var(--theia-list-hoverBackground, rgba(255, 255, 255, 0.04));
+}
+
+.timeline-entry.selected {
+    background-color: rgba(255, 152, 0, 0.12);
+    border-radius: 3px;
+}
+
+.timeline-entry.selected .timeline-dot {
+    background-color: #ff9800;
+}
+
+.timeline-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background-color: var(--theia-button-background, #0e639c);
+    flex-shrink: 0;
+    margin-top: 3px;
+}
+
+.timeline-content {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    min-width: 0;
+    flex: 1;
+}
+
+.timeline-time {
+    font-size: 10px;
+    font-family: var(--theia-editor-font-family, monospace);
+    color: var(--theia-descriptionForeground);
+}
+
+.timeline-entity {
+    font-size: 11px;
     font-weight: 500;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
 }
 
-.node-type {
+.timeline-desc {
     font-size: 11px;
-    padding: 2px 6px;
-    border-radius: 3px;
-    background-color: var(--theia-badge-background);
-    color: var(--theia-badge-foreground);
-    margin-left: 8px;
+    color: var(--theia-foreground);
+    word-break: break-all;
+    line-height: 1.4;
 }
 
-.heartbeat {
+/* ===== 时间线审批标签 ===== */
+.timeline-approval-badge {
+    font-size: 9px;
+    font-weight: 600;
+    padding: 1px 4px;
+    border-radius: 3px;
+    flex-shrink: 0;
+}
+
+.timeline-approval-badge.pending {
+    background-color: rgba(255, 179, 0, 0.2);
+    color: #ffb300;
+}
+
+.timeline-approval-badge.auto {
+    background-color: rgba(158, 158, 158, 0.2);
+    color: #9e9e9e;
+}
+
+/* ===== 底部输入栏 ===== */
+.task-input-bar {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px;
+    border-top: 1px solid var(--theia-panel-border);
+    flex-shrink: 0;
+    background-color: var(--theia-editor-background);
+}
+
+.entity-observe-badge {
+    font-size: 10px;
+    font-weight: 500;
+    padding: 2px 6px;
+    border-radius: 3px;
+    background-color: rgba(66, 165, 245, 0.15);
+    color: #42a5f5;
+    flex-shrink: 0;
+    white-space: nowrap;
+}
+
+.task-input-field {
+    flex: 1;
+    padding: 5px 8px;
+    border: 1px solid var(--theia-input-border, var(--theia-panel-border));
+    border-radius: 3px;
+    background-color: var(--theia-input-background);
+    color: var(--theia-input-foreground);
+    font-size: 12px;
+    font-family: var(--theia-ui-font-family);
+    outline: none;
+}
+
+.task-input-field:focus {
+    border-color: var(--theia-focusBorder);
+}
+
+.task-input-field::placeholder {
+    color: var(--theia-input-placeholderForeground, var(--theia-descriptionForeground));
+}
+
+.task-input-convert-btn {
+    padding: 4px 12px;
+    border: none;
+    border-radius: 3px;
+    background-color: var(--theia-button-background);
+    color: var(--theia-button-foreground);
+    font-size: 12px;
+    cursor: pointer;
+    flex-shrink: 0;
+    white-space: nowrap;
+}
+
+.task-input-convert-btn:hover:not(:disabled) {
+    background-color: var(--theia-button-hoverBackground);
+}
+
+.task-input-convert-btn:disabled {
+    opacity: 0.5;
+    cursor: default;
+}
+
+/* ===== Minimap 独立窗口 ===== */
+.minimap-widget {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    background-color: var(--theia-editor-background);
+}
+
+.minimap-container {
+    width: 100%;
+    flex: 1;
+    min-height: 120px;
+    background-color: rgba(0, 0, 0, 0.15);
+    position: relative;
+}
+
+.minimap-canvas {
+    display: block;
+    cursor: crosshair;
+}
+
+.minimap-canvas.planning {
+    cursor: cell;
+    outline: 2px solid rgba(239, 83, 80, 0.6);
+    outline-offset: -2px;
+}
+
+/* ===== Minimap 工具栏 ===== */
+.minimap-toolbar {
+    flex-shrink: 0;
+    border-top: 1px solid var(--theia-panel-border);
+}
+
+.minimap-action-bar {
+    padding: 6px 8px;
+}
+
+.entity-select {
+    width: 100%;
+    padding: 4px 8px;
+    border: 1px solid var(--theia-input-border, var(--theia-panel-border));
+    border-radius: 3px;
+    background-color: var(--theia-input-background);
+    color: var(--theia-input-foreground);
+    font-size: 12px;
+    font-family: var(--theia-ui-font-family);
+    outline: none;
+    cursor: pointer;
+}
+
+.entity-select:focus {
+    border-color: var(--theia-focusBorder);
+}
+
+/* ===== 规划工具栏 ===== */
+.planning-bar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 8px;
+    background: rgba(239, 83, 80, 0.15);
+    font-size: 12px;
+    color: var(--theia-foreground);
+}
+
+.planning-bar .planning-label {
+    font-weight: 500;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.planning-bar .planning-hint {
+    flex: 1;
     font-size: 11px;
     color: var(--theia-descriptionForeground);
-    margin-left: 10px;
+}
+
+.planning-bar .btn-cancel {
+    padding: 2px 8px;
+    font-size: 11px;
+    border: 1px solid var(--theia-panel-border);
+    border-radius: 3px;
+    background: rgba(255, 255, 255, 0.1);
+    color: var(--theia-foreground);
+    cursor: pointer;
+    flex-shrink: 0;
+}
+
+.planning-bar .btn-cancel:hover {
+    background: rgba(255, 255, 255, 0.2);
+}
+
+/* ===== Minimap 回溯指示条 ===== */
+.minimap-rewind-bar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 5px 10px;
+    background: rgba(255, 152, 0, 0.15);
+    border-bottom: 1px solid rgba(255, 152, 0, 0.4);
+    font-size: 12px;
+    color: #ff9800;
+    flex-shrink: 0;
+}
+
+.minimap-sync-btn {
+    margin-left: auto;
+    padding: 2px 10px;
+    font-size: 11px;
+    border: 1px solid rgba(255, 152, 0, 0.5);
+    border-radius: 3px;
+    background: rgba(255, 152, 0, 0.15);
+    color: #ff9800;
+    cursor: pointer;
+}
+
+.minimap-sync-btn:hover {
+    background: rgba(255, 152, 0, 0.3);
 }

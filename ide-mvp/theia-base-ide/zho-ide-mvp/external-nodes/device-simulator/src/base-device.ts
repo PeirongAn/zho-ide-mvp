@@ -110,9 +110,9 @@ export abstract class BaseDevice extends EventEmitter {
         
         if (this.session) {
             await this.session.declareSubscriber(topic, {
-                callback: (sample: any) => {
+                handler: (sample: any) => {
                     try {
-                        const payload = this.decodePayload(sample.payload);
+                        const payload = sample.payload().toString();
                         const cmd = JSON.parse(payload);
                         console.log(`[${this.deviceId}] Received command:`, cmd);
                         this.handleCommand(cmd);

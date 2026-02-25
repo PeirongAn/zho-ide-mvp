@@ -1,5 +1,15 @@
 {
-    "apiKey": "sat_XgXrq3swmNQnX16o54vQwikgLD1D9zZE4u5GeuC2qsKOCSv1UEDrpHtweeyvAXTw",
-    "botId": "7602175765714567208",
-    "baseUrl": "https://api.coze.cn/v3"
+    "runtimeUrl": "http://localhost:8888",
+    "token": "pat_32907351aa73bc39ea137d121b4051dae4bd516a2dd5fa23c2cc54c9fc5c9fc7",
+    "spaceId": "7610606963054870528",
+    "botId": "7610607109691932672",
+    "planWorkflowId": "plan_mode_workflow_001",
+    "perfWorkflowId": "perf_dashboard_workflow_001",
+    "pathPlanningWorkflowId": "7610608537433014272",
+
+    "cloud": {
+        "apiKey": "sat_XgXrq3swmNQnX16o54vQwikgLD1D9zZE4u5GeuC2qsKOCSv1UEDrpHtweeyvAXTw",
+        "botId": "7602175765714567208",
+        "baseUrl": "https://api.coze.cn/v3"
+    }
 }

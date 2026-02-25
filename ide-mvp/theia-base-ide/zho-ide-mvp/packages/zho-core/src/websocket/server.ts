@@ -230,7 +230,6 @@ export class ZhoWebSocketServer {
                 sentCount++;
             }
         }
-        console.log(`[WS] Broadcast to ${sentCount}/${this.clients.size} clients`);
         return sentCount;
     }
 
@@ -244,7 +243,6 @@ export class ZhoWebSocketServer {
                 sentCount++;
             }
         }
-        console.log(`[WS] Broadcast binary to ${sentCount}/${this.clients.size} clients`);
         return sentCount;
     }
 

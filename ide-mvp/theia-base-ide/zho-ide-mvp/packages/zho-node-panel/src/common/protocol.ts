@@ -1,13 +1,63 @@
 /**
  * 节点面板通用协议定义
+ * ZEP (Zenoh Entity Protocol) 标准消息格式
  */
 
 export const ZHO_NODE_PANEL_ID = 'zho-node-panel';
-export const ZHO_NODE_PANEL_LABEL = '节点监控';
+export const ZHO_NODE_PANEL_LABEL = '人机物描述';
 
-// 别名导出，保持兼容
+export const MINIMAP_ID = 'zho-minimap';
+export const MINIMAP_LABEL = '辅助地图';
+
 export const NODE_PANEL_ID = ZHO_NODE_PANEL_ID;
 export const NODE_PANEL_LABEL = ZHO_NODE_PANEL_LABEL;
+
+// ===== ZEP Topic 常量 =====
+export const ZEP_TOPICS = {
+    ENTITY_REGISTRY: 'zho/entity/registry',
+    ENTITY_STATE: 'zho/entity/*/state',
+    ENTITY_EVENT: 'zho/entity/*/event',
+    ENTITY_CONTROL_PATH: 'zho/entity/*/control/path',
+    ENTITY_CONTROL_TELEPORT: 'zho/entity/*/control/teleport',
+    // 旧 topic（向后兼容）
+    LEGACY_DEVICE_STATE: 'zho/device/*/state',
+    LEGACY_ACTOR_REGISTRY: 'actor/registry/sync',
+} as const;
+
+// ===== ZEP 消息格式 =====
+
+export interface ZepEntityRegistration {
+    entityId: string;
+    category: EntityCategory;
+    displayName: string;
+    action: 'register' | 'unregister';
+    capabilities?: string[];
+    metadata?: Record<string, unknown>;
+}
+
+export interface ZepEntityState {
+    entityId: string;
+    category: EntityCategory;
+    pose: { x: number; y: number; z: number; yaw?: number };
+    state: string;
+    timestamp: number;
+    properties?: Record<string, unknown>;
+}
+
+export interface ZepEntityEvent {
+    entityId: string;
+    eventType: string;
+    data?: Record<string, unknown>;
+    timestamp: number;
+}
+
+export interface ZepTeleportCommand {
+    entityId: string;
+    pose: { x: number; y: number; z: number; yaw?: number };
+    timestamp: number;
+}
+
+// ===== 节点/实体数据结构 =====
 
 export interface NodeInfo {
     nodeId: string;
@@ -15,15 +65,136 @@ export interface NodeInfo {
     online: boolean;
     lastHeartbeat: number;
     capabilities?: string[];
+    pose?: { x: number; y: number; z: number; yaw?: number };
+    entityState?: string;
+    battery?: number;
+    category?: EntityCategory;
+    displayName?: string;
 }
+
+export type EntityCategory = 'human' | 'machine' | 'object';
+
+export interface EntityMeta {
+    id: string;
+    name: string;
+    category: EntityCategory;
+    position?: { x: number; y: number; z: number };
+    state?: string;
+}
+
+export type ApprovalStatus = 'pending' | 'approved' | 'rejected' | 'auto_approved';
+
+export interface SwimLaneEntry {
+    id: string;
+    entityId: string;
+    category: EntityCategory;
+    timestamp: number;
+    description: string;
+    source: 'system' | 'path_planning' | 'manual' | 'event' | 'workflow';
+    eventType?: string;
+    approvalStatus?: ApprovalStatus;
+    workflowExecutionId?: string;
+}
+
+// ===== 历史快照（回溯功能） =====
+
+export interface HistoryEntityState {
+    entityId: string;
+    category: EntityCategory;
+    displayName: string;
+    pose: { x: number; y: number; z: number; yaw?: number };
+    state: string;
+}
+
+export interface HistorySnapshot {
+    timestamp: number;
+    entities: Map<string, HistoryEntityState>;
+}
+
+// ===== 分类工具函数 =====
+
+const SYSTEM_NODE_TYPES = new Set(['unreal', 'ue5', 'python', 'cli', 'worker']);
+const VALID_CATEGORIES = new Set<string>(['human', 'machine', 'object']);
+
+export function isSystemNode(nodeType: string): boolean {
+    return SYSTEM_NODE_TYPES.has(nodeType);
+}
+
+export function isValidCategory(value: string | undefined): value is EntityCategory {
+    return !!value && VALID_CATEGORIES.has(value);
+}
+
+/**
+ * 将任意类型字符串映射到 EntityCategory。
+ * 支持协议标准值和旧格式值（robot→machine 等）。
+ */
+export function toEntityCategory(typeStr: string | undefined): EntityCategory | null {
+    if (!typeStr) return null;
+    if (isSystemNode(typeStr)) return null;
+    if (isValidCategory(typeStr)) return typeStr;
+    switch (typeStr.toLowerCase()) {
+        case 'character':
+        case 'player':
+        case 'npc':
+            return 'human';
+        case 'robot':
+        case 'uav':
+        case 'ugv':
+        case 'drone':
+        case 'vehicle':
+        case 'mech':
+            return 'machine';
+        case 'prop':
+        case 'item':
+        case 'pickup':
+            return 'object';
+        default:
+            return null;
+    }
+}
+
+/** @deprecated 使用 toEntityCategory 代替 */
+export function nodeTypeToCategory(nodeType: string): EntityCategory | null {
+    return toEntityCategory(nodeType);
+}
+
+/**
+ * 将 NodeInfo 转为 EntityMeta。
+ * 依次尝试：node.category → node.nodeType → 默认 object。
+ */
+export function nodeToEntityMeta(node: NodeInfo): EntityMeta | null {
+    if (isSystemNode(node.nodeType)) return null;
+    const category = toEntityCategory(node.category) || toEntityCategory(node.nodeType) || 'object';
+    const displayName = node.displayName || node.nodeId;
+    return {
+        id: node.nodeId,
+        name: displayName,
+        category,
+        position: node.pose ? { x: node.pose.x, y: node.pose.y, z: node.pose.z } : undefined,
+        state: node.entityState,
+    };
+}
+
+export const CATEGORY_LABELS: Record<EntityCategory, string> = {
+    human: '人',
+    machine: '机',
+    object: '物',
+};
 
 export const NodePanelCommands = {
     TOGGLE: {
         id: 'zho.nodePanel.toggle',
-        label: '切换节点监控面板'
+        label: 'Toggle World Model Panel'
     },
     REFRESH: {
         id: 'zho.nodePanel.refresh',
-        label: '刷新节点列表'
+        label: 'Refresh Node List'
+    }
+};
+
+export const MinimapCommands = {
+    TOGGLE: {
+        id: 'zho.minimap.toggle',
+        label: 'Toggle Auxiliary Map'
     }
 };

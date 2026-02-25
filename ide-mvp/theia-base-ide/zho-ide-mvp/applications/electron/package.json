@@ -136,8 +136,7 @@
     "zho-ue-panel": "0.1.0",
     "zho-ai": "0.1.0",
     "zho-harmonyos": "0.1.0",
-    "bottom-norm": "0.1.0",
-    "left-metadata": "0.1.0",
+    "zho-performance-panel": "0.1.0",
     "right-workflow": "0.1.0"
   },
   "devDependencies": {

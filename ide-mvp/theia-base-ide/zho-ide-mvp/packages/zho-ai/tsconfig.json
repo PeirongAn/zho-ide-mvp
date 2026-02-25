@@ -3,6 +3,7 @@
     "target": "ES2019",
     "module": "commonjs",
     "lib": ["ES2019", "DOM"],
+    "composite": true,
     "declaration": true,
     "declarationMap": true,
     "sourceMap": true,
@@ -22,5 +23,8 @@
     "outDir": "lib",
     "rootDir": "src"
   },
-  "include": ["src"]
+  "include": ["src"],
+  "references": [
+    { "path": "../zho-core" }
+  ]
 }

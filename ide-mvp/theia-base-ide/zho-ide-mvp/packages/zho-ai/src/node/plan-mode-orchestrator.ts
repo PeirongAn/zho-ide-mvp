@@ -5,7 +5,7 @@
  * 操作员输入 → 意图解析 → 上下文 → 规划 → 审批 → 执行 → 重规划
  */
 
-import { injectable, inject, optional } from '@theia/core/shared/inversify';
+import { injectable, inject } from '@theia/core/shared/inversify';
 import { Emitter, Event } from '@theia/core/lib/common';
 import { IntentResolver } from './intent-resolver';
 import { PlanSynthesizer } from './planner/plan-synthesizer';

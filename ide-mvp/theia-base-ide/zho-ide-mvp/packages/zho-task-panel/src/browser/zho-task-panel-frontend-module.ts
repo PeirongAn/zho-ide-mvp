@@ -13,6 +13,9 @@ export default new ContainerModule(bind => {
     bind(TaskPanelWidget).toSelf();
     bind(WidgetFactory).toDynamicValue(ctx => ({
         id: TASK_PANEL_ID,
-        createWidget: () => ctx.container.get<TaskPanelWidget>(TaskPanelWidget)
+        createWidget: () => {
+            const widget = ctx.container.get<TaskPanelWidget>(TaskPanelWidget);
+            return widget;
+        }
     })).inSingletonScope();
 });

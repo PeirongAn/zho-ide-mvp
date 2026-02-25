@@ -174,3 +174,120 @@
 .ue-control-buttons button:active {
     background: #454545;
 }
+
+/* ===== 空间打点面板 ===== */
+
+.ue-spatial-panel {
+    border-top: 1px solid var(--theia-panel-border, #333);
+}
+
+.spatial-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 6px 10px;
+    background: var(--theia-sideBar-background, #252526);
+}
+
+.spatial-header h4 {
+    margin: 0;
+    font-size: 12px;
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.spatial-status {
+    font-size: 10px;
+    font-weight: normal;
+    padding: 1px 6px;
+    border-radius: 4px;
+    background: #555;
+    color: #aaa;
+}
+
+.spatial-status.online {
+    background: #2e7d32;
+    color: #c8e6c9;
+}
+
+.spatial-count {
+    font-size: 10px;
+    font-weight: bold;
+    padding: 1px 5px;
+    border-radius: 8px;
+    background: var(--theia-button-background, #0e639c);
+    color: #fff;
+}
+
+.spatial-actions {
+    display: flex;
+    gap: 4px;
+}
+
+.spatial-actions button {
+    width: 22px;
+    height: 22px;
+    padding: 0;
+    border: 1px solid #555;
+    border-radius: 3px;
+    background: transparent;
+    color: var(--theia-foreground, #ccc);
+    cursor: pointer;
+    font-size: 14px;
+    line-height: 1;
+}
+
+.spatial-actions button:hover {
+    background: #3c3c3c;
+}
+
+.spatial-points-list {
+    max-height: 120px;
+    overflow-y: auto;
+    padding: 4px 0;
+}
+
+.spatial-empty {
+    padding: 12px;
+    text-align: center;
+    color: var(--theia-descriptionForeground, #888);
+    font-size: 12px;
+    font-style: italic;
+}
+
+.spatial-point-item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 3px 10px;
+    font-size: 11px;
+    border-bottom: 1px solid rgba(255,255,255,0.05);
+}
+
+.spatial-source {
+    padding: 1px 4px;
+    border-radius: 3px;
+    background: #3a3d41;
+    color: #9cdcfe;
+    font-size: 10px;
+    min-width: 40px;
+    text-align: center;
+}
+
+.spatial-coords {
+    flex: 1;
+    font-family: monospace;
+    color: var(--theia-foreground, #ccc);
+}
+
+.spatial-actor {
+    color: #dcdcaa;
+    font-size: 10px;
+}
+
+.spatial-time {
+    color: var(--theia-descriptionForeground, #888);
+    font-size: 10px;
+}

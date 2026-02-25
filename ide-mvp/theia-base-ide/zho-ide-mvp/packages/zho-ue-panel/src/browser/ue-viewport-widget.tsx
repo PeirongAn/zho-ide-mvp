@@ -4,6 +4,7 @@ import { ReactWidget } from '@theia/core/lib/browser/widgets/react-widget';
 import { Message } from '@theia/core/lib/browser/widgets/widget';
 import { UE_PANEL_ID, UE_PANEL_LABEL, DEFAULT_CONFIG } from '../common/protocol';
 import { UERemoteControl } from './ue-remote-control';
+import { SpatialInputService } from './spatial-input-service';
 
 import './style.css';
 
@@ -17,6 +18,9 @@ export class UEViewportWidget extends ReactWidget {
     @inject(UERemoteControl)
     protected readonly remoteControl!: UERemoteControl;
 
+    @inject(SpatialInputService)
+    protected readonly spatialInput!: SpatialInputService;
+
     protected streamUrl: string = DEFAULT_CONFIG.streamUrl;
     protected status: ConnectionStatus = 'disconnected';
     protected errorMessage: string = '';
@@ -28,7 +32,6 @@ export class UEViewportWidget extends ReactWidget {
         this.title.caption = UEViewportWidget.LABEL;
         this.title.closable = true;
         this.title.iconClass = 'codicon codicon-device-camera-video';
-
         this.update();
     }
 
@@ -57,6 +60,9 @@ export class UEViewportWidget extends ReactWidget {
             } catch {
                 console.log('[UE] Remote Control API not available (optional)');
             }
+
+            // 连接 Zenoh 空间输入监听
+            this.spatialInput.connect();
         } catch (error) {
             // 即使检查失败，也尝试连接（no-cors 模式下可能会失败）
             console.log('[UE] Connecting to Pixel Streaming directly');
@@ -70,31 +76,8 @@ export class UEViewportWidget extends ReactWidget {
     protected handleDisconnect = (): void => {
         this.status = 'disconnected';
         this.errorMessage = '';
+        this.spatialInput.disconnect();
         this.update();
-    };
-
-    protected handleSceneAction = async (action: string): Promise<void> => {
-        try {
-            switch (action) {
-                case 'sunny':
-                    await this.remoteControl.callFunction('ZhoPreset', 'SetWeather', { Weather: 'sunny' });
-                    break;
-                case 'rainy':
-                    await this.remoteControl.callFunction('ZhoPreset', 'SetWeather', { Weather: 'rainy' });
-                    break;
-                case 'morning':
-                    await this.remoteControl.callFunction('ZhoPreset', 'SetTimeOfDay', { Hour: 8 });
-                    break;
-                case 'evening':
-                    await this.remoteControl.callFunction('ZhoPreset', 'SetTimeOfDay', { Hour: 18 });
-                    break;
-                case 'night':
-                    await this.remoteControl.callFunction('ZhoPreset', 'SetTimeOfDay', { Hour: 22 });
-                    break;
-            }
-        } catch (error) {
-            console.error('[UE] Action failed:', error);
-        }
     };
 
     protected render(): React.ReactNode {
@@ -102,7 +85,6 @@ export class UEViewportWidget extends ReactWidget {
             <div className="ue-viewport-container">
                 {this.renderToolbar()}
                 {this.renderContent()}
-                {this.status === 'connected' && this.renderControlPanel()}
             </div>
         );
     }
@@ -176,18 +158,4 @@ export class UEViewportWidget extends ReactWidget {
         );
     }
 
-    protected renderControlPanel(): React.ReactNode {
-        return (
-            <div className="ue-control-panel">
-                <h4>场景控制</h4>
-                <div className="ue-control-buttons">
-                    <button onClick={() => this.handleSceneAction('sunny')}>☀️ 晴天</button>
-                    <button onClick={() => this.handleSceneAction('rainy')}>🌧️ 下雨</button>
-                    <button onClick={() => this.handleSceneAction('morning')}>🌅 早晨</button>
-                    <button onClick={() => this.handleSceneAction('evening')}>🌆 傍晚</button>
-                    <button onClick={() => this.handleSceneAction('night')}>🌙 夜晚</button>
-                </div>
-            </div>
-        );
-    }
 }

@@ -1,15 +1,8 @@
-/**
- * 常量定义
- */
 export namespace RightWorkflowConstants {
     export const WIDGET_ID = 'right-workflow-widget';
     export const WIDGET_LABEL = '任务编排';
-    export const DEFAULT_URL = 'http://localhost:81/';
 }
 
-/**
- * 命令定义
- */
 export namespace RightWorkflowCommands {
     export const TOGGLE = {
         id: 'right-workflow:toggle',
@@ -22,12 +15,35 @@ export namespace RightWorkflowCommands {
     };
 }
 
-/**
- * 配置接口
- */
-export interface RightWorkflowConfig {
-    defaultUrl: string;
-    enableRefresh: boolean;
-    enableNavigation: boolean;
-    height?: number;
+export interface WorkflowNodeEvent {
+    executionId: string;
+    nodeId: string;
+    nodeName: string;
+    status: 'started' | 'completed' | 'failed';
+    output?: any;
+    workflowName?: string;
+    entityDisplayName?: string;
 }
+
+export interface WorkflowInterrupt {
+    executionId: string;
+    workflowName: string;
+    entityId: string;
+    entityDisplayName: string;
+    interruptData: any;
+}
+
+export interface WorkflowCompleteEvent {
+    executionId: string;
+    status: 'completed' | 'failed';
+    output?: any;
+}
+
+export interface WorkflowNodeState {
+    nodeId: string;
+    nodeName: string;
+    status: 'pending' | 'started' | 'completed' | 'failed';
+    output?: any;
+}
+
+export type WorkflowPanelPhase = 'idle' | 'running' | 'interrupt' | 'completed' | 'failed';

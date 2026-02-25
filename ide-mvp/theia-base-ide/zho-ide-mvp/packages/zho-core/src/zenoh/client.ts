@@ -85,22 +85,14 @@ export class ZenohClient {
 
         try {
             const subscriber = await this.session.declareSubscriber(topic, {
-                callback: (sample: any) => {
+                handler: (sample: any) => {
                     try {
-                        // 获取 payload
-                        let payload: Uint8Array;
-                        if (sample.payload instanceof Uint8Array) {
-                            payload = sample.payload;
-                        } else if (sample.payload?.buffer) {
-                            payload = new Uint8Array(sample.payload.buffer);
-                        } else {
-                            payload = new TextEncoder().encode(String(sample.payload));
-                        }
-                        
-                        const keyexpr = sample.keyexpr?.toString() || topic;
+                        const zbytes = sample.payload();
+                        const payload: Uint8Array = zbytes.toBytes();
+                        const keyexpr = sample.keyexpr().toString();
                         callback(payload, keyexpr);
                     } catch (err) {
-                        console.error(`[Zenoh] Error in subscription callback:`, err);
+                        console.error(`[Zenoh] Error in subscription handler:`, err);
                     }
                 }
             });
@@ -129,13 +121,12 @@ export class ZenohClient {
             const replies = await this.session.get(selector);
             const results: Uint8Array[] = [];
             
-            for await (const reply of replies) {
-                if (reply.sample) {
-                    const payload = reply.sample.payload;
-                    if (payload instanceof Uint8Array) {
+            if (replies) {
+                for await (const reply of replies) {
+                    const result = reply.result();
+                    if (result && typeof result.payload === 'function') {
+                        const payload = result.payload().toBytes();
                         results.push(payload);
-                    } else if (payload?.buffer) {
-                        results.push(new Uint8Array(payload.buffer));
                     }
                 }
             }

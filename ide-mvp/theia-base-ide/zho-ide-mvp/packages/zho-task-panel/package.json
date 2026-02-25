@@ -16,6 +16,7 @@
     "@theia/core": "1.67.0",
     "node-fetch": "^2.7.0",
     "react": "^18.2.0",
+    "zho-ai": "0.1.0",
     "zho-core": "0.1.0"
   },
   "devDependencies": {

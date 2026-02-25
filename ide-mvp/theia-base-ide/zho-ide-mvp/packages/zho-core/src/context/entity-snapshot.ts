@@ -2,7 +2,7 @@
  * Entity Snapshot - 实体上下文快照数据结构
  */
 
-export type EntityState = 'IDLE' | 'WORKING' | 'ERROR' | 'CHARGING';
+export type EntityState = 'IDLE' | 'MOVING' | 'WORKING' | 'STUCK' | 'ERROR' | 'CHARGING';
 
 export interface EntityConstraints {
     maxSpeed: number;         // m/s

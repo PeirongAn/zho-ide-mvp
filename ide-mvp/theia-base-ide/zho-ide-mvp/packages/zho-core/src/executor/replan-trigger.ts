@@ -7,7 +7,7 @@
 import { injectable, inject, optional } from '@theia/core/shared/inversify';
 import { Emitter, Event } from '@theia/core/lib/common';
 import { ZenohClient } from '../zenoh/client';
-import { DeviationAlert, FeedbackReport } from './deviation-detector';
+import { DeviationAlert } from './deviation-detector';
 
 // ===== 类型定义 =====
 

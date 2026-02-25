@@ -1,7 +1,8 @@
 import { injectable, postConstruct } from '@theia/core/shared/inversify';
 import { Emitter, Event } from '@theia/core/lib/common';
 import { FrontendApplicationContribution } from '@theia/core/lib/browser';
-import { NodeInfo } from '../common/protocol';
+import { NodeInfo, EntityCategory, toEntityCategory } from '../common/protocol';
+import { HistoryStore } from './history-store';
 
 /**
  * 节点面板服务
@@ -23,8 +24,51 @@ export class NodePanelService implements FrontendApplicationContribution {
     // 后端 WebSocket 地址
     protected readonly wsUrl = 'ws://localhost:8081';
 
+    protected navMeshData: any = null;
+
     protected readonly onNodesChangedEmitter = new Emitter<NodeInfo[]>();
     readonly onNodesChanged: Event<NodeInfo[]> = this.onNodesChangedEmitter.event;
+
+    protected readonly onNavMeshChangedEmitter = new Emitter<any>();
+    readonly onNavMeshChanged: Event<any> = this.onNavMeshChangedEmitter.event;
+
+    protected readonly onPathPlanResultEmitter = new Emitter<any>();
+    readonly onPathPlanResult: Event<any> = this.onPathPlanResultEmitter.event;
+
+    protected readonly onPlanningRequestedEmitter = new Emitter<string>();
+    readonly onPlanningRequested: Event<string> = this.onPlanningRequestedEmitter.event;
+
+    protected readonly onExecutePathResultEmitter = new Emitter<any>();
+    readonly onExecutePathResult: Event<any> = this.onExecutePathResultEmitter.event;
+
+    protected readonly onEntityEventEmitter = new Emitter<any>();
+    readonly onEntityEvent: Event<any> = this.onEntityEventEmitter.event;
+
+    protected readonly onRewindChangedEmitter = new Emitter<{ timestamp?: number; snapshot?: any } | null>();
+    readonly onRewindChanged: Event<{ timestamp?: number; snapshot?: any } | null> = this.onRewindChangedEmitter.event;
+
+    protected readonly onWorkflowListEmitter = new Emitter<any[]>();
+    readonly onWorkflowList: Event<any[]> = this.onWorkflowListEmitter.event;
+
+    protected readonly onWorkflowStatusEmitter = new Emitter<any>();
+    readonly onWorkflowStatus: Event<any> = this.onWorkflowStatusEmitter.event;
+
+    protected readonly onWorkflowAutomationEventEmitter = new Emitter<any>();
+    readonly onWorkflowAutomationEvent: Event<any> = this.onWorkflowAutomationEventEmitter.event;
+
+    protected readonly onWorkflowNodeEmitter = new Emitter<any>();
+    readonly onWorkflowNode: Event<any> = this.onWorkflowNodeEmitter.event;
+
+    protected readonly onWorkflowInterruptEmitter = new Emitter<any>();
+    readonly onWorkflowInterrupt: Event<any> = this.onWorkflowInterruptEmitter.event;
+
+    protected readonly onWorkflowCompleteEmitter = new Emitter<any>();
+    readonly onWorkflowComplete: Event<any> = this.onWorkflowCompleteEmitter.event;
+
+    protected readonly onHumanActionEmitter = new Emitter<{ action: string; entityId?: string; detail?: string }>();
+    readonly onHumanAction: Event<{ action: string; entityId?: string; detail?: string }> = this.onHumanActionEmitter.event;
+
+    readonly historyStore = new HistoryStore();
 
     constructor() {
         // 启动心跳超时检测
@@ -67,8 +111,10 @@ export class NodePanelService implements FrontendApplicationContribution {
 
             this.ws.onopen = () => {
                 console.log('[NodePanelService] Connected to backend');
-                // 请求当前节点列表
                 this.ws?.send(JSON.stringify({ type: 'get_nodes' }));
+                this.ws?.send(JSON.stringify({ type: 'get_entities' }));
+                this.ws?.send(JSON.stringify({ type: 'get_navmesh' }));
+                this.ws?.send(JSON.stringify({ type: 'get_workflows' }));
             };
 
             this.ws.onmessage = (event) => {
@@ -137,8 +183,114 @@ export class NodePanelService implements FrontendApplicationContribution {
                 }
                 break;
 
+            case 'entity_update':
+                if (message.data && message.data.entityId) {
+                    console.log('[NodePanelService] Entity update:', message.data.entityId,
+                        'type:', message.data.entityType || message.data.category,
+                        'state:', message.data.state);
+                    this.mergeEntityUpdate(message.data);
+                }
+                break;
+
+            case 'entity_list':
+                // 完整实体列表（初始连接时）
+                if (Array.isArray(message.data)) {
+                    message.data.forEach((entity: any) => this.mergeEntityUpdate(entity));
+                }
+                break;
+
+            case 'navmesh':
+                this.navMeshData = message.data;
+                this.onNavMeshChangedEmitter.fire(message.data);
+                this.extractObstacleEntities(message.data);
+                console.log('[NodePanelService] Received NavMesh data');
+                break;
+
+            case 'path_plan_result':
+                this.onPathPlanResultEmitter.fire(message.data);
+                console.log('[NodePanelService] Path plan result:', message.data?.status);
+                break;
+
+            case 'execute_path_result':
+                console.log('[NodePanelService] Execute path result:', message.data?.status);
+                this.onExecutePathResultEmitter.fire(message.data);
+                break;
+
+            case 'entity_register':
+                if (message.data?.entityId) {
+                    this.mergeEntityUpdate({
+                        entityId: message.data.entityId,
+                        entityType: message.data.category,
+                        category: message.data.category,
+                        displayName: message.data.displayName,
+                        capabilities: message.data.capabilities,
+                        state: 'IDLE',
+                    });
+                    console.log('[NodePanelService] Entity registered:', message.data.entityId);
+                }
+                break;
+
+            case 'entity_unregister':
+                if (message.data?.entityId) {
+                    const node = this.nodes.get(message.data.entityId);
+                    if (node) {
+                        node.online = false;
+                        this.fireNodesChanged();
+                    }
+                    console.log('[NodePanelService] Entity unregistered:', message.data.entityId);
+                }
+                break;
+
+            case 'entity_event':
+                if (message.data) {
+                    this.onEntityEventEmitter.fire(message.data);
+                    console.log('[NodePanelService] Entity event:', message.data.entityId, message.data.eventType);
+                }
+                break;
+
+            case 'workflow_list':
+                if (Array.isArray(message.data)) {
+                    this.onWorkflowListEmitter.fire(message.data);
+                    console.log('[NodePanelService] Workflow list:', message.data.length, 'workflows');
+                }
+                break;
+
+            case 'workflow_status':
+                if (message.data) {
+                    this.onWorkflowStatusEmitter.fire(message.data);
+                    console.log('[NodePanelService] Workflow status:', message.data.executionId, message.data.status);
+                }
+                break;
+
+            case 'workflow_automation_event':
+                if (message.data) {
+                    this.onWorkflowAutomationEventEmitter.fire(message.data);
+                    console.log('[NodePanelService] Automation event:', message.data.type, message.data.workflowName);
+                }
+                break;
+
+            case 'workflow_node':
+                if (message.data) {
+                    this.onWorkflowNodeEmitter.fire(message.data);
+                    console.log('[NodePanelService] Workflow node:', message.data.nodeName, message.data.status);
+                }
+                break;
+
+            case 'workflow_interrupt':
+                if (message.data) {
+                    this.onWorkflowInterruptEmitter.fire(message.data);
+                    console.log('[NodePanelService] Workflow interrupt:', message.data.executionId);
+                }
+                break;
+
+            case 'workflow_complete':
+                if (message.data) {
+                    this.onWorkflowCompleteEmitter.fire(message.data);
+                    console.log('[NodePanelService] Workflow complete:', message.data.executionId, message.data.status);
+                }
+                break;
+
             case 'pong':
-                // 心跳响应
                 break;
 
             default:
@@ -260,6 +412,212 @@ export class NodePanelService implements FrontendApplicationContribution {
     }
 
     /**
+     * 合并实体状态更新到节点列表
+     */
+    protected mergeEntityUpdate(entity: any): void {
+        const entityId = entity.entityId;
+        if (!entityId) return;
+
+        const rawType = entity.category || entity.entityType;
+        const resolvedCategory: EntityCategory | undefined =
+            toEntityCategory(rawType) || toEntityCategory(entity.entityType) || undefined;
+
+        const existing = this.nodes.get(entityId);
+        if (existing) {
+            if (entity.pose) existing.pose = entity.pose;
+            if (entity.state) existing.entityState = entity.state;
+            if (entity.battery !== undefined) existing.battery = entity.battery;
+            if (resolvedCategory) {
+                existing.category = resolvedCategory;
+                existing.nodeType = resolvedCategory;
+            } else if (rawType) {
+                existing.nodeType = rawType;
+            }
+            if (entity.displayName) existing.displayName = entity.displayName;
+            existing.online = true;
+            existing.lastHeartbeat = entity.lastUpdated || Date.now();
+        } else {
+            this.nodes.set(entityId, {
+                nodeId: entityId,
+                nodeType: resolvedCategory || rawType || 'unknown',
+                online: true,
+                lastHeartbeat: entity.lastUpdated || Date.now(),
+                capabilities: entity.capabilities || [],
+                pose: entity.pose,
+                entityState: entity.state,
+                battery: entity.battery,
+                category: resolvedCategory,
+                displayName: entity.displayName || entityId,
+            });
+        }
+        this.fireNodesChanged();
+    }
+
+    /**
+     * 从 NavMesh 数据中提取障碍物/物体，注册为"物"类节点
+     */
+    protected extractObstacleEntities(navMeshData: any): void {
+        if (!navMeshData?.obstacles || !Array.isArray(navMeshData.obstacles)) return;
+
+        let count = 0;
+        for (const obs of navMeshData.obstacles) {
+            if (!obs.id || !obs.position) continue;
+            const nodeId = obs.id;
+            const existing = this.nodes.get(nodeId);
+            if (!existing) {
+                this.nodes.set(nodeId, {
+                    nodeId,
+                    nodeType: obs.type || 'object',
+                    online: true,
+                    lastHeartbeat: Date.now(),
+                    capabilities: [],
+                    pose: { x: obs.position.x, y: obs.position.y, z: obs.position.z },
+                });
+                count++;
+            } else {
+                existing.pose = { x: obs.position.x, y: obs.position.y, z: obs.position.z };
+                existing.online = true;
+            }
+        }
+        if (count > 0) {
+            console.log(`[NodePanelService] Registered ${count} obstacle entities from NavMesh`);
+            this.fireNodesChanged();
+        }
+    }
+
+    /**
+     * 请求开始路径规划（通知 MinimapWidget 进入 planning 模式）
+     */
+    requestStartPlanning(entityId: string): void {
+        this.onPlanningRequestedEmitter.fire(entityId);
+    }
+
+    /**
+     * 请求 UE5 相机聚焦到指定实体
+     */
+    focusEntity(entityId: string): void {
+        if (this.ws && this.ws.readyState === WebSocket.OPEN) {
+            this.ws.send(JSON.stringify({ type: 'focus_entity', data: { entityId } }));
+            console.log('[NodePanelService] Focus entity:', entityId);
+        }
+    }
+
+    /**
+     * 请求路径规划
+     */
+    requestPathPlan(entityId: string, startPos: { x: number; y: number; z: number }, endPos: { x: number; y: number; z: number }): void {
+        if (this.ws && this.ws.readyState === WebSocket.OPEN) {
+            this.ws.send(JSON.stringify({
+                type: 'plan_path',
+                data: { entityId, startPos, endPos }
+            }));
+            console.log('[NodePanelService] Requesting path plan:', entityId);
+            this.onHumanActionEmitter.fire({
+                action: 'request_path_plan',
+                entityId,
+                detail: `下发路径规划 → (${endPos.x?.toFixed(0)}, ${endPos.y?.toFixed(0)})`,
+            });
+        }
+    }
+
+    /**
+     * 执行路径：将 waypoints 通过后端发布到 Zenoh，驱动 UE Actor 移动
+     */
+    executePath(
+        entityId: string,
+        waypoints: { x: number; y: number; z: number }[],
+        options?: { mode?: number; speed?: number }
+    ): void {
+        if (this.ws && this.ws.readyState === WebSocket.OPEN) {
+            this.ws.send(JSON.stringify({
+                type: 'execute_path',
+                data: {
+                    entityId,
+                    waypoints,
+                    mode: options?.mode ?? 0,
+                    speed: options?.speed ?? 200.0,
+                    replace: true,
+                    tolerance: 50.0,
+                }
+            }));
+            console.log(`[NodePanelService] Execute path: ${entityId}, ${waypoints.length} waypoints`);
+        } else {
+            console.error(`[NodePanelService] Cannot execute path: WebSocket not open (state=${this.ws?.readyState})`);
+        }
+    }
+
+    /**
+     * 回溯同步到UE：将一组实体传送到指定位置
+     */
+    executeTeleport(entities: { entityId: string; pose: { x: number; y: number; z: number; yaw?: number } }[]): void {
+        if (this.ws && this.ws.readyState === WebSocket.OPEN) {
+            this.ws.send(JSON.stringify({
+                type: 'execute_teleport',
+                data: { entities }
+            }));
+            console.log(`[NodePanelService] Execute teleport for ${entities.length} entities`);
+        }
+    }
+
+    /**
+     * 通知所有订阅者进入/退出回溯模式
+     */
+    setRewindState(state: { timestamp?: number; snapshot?: any } | null): void {
+        this.onRewindChangedEmitter.fire(state);
+    }
+
+    /**
+     * Request workflows filtered by entity category
+     */
+    requestWorkflows(entityCategory?: string): void {
+        if (this.ws && this.ws.readyState === WebSocket.OPEN) {
+            this.ws.send(JSON.stringify({
+                type: 'get_workflows',
+                data: { entityCategory }
+            }));
+        }
+    }
+
+    /**
+     * Run a workflow for a given entity
+     */
+    runWorkflow(workflowId: string, entityId: string, entityCategory: string, input: Record<string, unknown>): void {
+        if (this.ws && this.ws.readyState === WebSocket.OPEN) {
+            this.ws.send(JSON.stringify({
+                type: 'run_workflow',
+                data: { workflowId, entityId, entityCategory, input }
+            }));
+            console.log(`[NodePanelService] Run workflow: ${workflowId} for ${entityId}`);
+        }
+    }
+
+    /**
+     * Send workflow decision (approve/modify/reject) for a pending interrupt
+     */
+    sendWorkflowDecision(executionId: string, decision: 'APPROVE' | 'MODIFY' | 'REJECT', reason?: string): void {
+        if (this.ws && this.ws.readyState === WebSocket.OPEN) {
+            this.ws.send(JSON.stringify({
+                type: 'workflow_decision',
+                data: { executionId, decision, reason }
+            }));
+            console.log(`[NodePanelService] Workflow decision: ${decision} for ${executionId}`);
+
+            const labels: Record<string, string> = { APPROVE: '批准', REJECT: '拒绝', MODIFY: '修改' };
+            this.onHumanActionEmitter.fire({
+                action: 'workflow_decision',
+                detail: `${labels[decision] || decision}${reason ? ` (${reason})` : ''}`,
+            });
+        }
+    }
+
+    /**
+     * 获取缓存的 Nav Mesh 数据
+     */
+    getNavMeshData(): any {
+        return this.navMeshData;
+    }
+
+    /**
      * 检查心跳超时
      */
     protected checkHeartbeatTimeouts(): void {
@@ -293,5 +651,18 @@ export class NodePanelService implements FrontendApplicationContribution {
             this.ws.close();
         }
         this.onNodesChangedEmitter.dispose();
+        this.onNavMeshChangedEmitter.dispose();
+        this.onPathPlanResultEmitter.dispose();
+        this.onPlanningRequestedEmitter.dispose();
+        this.onExecutePathResultEmitter.dispose();
+        this.onEntityEventEmitter.dispose();
+        this.onRewindChangedEmitter.dispose();
+        this.onWorkflowListEmitter.dispose();
+        this.onWorkflowStatusEmitter.dispose();
+        this.onWorkflowAutomationEventEmitter.dispose();
+        this.onWorkflowNodeEmitter.dispose();
+        this.onWorkflowInterruptEmitter.dispose();
+        this.onHumanActionEmitter.dispose();
+        this.onWorkflowCompleteEmitter.dispose();
     }
 }

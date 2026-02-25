@@ -99,17 +99,17 @@ function ConstraintBadges({ constraints }: { constraints: ConstraintCheck[] }): 
     return (
         <div className="constraint-badges" style={{ margin: '8px 0' }}>
             {criticals.map((c, i) => (
-                <div key={`c-${i}`} style={{ color: '#ef5350', fontSize: '12px', padding: '2px 0' }}>
+                <div key={`c-${i}`} style={{ color: getSeverityColor(c.severity), fontSize: '12px', padding: '2px 0' }}>
                     {'✗'} {c.message}
                 </div>
             ))}
             {warnings.map((c, i) => (
-                <div key={`w-${i}`} style={{ color: '#ff9800', fontSize: '12px', padding: '2px 0' }}>
+                <div key={`w-${i}`} style={{ color: getSeverityColor(c.severity), fontSize: '12px', padding: '2px 0' }}>
                     {'⚠'} {c.message}
                 </div>
             ))}
             {passed.length > 0 && (
-                <div style={{ color: '#4caf50', fontSize: '12px', padding: '2px 0' }}>
+                <div style={{ color: getSeverityColor('INFO'), fontSize: '12px', padding: '2px 0' }}>
                     {'✓'} {passed.length} checks passed
                 </div>
             )}

@@ -1,0 +1,44 @@
+{
+    "workflows": [
+        {
+            "id": "7610608537433014272",
+            "name": "路径规划",
+            "description": "为机器实体规划从起点到终点的路径",
+            "category": "navigation",
+            "applicableEntityTypes": ["machine"],
+            "inputSchema": {
+                "start": "position",
+                "end": "position",
+                "entity_type": "string"
+            },
+            "automationLevel": "hitl",
+            "graduationThreshold": 5
+        },
+        {
+            "id": "patrol_workflow_001",
+            "name": "巡逻",
+            "description": "在指定区域内进行自动巡逻",
+            "category": "patrol",
+            "applicableEntityTypes": ["machine"],
+            "inputSchema": {
+                "area_center": "position",
+                "radius": "number"
+            },
+            "automationLevel": "hitl",
+            "graduationThreshold": 10
+        },
+        {
+            "id": "search_workflow_001",
+            "name": "搜索",
+            "description": "在指定区域内搜索目标",
+            "category": "search",
+            "applicableEntityTypes": ["machine"],
+            "inputSchema": {
+                "target_area": "position",
+                "target_type": "string"
+            },
+            "automationLevel": "hitl",
+            "graduationThreshold": 8
+        }
+    ]
+}

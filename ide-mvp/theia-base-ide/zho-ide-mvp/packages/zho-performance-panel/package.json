@@ -1,0 +1,40 @@
+{
+  "name": "zho-performance-panel",
+  "version": "0.1.0",
+  "description": "Performance dashboard panel for Zho IDE - 绩效评估仪表盘",
+  "keywords": [
+    "theia-extension"
+  ],
+  "license": "MIT",
+  "main": "lib/index.js",
+  "typings": "lib/index.d.ts",
+  "files": [
+    "lib",
+    "src"
+  ],
+  "dependencies": {
+    "@theia/core": "1.67.0",
+    "react": "^18.2.0",
+    "recharts": "^2.15.0",
+    "zho-core": "0.1.0",
+    "zho-node-panel": "0.1.0"
+  },
+  "devDependencies": {
+    "@types/react": "^18.2.0",
+    "rimraf": "^2.7.1",
+    "typescript": "^4.5.5"
+  },
+  "scripts": {
+    "clean": "rimraf lib *.tsbuildinfo",
+    "build": "tsc -b && yarn copy:css",
+    "copy:css": "xcopy /Y src\\browser\\*.css lib\\browser\\ 2>nul || copy /Y src\\browser\\*.css lib\\browser\\",
+    "watch": "tsc -w",
+    "lint": "eslint --ext js,jsx,ts,tsx src",
+    "lint:fix": "eslint --ext js,jsx,ts,tsx src --fix"
+  },
+  "theiaExtensions": [
+    {
+      "frontend": "lib/browser/zho-performance-panel-frontend-module"
+    }
+  ]
+}

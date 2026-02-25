@@ -1,20 +1,20 @@
 import * as React from 'react';
-import { injectable, postConstruct } from '@theia/core/shared/inversify';
+import { injectable, inject, optional, postConstruct } from '@theia/core/shared/inversify';
 import { ReactWidget } from '@theia/core/lib/browser/widgets/react-widget';
 import { Message } from '@theia/core/lib/browser/widgets/widget';
-import { 
-    TASK_PANEL_ID, 
-    TASK_PANEL_LABEL, 
-    ChatMessage, 
+import {
+    TASK_PANEL_ID,
+    TASK_PANEL_LABEL,
+    ChatMessage,
     TaskInfo,
-    TaskStatus 
+    TaskStatus
 } from '../common/protocol';
+import { PlanReviewPanel } from './plan-review/plan-review-widget';
+import { PlanService, PlanServiceClient } from 'zho-ai/lib/common/plan-service';
+import { ProposedPlan, MissionGoal, DecisionType } from 'zho-ai/lib/common/plan-protocol';
 
 import './style.css';
 
-/**
- * 格式化时间
- */
 function formatTime(timestamp: number): string {
     const date = new Date(timestamp);
     return date.toLocaleTimeString('zh-CN', {
@@ -23,13 +23,10 @@ function formatTime(timestamp: number): string {
     });
 }
 
-/**
- * 获取状态图标
- */
 function getStatusIcon(status: TaskStatus): string {
     switch (status) {
         case 'pending': return '○';
-        case 'running': return ''; // CSS 动画处理
+        case 'running': return '';
         case 'completed': return '✓';
         case 'failed': return '✗';
         case 'cancelled': return '⊘';
@@ -37,8 +34,10 @@ function getStatusIcon(status: TaskStatus): string {
     }
 }
 
+type ViewMode = 'chat' | 'plan-review';
+
 @injectable()
-export class TaskPanelWidget extends ReactWidget {
+export class TaskPanelWidget extends ReactWidget implements PlanServiceClient {
     static readonly ID = TASK_PANEL_ID;
     static readonly LABEL = TASK_PANEL_LABEL;
 
@@ -46,6 +45,15 @@ export class TaskPanelWidget extends ReactWidget {
     protected tasks: TaskInfo[] = [];
     protected inputValue: string = '';
     protected isProcessing: boolean = false;
+
+    // Plan Mode 状态
+    protected viewMode: ViewMode = 'chat';
+    protected pendingPlan: ProposedPlan | null = null;
+    protected pendingGoal: MissionGoal | null = null;
+    protected orchestratorState: string = 'IDLE';
+
+    @inject(PlanService) @optional()
+    protected readonly planService: PlanService | undefined;
 
     @postConstruct()
     protected init(): void {
@@ -55,24 +63,61 @@ export class TaskPanelWidget extends ReactWidget {
         this.title.closable = true;
         this.title.iconClass = 'codicon codicon-tasklist';
 
-        // 添加欢迎消息
         this.messages.push({
             id: 'welcome',
             role: 'system',
-            content: '欢迎使用 Zho AI 助手，输入任务指令开始工作。',
+            content: this.planService
+                ? '欢迎使用 Zho AI 助手（Plan Mode 已连接）。输入任务指令，系统将自动进行意图解析和规划。'
+                : '欢迎使用 Zho AI 助手（本地模式）。输入任务指令开始工作。',
             timestamp: Date.now()
         });
 
-        // 添加模拟任务
-        this.addMockTasks();
+        this.tasks = [];
+
+        // 注册为 PlanService 的客户端回调
+        if (this.planService) {
+            this.planService.setClient(this);
+        }
+
         this.update();
     }
 
-    protected addMockTasks(): void {
-        // Mock 数据已移除
-        // 真实任务将通过 AI 对话创建
-        this.tasks = [];
+    // ===== PlanServiceClient 回调 =====
+
+    onStateChanged(state: string, message: string, _planId?: string): void {
+        this.orchestratorState = state;
+        this.addSystemMessage(`[${state}] ${message}`);
     }
+
+    onPlanProposed(plan: ProposedPlan, _goal: MissionGoal): void {
+        this.pendingPlan = plan;
+        this.pendingGoal = _goal;
+        this.viewMode = 'plan-review';
+        this.addSystemMessage(`📋 计划已生成（${plan.steps.length} 步），请审批。`);
+    }
+
+    onExecutionProgress(planId: string, stepSeq: number, totalSteps: number, message: string): void {
+        const taskId = `plan-exec-${planId}`;
+        const existing = this.tasks.find(t => t.id === taskId);
+        if (existing) {
+            existing.progress = Math.round((stepSeq / totalSteps) * 100);
+            existing.name = message;
+        }
+        this.update();
+    }
+
+    onExecutionCompleted(planId: string, success: boolean, message: string): void {
+        const taskId = `plan-exec-${planId}`;
+        const existing = this.tasks.find(t => t.id === taskId);
+        if (existing) {
+            existing.status = success ? 'completed' : 'failed';
+            existing.completedAt = Date.now();
+            existing.progress = success ? 100 : undefined;
+        }
+        this.addSystemMessage(success ? `✅ ${message}` : `❌ ${message}`);
+    }
+
+    // ===== UI 交互 =====
 
     protected onActivateRequest(msg: Message): void {
         super.onActivateRequest(msg);
@@ -91,225 +136,262 @@ export class TaskPanelWidget extends ReactWidget {
         }
     };
 
-    protected handleSend = (): void => {
+    protected handleSend = async (): Promise<void> => {
         if (!this.inputValue.trim() || this.isProcessing) {
             return;
         }
 
-        // 添加用户消息
-        const userMessage: ChatMessage = {
+        const input = this.inputValue.trim();
+
+        this.messages.push({
             id: `msg-${Date.now()}`,
             role: 'user',
-            content: this.inputValue.trim(),
+            content: input,
             timestamp: Date.now()
-        };
-        this.messages.push(userMessage);
+        });
         this.inputValue = '';
         this.isProcessing = true;
         this.update();
 
-        // 本地意图解析和响应
-        setTimeout(() => {
-            const response = this.parseAndRespond(userMessage.content);
-            const assistantMessage: ChatMessage = {
-                id: `msg-${Date.now()}`,
-                role: 'assistant',
-                content: response.text,
-                timestamp: Date.now()
-            };
-            this.messages.push(assistantMessage);
-
-            // 如果有任务，添加到队列
-            if (response.task) {
-                this.tasks.unshift(response.task);
-            }
-
-            this.isProcessing = false;
-            this.update();
-        }, 800);
+        if (this.planService) {
+            await this.handlePlanModeInput(input);
+        } else {
+            this.handleLocalInput(input);
+        }
     };
 
-    /**
-     * 本地意图解析
-     */
-    protected parseAndRespond(input: string): { text: string; task?: TaskInfo } {
+    // ===== Plan Mode 处理（通过 RPC） =====
+
+    protected async handlePlanModeInput(input: string): Promise<void> {
+        try {
+            const result = await this.planService!.processInput(input);
+
+            if (result.type === 'IMMEDIATE') {
+                this.addAssistantMessage(
+                    `✅ 即时指令已执行: **${result.goal?.action}**\n\n${result.message}`
+                );
+                if (result.goal) {
+                    this.addTask({
+                        id: `task-${Date.now()}`,
+                        name: result.goal.action,
+                        status: 'completed',
+                        createdAt: Date.now(),
+                        completedAt: Date.now(),
+                        targetNode: result.goal.targets[0]?.id
+                    });
+                }
+            } else if (result.type === 'PLANNING') {
+                if (result.plan) {
+                    this.pendingPlan = result.plan;
+                    this.pendingGoal = result.goal || null;
+                    this.viewMode = 'plan-review';
+                    this.addAssistantMessage(
+                        `📋 已识别复杂任务: **${result.goal?.action}**\n\n${result.message}\n\n请在下方审批面板查看并决定。`
+                    );
+                    this.addTask({
+                        id: `plan-exec-${result.plan.id}`,
+                        name: `规划: ${result.goal?.action || '未知'}`,
+                        status: 'pending',
+                        createdAt: Date.now(),
+                        targetNode: result.goal?.targets[0]?.id
+                    });
+                } else {
+                    this.addAssistantMessage(`⚠️ ${result.message}`);
+                }
+            } else {
+                this.addAssistantMessage(result.message);
+            }
+        } catch (error) {
+            this.addAssistantMessage(`❌ 服务调用失败: ${error}`);
+        }
+
+        this.isProcessing = false;
+        this.update();
+    }
+
+    // ===== 计划审批操作 =====
+
+    protected handleApprove = async (planId: string): Promise<void> => {
+        if (!this.planService) return;
+        this.isProcessing = true;
+        this.update();
+
+        try {
+            const result = await this.planService.submitDecision(planId, 'APPROVE' as DecisionType);
+            this.addAssistantMessage(`✅ ${result.message}`);
+
+            const task = this.tasks.find(t => t.id === `plan-exec-${planId}`);
+            if (task) {
+                task.status = 'running';
+                task.startedAt = Date.now();
+            }
+
+            this.viewMode = 'chat';
+            this.pendingPlan = null;
+        } catch (error) {
+            this.addAssistantMessage(`❌ 审批失败: ${error}`);
+        }
+
+        this.isProcessing = false;
+        this.update();
+    };
+
+    protected handleModify = async (planId: string, params: Record<string, any>): Promise<void> => {
+        if (!this.planService) return;
+        this.isProcessing = true;
+        this.update();
+
+        try {
+            const result = await this.planService.submitDecision(planId, 'MODIFY' as DecisionType, undefined, params);
+            this.addAssistantMessage(`🔄 ${result.message}`);
+            if (result.plan) {
+                this.pendingPlan = result.plan;
+            }
+        } catch (error) {
+            this.addAssistantMessage(`❌ 修改失败: ${error}`);
+        }
+
+        this.isProcessing = false;
+        this.update();
+    };
+
+    protected handleReject = async (planId: string, reason: string): Promise<void> => {
+        if (!this.planService) return;
+        this.isProcessing = true;
+        this.update();
+
+        try {
+            const result = await this.planService.submitDecision(planId, 'REJECT' as DecisionType, reason);
+            this.addAssistantMessage(`🚫 ${result.message}`);
+
+            const task = this.tasks.find(t => t.id === `plan-exec-${planId}`);
+            if (task) {
+                task.status = 'cancelled';
+            }
+
+            this.viewMode = 'chat';
+            this.pendingPlan = null;
+        } catch (error) {
+            this.addAssistantMessage(`❌ 拒绝失败: ${error}`);
+        }
+
+        this.isProcessing = false;
+        this.update();
+    };
+
+    // ===== 本地模式兜底（无后端时） =====
+
+    protected handleLocalInput(input: string): void {
+        setTimeout(() => {
+            const response = this.localParse(input);
+            this.addAssistantMessage(response.text);
+            if (response.task) {
+                this.addTask(response.task);
+            }
+            this.isProcessing = false;
+            this.update();
+        }, 500);
+    }
+
+    protected localParse(input: string): { text: string; task?: TaskInfo } {
         const lower = input.toLowerCase();
         const now = Date.now();
 
         if (lower.includes('起飞') || lower.includes('takeoff')) {
             return {
-                text: '✅ 已识别意图：**起飞**\n\n正在向 UAV 节点发送起飞命令...',
-                task: {
-                    id: `task-${now}`,
-                    name: '无人机起飞',
-                    status: 'running',
-                    createdAt: now,
-                    startedAt: now,
-                    targetNode: 'uav-001'
-                }
+                text: '✅ [本地] 已识别意图：**起飞**\n\n正在发送起飞命令...',
+                task: { id: `task-${now}`, name: '无人机起飞', status: 'running', createdAt: now, startedAt: now, targetNode: 'uav-001' }
             };
         }
-
         if (lower.includes('降落') || lower.includes('land')) {
             return {
-                text: '✅ 已识别意图：**降落**\n\n正在向 UAV 节点发送降落命令...',
-                task: {
-                    id: `task-${now}`,
-                    name: '无人机降落',
-                    status: 'running',
-                    createdAt: now,
-                    startedAt: now,
-                    targetNode: 'uav-001'
-                }
+                text: '✅ [本地] 已识别意图：**降落**',
+                task: { id: `task-${now}`, name: '无人机降落', status: 'running', createdAt: now, startedAt: now, targetNode: 'uav-001' }
             };
         }
-
-        const coordMatch = input.match(/(\d+)[,\s，]+(\d+)[,\s，]+(\d+)/);
-        if (lower.includes('移动') || lower.includes('飞到') || lower.includes('move') || coordMatch) {
-            const coords = coordMatch ? `(${coordMatch[1]}, ${coordMatch[2]}, ${coordMatch[3]})` : '目标位置';
+        if (lower.includes('帮助') || lower.includes('help')) {
             return {
-                text: `✅ 已识别意图：**移动到 ${coords}**\n\n正在向 UAV 节点发送移动命令...`,
-                task: {
-                    id: `task-${now}`,
-                    name: `移动到 ${coords}`,
-                    status: 'running',
-                    createdAt: now,
-                    startedAt: now,
-                    targetNode: 'uav-001'
-                }
+                text: '🤖 **Zho AI 助手 (本地模式)**\n\nPlan Mode 后端未连接，当前使用本地关键词匹配。\n\n可用指令：起飞、降落、编译、测试、帮助'
             };
         }
-
-        if (lower.includes('编译') || lower.includes('build')) {
-            return {
-                text: '✅ 已识别意图：**编译项目**\n\n正在向 C# 节点发送编译命令...',
-                task: {
-                    id: `task-${now}`,
-                    name: '编译项目',
-                    status: 'running',
-                    createdAt: now,
-                    startedAt: now,
-                    targetNode: 'csharp-analyzer'
-                }
-            };
-        }
-
-        if (lower.includes('测试') || lower.includes('test')) {
-            return {
-                text: '✅ 已识别意图：**运行测试**\n\n正在向 C# 节点发送测试命令...',
-                task: {
-                    id: `task-${now}`,
-                    name: '运行测试',
-                    status: 'running',
-                    createdAt: now,
-                    startedAt: now,
-                    targetNode: 'csharp-analyzer'
-                }
-            };
-        }
-
-        // UE5 场景控制命令
-        if (lower.includes('晴天') || lower.includes('sunny')) {
-            return {
-                text: '🌤️ 已识别意图：**设置天气为晴天**\n\n正在向 UE5 场景发送命令...',
-                task: {
-                    id: `task-${now}`,
-                    name: '设置天气: 晴天',
-                    status: 'running',
-                    createdAt: now,
-                    startedAt: now,
-                    targetNode: 'ue5-scene'
-                }
-            };
-        }
-
-        if (lower.includes('下雨') || lower.includes('雨天') || lower.includes('rainy')) {
-            return {
-                text: '🌧️ 已识别意图：**设置天气为下雨**\n\n正在向 UE5 场景发送命令...',
-                task: {
-                    id: `task-${now}`,
-                    name: '设置天气: 下雨',
-                    status: 'running',
-                    createdAt: now,
-                    startedAt: now,
-                    targetNode: 'ue5-scene'
-                }
-            };
-        }
-
-        if (lower.includes('早晨') || lower.includes('早上') || lower.includes('morning')) {
-            return {
-                text: '🌅 已识别意图：**设置时间为早晨**\n\n正在向 UE5 场景发送命令...',
-                task: {
-                    id: `task-${now}`,
-                    name: '设置时间: 早晨',
-                    status: 'running',
-                    createdAt: now,
-                    startedAt: now,
-                    targetNode: 'ue5-scene'
-                }
-            };
-        }
-
-        if (lower.includes('傍晚') || lower.includes('黄昏') || lower.includes('evening')) {
-            return {
-                text: '🌆 已识别意图：**设置时间为傍晚**\n\n正在向 UE5 场景发送命令...',
-                task: {
-                    id: `task-${now}`,
-                    name: '设置时间: 傍晚',
-                    status: 'running',
-                    createdAt: now,
-                    startedAt: now,
-                    targetNode: 'ue5-scene'
-                }
-            };
-        }
-
-        if (lower.includes('夜晚') || lower.includes('晚上') || lower.includes('night')) {
-            return {
-                text: '🌙 已识别意图：**设置时间为夜晚**\n\n正在向 UE5 场景发送命令...',
-                task: {
-                    id: `task-${now}`,
-                    name: '设置时间: 夜晚',
-                    status: 'running',
-                    createdAt: now,
-                    startedAt: now,
-                    targetNode: 'ue5-scene'
-                }
-            };
-        }
-
-        if (lower.includes('聚焦') || lower.includes('focus')) {
-            const targetMatch = input.match(/(?:聚焦|focus)\s*(?:到|to)?\s*(\S+)/i);
-            const target = targetMatch ? targetMatch[1] : 'UAV-001';
-            return {
-                text: `🎯 已识别意图：**聚焦到 ${target}**\n\n正在控制 UE5 摄像机...`,
-                task: {
-                    id: `task-${now}`,
-                    name: `聚焦到 ${target}`,
-                    status: 'running',
-                    createdAt: now,
-                    startedAt: now,
-                    targetNode: 'ue5-scene'
-                }
-            };
-        }
-
-        if (lower.includes('节点') || lower.includes('状态') || lower.includes('node')) {
-            return {
-                text: '📊 **当前节点状态**\n\n请打开「节点监控」面板查看实时节点状态。\n\n使用命令面板: Ctrl+Shift+P → "Node Monitor"'
-            };
-        }
-
-        if (lower.includes('帮助') || lower.includes('help') || lower.includes('你能')) {
-            return {
-                text: '🤖 **Zho AI 助手**\n\n我可以帮你：\n\n**无人机控制**\n• 起飞、降落\n• 移动到 x,y,z\n\n**开发任务**\n• 编译项目、运行测试\n\n**UE5 场景控制**\n• 设置天气：晴天、下雨\n• 设置时间：早晨、傍晚、夜晚\n• 聚焦到 [设备ID]\n\n**其他**\n• 查看节点状态\n\n试试说「设置天气为下雨」或「聚焦到 UAV-001」'
-            };
-        }
-
         return {
-            text: `收到：「${input}」\n\n我是 Zho AI 助手。你可以输入：\n• 起飞/降落/移动\n• 编译/测试\n• 查看节点状态\n• 帮助`
+            text: `收到：「${input}」\n\n（本地模式，输入"帮助"查看可用指令）`
         };
+    }
+
+    // ===== 辅助方法 =====
+
+    protected addSystemMessage(content: string): void {
+        this.messages.push({
+            id: `sys-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+            role: 'system',
+            content,
+            timestamp: Date.now()
+        });
+        this.update();
+    }
+
+    protected addAssistantMessage(content: string): void {
+        this.messages.push({
+            id: `msg-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+            role: 'assistant',
+            content,
+            timestamp: Date.now()
+        });
+        this.update();
+    }
+
+    protected addTask(task: TaskInfo): void {
+        this.tasks.unshift(task);
+        this.update();
+    }
+
+    // ===== 渲染 =====
+
+    protected renderViewModeToggle(): React.ReactNode {
+        if (!this.pendingPlan) return null;
+
+        return (
+            <div className="view-mode-toggle">
+                <button
+                    className={this.viewMode === 'chat' ? 'active' : ''}
+                    onClick={() => { this.viewMode = 'chat'; this.update(); }}
+                >
+                    对话
+                </button>
+                <button
+                    className={this.viewMode === 'plan-review' ? 'active' : ''}
+                    onClick={() => { this.viewMode = 'plan-review'; this.update(); }}
+                >
+                    计划审批
+                    {this.pendingPlan && <span className="badge">1</span>}
+                </button>
+            </div>
+        );
+    }
+
+    protected renderStateBar(): React.ReactNode {
+        if (this.orchestratorState === 'IDLE') return null;
+
+        const stateLabels: Record<string, string> = {
+            'PARSING_INTENT': '解析意图...',
+            'GATHERING_CONTEXT': '获取上下文...',
+            'PLANNING': '生成计划...',
+            'AWAITING_APPROVAL': '等待审批',
+            'EXECUTING': '执行中...',
+            'REPLANNING': '重新规划...',
+            'COMPLETED': '完成',
+            'FAILED': '失败',
+        };
+
+        const isActive = ['PARSING_INTENT', 'GATHERING_CONTEXT', 'PLANNING', 'EXECUTING', 'REPLANNING'].includes(this.orchestratorState);
+
+        return (
+            <div className={`state-bar ${isActive ? 'active' : ''}`}>
+                {isActive && <span className="state-spinner" />}
+                {stateLabels[this.orchestratorState] || this.orchestratorState}
+            </div>
+        );
     }
 
     protected renderMessages(): React.ReactNode {
@@ -359,29 +441,51 @@ export class TaskPanelWidget extends ReactWidget {
         );
     }
 
+    protected renderPlanReview(): React.ReactNode {
+        return (
+            <PlanReviewPanel
+                plan={this.pendingPlan}
+                onApprove={this.handleApprove}
+                onModify={this.handleModify}
+                onReject={this.handleReject}
+            />
+        );
+    }
+
     protected render(): React.ReactNode {
         return (
             <div className="task-panel">
-                <div className="chat-section">
-                    <h4>AI 助手</h4>
-                    {this.renderMessages()}
-                    <div className="chat-input">
-                        <input 
-                            type="text"
-                            placeholder="输入任务指令..."
-                            value={this.inputValue}
-                            onChange={this.handleInputChange}
-                            onKeyPress={this.handleKeyPress}
-                            disabled={this.isProcessing}
-                        />
-                        <button 
-                            onClick={this.handleSend}
-                            disabled={!this.inputValue.trim() || this.isProcessing}
-                        >
-                            {this.isProcessing ? '处理中...' : '发送'}
-                        </button>
+                {this.renderStateBar()}
+                {this.renderViewModeToggle()}
+
+                {this.viewMode === 'chat' ? (
+                    <div className="chat-section">
+                        <h4>
+                            AI 助手
+                            {this.planService && <span className="connected-badge">Plan Mode</span>}
+                        </h4>
+                        {this.renderMessages()}
+                        <div className="chat-input">
+                            <input
+                                type="text"
+                                placeholder={this.planService ? '输入自然语言任务...' : '输入任务指令...'}
+                                value={this.inputValue}
+                                onChange={this.handleInputChange}
+                                onKeyPress={this.handleKeyPress}
+                                disabled={this.isProcessing}
+                            />
+                            <button
+                                onClick={this.handleSend}
+                                disabled={!this.inputValue.trim() || this.isProcessing}
+                            >
+                                {this.isProcessing ? '处理中...' : '发送'}
+                            </button>
+                        </div>
                     </div>
-                </div>
+                ) : (
+                    this.renderPlanReview()
+                )}
+
                 {this.renderTaskList()}
             </div>
         );

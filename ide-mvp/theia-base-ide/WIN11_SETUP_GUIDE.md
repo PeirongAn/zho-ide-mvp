@@ -23,8 +23,8 @@
 |------|----------|------|
 | **Node.js** | >= 20 | 推荐使用 LTS 版本 (v20.x 或 v22.x) |
 | **Yarn** | >= 1.7.0 且 < 2 | 仅支持 Yarn Classic (v1.x) |
-| **Python** | 3.x | node-gyp 编译原生模块所需 |
-| **Visual Studio Build Tools** | 2019 或 2022 | C/C++ 原生模块编译所需 |
+| **Python** | >= 3.6 (推荐 3.12) | node-gyp 编译原生模块所需 |
+| **Visual Studio Build Tools** | 2022 或更高版本 | C/C++ 原生模块编译所需 |
 | **Git** | 最新版 | 版本管理 |
 | **Zenoh Router** | 可选 | 实时通信功能所需 |
 
@@ -59,13 +59,33 @@ yarn --version
 # 输出示例: 1.22.x
 ```
 
-### 2.3 安装 Windows 构建工具
+### 2.3 安装 Python 3
+
+`node-gyp` 编译原生模块时需要 Python 3 (>= 3.6)。
+
+```powershell
+winget install Python.Python.3.12
+```
+
+安装完成后 **重新打开 PowerShell**，验证：
+
+```powershell
+python --version
+# 输出示例: Python 3.12.x
+```
+
+> 如果 `python` 命令找不到，可手动将 Python 安装路径添加到系统 PATH，或通过以下命令指定：
+> ```powershell
+> npm config set python "C:\Users\<你的用户名>\AppData\Local\Programs\Python\Python312\python.exe"
+> ```
+
+### 2.4 安装 Windows 构建工具
 
 Theia 项目包含原生 Node.js 模块（通过 `node-gyp` 编译），需要 C/C++ 编译环境。
 
 > **注意**：`windows-build-tools` 已废弃，请勿使用 `npm install -g windows-build-tools`，该包会尝试下载过时的 Python 2.7 并导致失败。
 
-**方法一：使用 winget 安装（推荐）**
+**方法一：使用 winget 安装 Build Tools（推荐未安装 VS 的用户）**
 
 以 **管理员身份** 打开 PowerShell，执行：
 
@@ -75,21 +95,37 @@ winget install Microsoft.VisualStudio.2022.BuildTools --override "--wait --passi
 
 此命令会自动安装 MSVC 编译器、Windows SDK 等所有必要组件。
 
-**方法二：手动安装 Visual Studio Build Tools**
+**方法二：使用已安装的 Visual Studio（2022/2026 等均可）**
+
+如果已安装 Visual Studio，只需确保包含 C++ 组件：
+
+1. 打开 **Visual Studio Installer**
+2. 点击已安装版本旁的 **"修改"**
+3. 勾选 **"使用 C++ 的桌面开发"** 工作负载
+4. 点击安装/修改
+
+**方法三：手动下载 Build Tools**
 
 1. 下载 [Visual Studio Build Tools](https://visualstudio.microsoft.com/zh-hans/visual-cpp-build-tools/)
 2. 运行安装程序，勾选 **"使用 C++ 的桌面开发"** 工作负载
-3. 确保包含以下组件：
-   - MSVC v143 - VS 2022 C++ 生成工具
-   - Windows 11 SDK
 
-安装完成后，可选设置 VS 版本（一般自动检测即可）：
+安装完成后，如果 `node-gyp` 未能自动检测到 VS 版本，可通过环境变量手动指定：
 
 ```powershell
-npm config set msvs_version 2022
+# 设置 VS 版本（node-gyp 目前支持 2015/2017/2019/2022）
+$env:GYP_MSVS_VERSION = "2022"
+yarn install
 ```
 
-### 2.4 安装 Git
+> **备选方案**：如果仍然检测不到编译器，可以在 **"x64 Native Tools Command Prompt"** 中运行 `yarn install`。  
+> 该终端可在开始菜单搜索 "Native Tools" 找到，它会自动配置好 C++ 编译器的环境变量。
+
+> **VS 2026 / Insiders 版本兼容性说明**：  
+> `node-gyp` 目前仅支持 VS 2019 和 VS 2022。如果你安装的是 VS 2026 或 Insiders 版本，`node-gyp` 可能无法识别。  
+> 解决方法：额外安装 **VS 2022 Build Tools**（可与现有 VS 共存），`node-gyp` 会自动选择它能识别的版本。  
+> 部分原生模块（如 `@vscode/windows-ca-certs`）是 **可选依赖**，编译失败不影响项目运行，可安全忽略。
+
+### 2.5 安装 Git
 
 从 [Git 官网](https://git-scm.com/download/win) 下载安装。
 
@@ -101,6 +137,8 @@ git --version
 ---
 
 ## 3. 安装项目依赖
+
+> **重要**：以下第 3~5 节的所有命令都需要在 `zho-ide-mvp` 子目录下执行，而不是根目录 `theia-base-ide`。
 
 ### 3.1 进入项目目录
 

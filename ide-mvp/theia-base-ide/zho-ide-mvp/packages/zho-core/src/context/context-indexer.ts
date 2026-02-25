@@ -65,15 +65,23 @@ export class ContextIndexer {
         console.log('[ContextIndexer] Starting...');
 
         if (this.zenohClient?.isConnected()) {
-            // 订阅设备状态
+            console.log('[ContextIndexer] Zenoh connected, subscribing to entity topics...');
+
+            await this.zenohClient.subscribe('zho/entity/*/state', (data, keyexpr) => {
+                this.handleZepEntityState(data, keyexpr);
+            });
+
             await this.zenohClient.subscribe('zho/device/*/state', (data, keyexpr) => {
                 this.handleDeviceState(data, keyexpr);
             });
 
-            // 订阅遥测数据
             await this.zenohClient.subscribe('zho/device/*/telemetry', (data, keyexpr) => {
                 this.handleTelemetry(data, keyexpr);
             });
+
+            console.log('[ContextIndexer] Subscribed to zho/entity/*/state + zho/device/*/state + telemetry');
+        } else {
+            console.warn('[ContextIndexer] Zenoh NOT connected, entity subscriptions skipped');
         }
 
         // 启动过期清理
@@ -169,7 +177,30 @@ export class ContextIndexer {
     // ===== 私有方法 =====
 
     /**
-     * 处理设备状态消息
+     * 处理 ZEP 实体状态消息 (zho/entity/{id}/state)
+     */
+    protected handleZepEntityState(data: Uint8Array, keyexpr: string): void {
+        try {
+            const json = new TextDecoder().decode(data);
+            const state = JSON.parse(json);
+            const entityId = this.extractZepEntityId(keyexpr);
+            if (!entityId) return;
+
+            console.log(`[ContextIndexer] ZEP entity state: ${entityId} category=${state.category} state=${state.state}`);
+
+            this.updateSnapshot(entityId, {
+                entityType: state.category || state.entityType || 'unknown',
+                pose: state.pose as EntityPose,
+                state: this.mapState(state.state),
+                capabilities: state.capabilities,
+            });
+        } catch (error) {
+            console.warn('[ContextIndexer] Failed to parse ZEP entity state:', error);
+        }
+    }
+
+    /**
+     * 处理旧设备状态消息 (zho/device/{id}/state, 向后兼容)
      */
     protected handleDeviceState(data: Uint8Array, keyexpr: string): void {
         try {
@@ -179,8 +210,10 @@ export class ContextIndexer {
 
             if (!entityId) return;
 
+            console.log(`[ContextIndexer] Legacy device state: ${entityId} type=${state.entityType || state.type} state=${state.state}`);
+
             this.updateSnapshot(entityId, {
-                entityType: state.type || state.node_type,
+                entityType: state.category || state.entityType || state.type || state.node_type,
                 pose: state.pose as EntityPose,
                 battery: state.battery,
                 state: this.mapState(state.state),
@@ -224,12 +257,23 @@ export class ContextIndexer {
     }
 
     /**
-     * 从 Zenoh key expression 提取实体 ID
+     * 从 ZEP key expression 提取实体 ID
+     * 例: "zho/entity/warhound-01/state" → "warhound-01"
+     */
+    protected extractZepEntityId(keyexpr: string): string | null {
+        const parts = keyexpr.split('/');
+        if (parts.length >= 4 && parts[0] === 'zho' && parts[1] === 'entity') {
+            return parts[2];
+        }
+        return null;
+    }
+
+    /**
+     * 从旧 Zenoh key expression 提取实体 ID
      * 例: "zho/device/uav-001/state" → "uav-001"
      */
     protected extractEntityId(keyexpr: string): string | null {
         const parts = keyexpr.split('/');
-        // zho/device/{entity_id}/state or telemetry
         if (parts.length >= 4 && parts[0] === 'zho' && parts[1] === 'device') {
             return parts[2];
         }
@@ -258,7 +302,9 @@ export class ContextIndexer {
     protected mapState(state: string | undefined): EntityState {
         if (!state) return 'IDLE';
         const upper = state.toUpperCase();
+        if (upper === 'MOVING' || upper === 'NAVIGATING') return 'MOVING';
         if (upper === 'WORKING' || upper === 'RUNNING' || upper === 'BUSY') return 'WORKING';
+        if (upper === 'STUCK') return 'STUCK';
         if (upper === 'ERROR' || upper === 'FAULT') return 'ERROR';
         if (upper === 'CHARGING') return 'CHARGING';
         return 'IDLE';

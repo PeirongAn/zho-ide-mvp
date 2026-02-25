@@ -80,7 +80,7 @@ export class PlanSynthesizer {
      * 重新合成（Modify 场景）
      */
     async resynthesize(
-        originalPlan: ProposedPlan,
+        _originalPlan: ProposedPlan,
         goal: MissionGoal,
         contexts: EntityContext[],
         modifiedParams: Record<string, any>
@@ -104,7 +104,7 @@ export class PlanSynthesizer {
      */
     protected estimateEnergyCost(
         steps: import('../../common/plan-protocol').AtomicAction[],
-        contexts: EntityContext[]
+        _contexts: EntityContext[]
     ): number {
         // 简化的能耗模型: MOVE 动作消耗最多
         let totalCost = 0;

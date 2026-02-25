@@ -96,7 +96,7 @@ export class TaskDecomposer {
     protected bindEntities(
         actions: AtomicAction[],
         goal: MissionGoal,
-        contexts: EntityContext[]
+        _contexts: EntityContext[]
     ): AtomicAction[] {
         const primaryTarget = goal.targets[0]?.id || 'unknown';
 

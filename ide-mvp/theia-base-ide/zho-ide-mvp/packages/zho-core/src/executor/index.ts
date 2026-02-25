@@ -4,5 +4,5 @@
 
 export * from './plan-executor';
 export * from './feedback-monitor';
-export * from './deviation-detector';
+export { DeviationDetector, DeviationDetectorConfig, DeviationAlert, DeviationLevel } from './deviation-detector';
 export * from './replan-trigger';

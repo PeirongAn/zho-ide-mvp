@@ -1,0 +1,330 @@
+/* ===== 绩效评估面板 — 全局样式 ===== */
+
+.perf-panel {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    font-family: var(--theia-ui-font-family);
+    font-size: var(--theia-ui-font-size1);
+    color: var(--theia-foreground);
+    background-color: var(--theia-editor-background);
+    overflow-y: auto;
+}
+
+/* ===== 仪表盘头部 ===== */
+
+.perf-dashboard {
+    padding: 8px;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+}
+
+.perf-dashboard-header {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 4px 6px 8px;
+    border-bottom: 1px solid var(--theia-panel-border);
+    margin-bottom: 8px;
+}
+
+.perf-dashboard-task {
+    font-weight: 600;
+    font-size: 13px;
+}
+
+.perf-dashboard-id {
+    font-size: 11px;
+    color: var(--theia-descriptionForeground);
+}
+
+/* ===== 网格布局 ===== */
+
+.perf-grid {
+    flex: 1;
+    display: grid;
+    gap: 8px;
+    min-height: 0;
+}
+
+.perf-grid-2x2 {
+    grid-template-columns: 1fr 1fr;
+    grid-template-rows: 1fr 1fr;
+}
+
+.perf-grid-2x3 {
+    grid-template-columns: 1fr 1fr;
+    grid-template-rows: 1fr 1fr 1fr;
+}
+
+.perf-grid-3x3 {
+    grid-template-columns: 1fr 1fr 1fr;
+    grid-template-rows: 1fr 1fr 1fr;
+}
+
+.perf-grid-single {
+    grid-template-columns: 1fr;
+    grid-template-rows: 1fr;
+}
+
+.perf-grid-summary {
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    grid-auto-rows: minmax(120px, 1fr);
+}
+
+.perf-grid-item {
+    min-width: 0;
+    min-height: 0;
+}
+
+/* ===== 通用卡片 ===== */
+
+.perf-card {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    border: 1px solid var(--theia-panel-border);
+    border-radius: 4px;
+    background-color: var(--theia-sideBar-background);
+    overflow: hidden;
+}
+
+.perf-card-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 6px 10px;
+    border-bottom: 1px solid var(--theia-panel-border);
+    flex-shrink: 0;
+}
+
+.perf-card-title {
+    font-weight: 600;
+    font-size: 12px;
+}
+
+.perf-card-unit {
+    font-size: 10px;
+    color: var(--theia-descriptionForeground);
+}
+
+.perf-card-body {
+    flex: 1;
+    min-height: 0;
+    padding: 6px;
+}
+
+/* ===== ProgressRing / GaugeChart 中心文字 ===== */
+
+.perf-ring-center,
+.perf-gauge-center {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    text-align: center;
+}
+
+.perf-ring-value,
+.perf-gauge-value {
+    font-size: 24px;
+    font-weight: 700;
+    color: var(--theia-foreground);
+}
+
+.perf-ring-unit,
+.perf-gauge-unit {
+    display: block;
+    font-size: 11px;
+    color: var(--theia-descriptionForeground);
+}
+
+.perf-gauge-center {
+    top: 60%;
+}
+
+/* ===== StepTracker ===== */
+
+.perf-steps-body {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    padding: 12px 10px;
+}
+
+.perf-step-progress-bar {
+    height: 6px;
+    background-color: var(--theia-input-background);
+    border-radius: 3px;
+    margin-bottom: 12px;
+    overflow: hidden;
+}
+
+.perf-step-progress-fill {
+    height: 100%;
+    background-color: #5D6FD4;
+    border-radius: 3px;
+    transition: width 0.3s ease;
+}
+
+.perf-step-dots {
+    display: flex;
+    justify-content: space-between;
+}
+
+.perf-step-dot {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+}
+
+.perf-step-circle {
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 11px;
+    font-weight: 600;
+    border: 2px solid var(--theia-panel-border);
+    color: var(--theia-descriptionForeground);
+    background-color: var(--theia-input-background);
+}
+
+.perf-step-dot.done .perf-step-circle {
+    background-color: #00B05D;
+    border-color: #00B05D;
+    color: #fff;
+}
+
+.perf-step-dot.active .perf-step-circle {
+    background-color: #5D6FD4;
+    border-color: #5D6FD4;
+    color: #fff;
+    box-shadow: 0 0 0 3px rgba(93, 111, 212, 0.3);
+}
+
+.perf-step-label {
+    font-size: 9px;
+    color: var(--theia-descriptionForeground);
+    max-width: 60px;
+    text-align: center;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* ===== StatCard ===== */
+
+.perf-stat-body {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+}
+
+.perf-stat-value {
+    font-size: 32px;
+    font-weight: 700;
+}
+
+.perf-stat-unit {
+    font-size: 14px;
+    font-weight: 400;
+    margin-left: 4px;
+    opacity: 0.7;
+}
+
+.perf-stat-footer {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 4px;
+}
+
+.perf-stat-trend {
+    font-size: 16px;
+    font-weight: 600;
+}
+
+.perf-stat-subtitle {
+    font-size: 11px;
+    color: var(--theia-descriptionForeground);
+}
+
+/* ===== HeatMap ===== */
+
+.perf-heatmap-body {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.perf-heatmap-grid {
+    flex: 1;
+    display: grid;
+    gap: 1px;
+    min-height: 60px;
+}
+
+.perf-heatmap-cell {
+    border-radius: 2px;
+    min-width: 8px;
+    min-height: 8px;
+}
+
+.perf-heatmap-legend {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 9px;
+    color: var(--theia-descriptionForeground);
+}
+
+.perf-heatmap-legend-bar {
+    flex: 1;
+    height: 6px;
+    border-radius: 3px;
+    background: linear-gradient(to right, var(--theia-input-background), #FF6B35, #FFD54F, #00B05D);
+}
+
+/* ===== Countdown ===== */
+
+.perf-countdown-body {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+}
+
+.perf-countdown-display {
+    display: flex;
+    align-items: baseline;
+    gap: 2px;
+}
+
+.perf-countdown-display.urgent .perf-countdown-digits {
+    color: #ef5350;
+}
+
+.perf-countdown-digits {
+    font-size: 36px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    color: var(--theia-foreground);
+}
+
+.perf-countdown-sep {
+    font-size: 28px;
+    font-weight: 700;
+    color: var(--theia-descriptionForeground);
+}
+
+.perf-countdown-label {
+    font-size: 11px;
+    color: var(--theia-descriptionForeground);
+    margin-top: 4px;
+}
