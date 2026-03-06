@@ -1,0 +1,527 @@
+/* ===== Zenoh Debugger Panel ===== */
+
+.zenoh-debugger-widget {
+    height: 100%;
+    overflow: hidden;
+}
+
+.zdbg-root {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    font-size: 12px;
+    color: var(--theia-foreground);
+    background: var(--theia-editor-background);
+}
+
+.zdbg-body {
+    display: flex;
+    flex: 1;
+    overflow: hidden;
+}
+
+/* ── Sidebar ── */
+
+.zdbg-sidebar {
+    width: 200px;
+    min-width: 160px;
+    border-right: 1px solid var(--theia-panel-border);
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+}
+
+.zdbg-sidebar-title {
+    padding: 6px 10px;
+    font-weight: 600;
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    color: var(--theia-descriptionForeground);
+    border-bottom: 1px solid var(--theia-panel-border);
+}
+
+.zdbg-node-list {
+    flex: 1;
+    overflow-y: auto;
+}
+
+.zdbg-node-group {
+    margin-bottom: 2px;
+}
+
+.zdbg-group-header {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 4px 8px;
+    cursor: pointer;
+    user-select: none;
+    font-weight: 500;
+    color: var(--theia-foreground);
+}
+
+.zdbg-group-header:hover {
+    background: var(--theia-list-hoverBackground);
+}
+
+.zdbg-group-name {
+    flex: 1;
+}
+
+.zdbg-group-count {
+    font-size: 10px;
+    color: var(--theia-descriptionForeground);
+    background: var(--theia-badge-background);
+    color: var(--theia-badge-foreground);
+    padding: 0 5px;
+    border-radius: 8px;
+}
+
+.zdbg-node-item {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 3px 8px 3px 24px;
+    cursor: pointer;
+    user-select: none;
+}
+
+.zdbg-node-item:hover {
+    background: var(--theia-list-hoverBackground);
+}
+
+.zdbg-node-item.selected {
+    background: var(--theia-list-activeSelectionBackground);
+    color: var(--theia-list-activeSelectionForeground);
+}
+
+.zdbg-node-item-name {
+    font-size: 12px;
+}
+
+/* ── Main ── */
+
+.zdbg-main {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+
+.zdbg-placeholder {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    color: var(--theia-descriptionForeground);
+}
+
+.zdbg-node-panel {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+
+.zdbg-node-header {
+    padding: 6px 12px;
+    border-bottom: 1px solid var(--theia-panel-border);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.zdbg-node-name {
+    font-weight: 600;
+    font-size: 13px;
+}
+
+.zdbg-node-source {
+    font-size: 11px;
+    color: var(--theia-descriptionForeground);
+}
+
+.zdbg-node-desc {
+    font-size: 11px;
+    color: var(--theia-descriptionForeground);
+    margin-left: auto;
+}
+
+/* ── Tabs ── */
+
+.zdbg-tabs {
+    display: flex;
+    gap: 0;
+    border-bottom: 1px solid var(--theia-panel-border);
+    padding: 0 8px;
+}
+
+.zdbg-tab {
+    padding: 6px 16px;
+    border: none;
+    background: none;
+    color: var(--theia-foreground);
+    cursor: pointer;
+    font-size: 12px;
+    border-bottom: 2px solid transparent;
+    opacity: 0.7;
+}
+
+.zdbg-tab:hover {
+    opacity: 1;
+}
+
+.zdbg-tab.active {
+    opacity: 1;
+    border-bottom-color: var(--theia-focusBorder);
+    font-weight: 500;
+}
+
+.zdbg-tab-action {
+    margin-left: auto;
+    padding: 4px 8px;
+    border: none;
+    background: none;
+    color: var(--theia-descriptionForeground);
+    cursor: pointer;
+    font-size: 11px;
+}
+
+.zdbg-tab-action:hover {
+    color: var(--theia-foreground);
+}
+
+.zdbg-tab-content {
+    flex: 1;
+    overflow-y: auto;
+    padding: 8px 12px;
+}
+
+/* ── Subscribe View ── */
+
+.zdbg-subscribe-view {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.zdbg-subscribe-controls {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--theia-panel-border);
+}
+
+.zdbg-subscribe-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.zdbg-proto-label {
+    font-size: 11px;
+    color: var(--theia-descriptionForeground);
+    font-family: monospace;
+}
+
+.zdbg-message-list {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.zdbg-message-entry {
+    border: 1px solid var(--theia-panel-border);
+    border-radius: 3px;
+    overflow: hidden;
+}
+
+.zdbg-message-entry.error {
+    border-color: var(--theia-inputValidation-errorBorder);
+}
+
+.zdbg-message-header {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 8px;
+    cursor: pointer;
+    background: var(--theia-sideBar-background);
+    font-size: 11px;
+}
+
+.zdbg-message-header:hover {
+    background: var(--theia-list-hoverBackground);
+}
+
+.zdbg-msg-index {
+    font-weight: 600;
+    min-width: 30px;
+}
+
+.zdbg-msg-time {
+    font-family: monospace;
+    color: var(--theia-descriptionForeground);
+}
+
+.zdbg-msg-topic {
+    flex: 1;
+    font-family: monospace;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.zdbg-msg-size {
+    color: var(--theia-descriptionForeground);
+    font-size: 10px;
+}
+
+.zdbg-message-body {
+    padding: 6px 12px;
+    margin: 0;
+    font-size: 11px;
+    font-family: monospace;
+    line-height: 1.5;
+    overflow-x: auto;
+    background: var(--theia-editor-background);
+    white-space: pre-wrap;
+    word-break: break-all;
+}
+
+/* ── Publish Form ── */
+
+.zdbg-publish-form {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.zdbg-publish-controls {
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--theia-panel-border);
+}
+
+.zdbg-form-fields {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.zdbg-field {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 2px 0;
+}
+
+.zdbg-field-label {
+    min-width: 140px;
+    font-size: 12px;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.zdbg-field-type {
+    font-size: 10px;
+    color: var(--theia-descriptionForeground);
+    font-family: monospace;
+}
+
+.zdbg-field-input {
+    flex: 1;
+    padding: 3px 6px;
+    border: 1px solid var(--theia-input-border);
+    background: var(--theia-input-background);
+    color: var(--theia-input-foreground);
+    border-radius: 2px;
+    font-size: 12px;
+    font-family: monospace;
+    max-width: 400px;
+}
+
+.zdbg-field-input:focus {
+    border-color: var(--theia-focusBorder);
+    outline: none;
+}
+
+.zdbg-field-group {
+    border: 1px solid var(--theia-panel-border);
+    border-radius: 3px;
+    margin: 2px 0;
+}
+
+.zdbg-field-group-header {
+    padding: 4px 8px;
+    font-size: 11px;
+    font-weight: 500;
+    background: var(--theia-sideBar-background);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.zdbg-field-group-body {
+    padding: 4px 8px 4px 16px;
+}
+
+.zdbg-map-row {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    margin-bottom: 2px;
+}
+
+.zdbg-map-key {
+    max-width: 160px;
+}
+
+.zdbg-map-value {
+    max-width: 200px;
+}
+
+.zdbg-publish-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding-top: 8px;
+    border-top: 1px solid var(--theia-panel-border);
+}
+
+.zdbg-publish-result {
+    font-size: 11px;
+    color: var(--theia-descriptionForeground);
+    margin-left: 8px;
+}
+
+/* ── Topic Input ── */
+
+.zdbg-topic-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-family: monospace;
+    font-size: 12px;
+}
+
+.zdbg-topic-label {
+    font-weight: 500;
+    min-width: 44px;
+}
+
+.zdbg-topic-value {
+    color: var(--theia-foreground);
+}
+
+.zdbg-topic-parts {
+    display: flex;
+    align-items: center;
+    gap: 0;
+}
+
+.zdbg-topic-param-input {
+    width: 80px;
+    padding: 2px 4px;
+    border: 1px solid var(--theia-focusBorder);
+    background: var(--theia-input-background);
+    color: var(--theia-input-foreground);
+    border-radius: 2px;
+    font-size: 12px;
+    font-family: monospace;
+    margin: 0 1px;
+}
+
+/* ── Buttons ── */
+
+.zdbg-btn {
+    padding: 4px 10px;
+    border: 1px solid var(--theia-button-border, var(--theia-panel-border));
+    background: var(--theia-button-secondaryBackground, var(--theia-sideBar-background));
+    color: var(--theia-button-secondaryForeground, var(--theia-foreground));
+    border-radius: 2px;
+    cursor: pointer;
+    font-size: 12px;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.zdbg-btn:hover {
+    background: var(--theia-button-secondaryHoverBackground, var(--theia-list-hoverBackground));
+}
+
+.zdbg-btn-primary {
+    background: var(--theia-button-background);
+    color: var(--theia-button-foreground);
+    border-color: var(--theia-button-background);
+}
+
+.zdbg-btn-primary:hover {
+    background: var(--theia-button-hoverBackground);
+}
+
+.zdbg-btn-danger {
+    background: var(--theia-inputValidation-errorBackground, #5a1d1d);
+    color: var(--theia-errorForeground, #f48771);
+    border-color: var(--theia-inputValidation-errorBorder, #be1100);
+}
+
+.zdbg-btn-small {
+    padding: 1px 6px;
+    border: 1px solid var(--theia-panel-border);
+    background: none;
+    color: var(--theia-foreground);
+    border-radius: 2px;
+    cursor: pointer;
+    font-size: 11px;
+}
+
+.zdbg-btn-small:hover {
+    background: var(--theia-list-hoverBackground);
+}
+
+/* ── Status Bar ── */
+
+.zdbg-statusbar {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 3px 12px;
+    font-size: 11px;
+    border-top: 1px solid var(--theia-panel-border);
+    background: var(--theia-statusBar-background);
+    color: var(--theia-statusBar-foreground);
+}
+
+.zdbg-status-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+}
+
+.zdbg-status-dot.connected {
+    background: #4caf50;
+}
+
+.zdbg-status-dot.disconnected {
+    background: #f44336;
+}
+
+.zdbg-status-sep {
+    color: var(--theia-descriptionForeground);
+    margin: 0 2px;
+}
+
+/* ── Empty State ── */
+
+.zdbg-empty {
+    padding: 20px;
+    text-align: center;
+    color: var(--theia-descriptionForeground);
+    font-style: italic;
+}

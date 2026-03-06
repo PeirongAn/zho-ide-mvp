@@ -1,0 +1,1425 @@
+{
+  "generatedAt": "2026-03-06T14:37:45.999Z",
+  "protoVersion": "proto3",
+  "nodeCount": 14,
+  "nodes": [
+    {
+      "messageName": "HumanRegistration",
+      "protoType": "zho.HumanRegistration",
+      "zenohTopic": "zho/entity/registry",
+      "topicParams": [],
+      "source": "human.proto",
+      "description": "人类实体注册",
+      "fields": [
+        {
+          "name": "entityId",
+          "id": 1,
+          "type": "string",
+          "repeated": false
+        },
+        {
+          "name": "displayName",
+          "id": 2,
+          "type": "string",
+          "repeated": false
+        },
+        {
+          "name": "role",
+          "id": 3,
+          "type": "enum",
+          "repeated": false,
+          "enumValues": {
+            "ROLE_OPERATOR": 0,
+            "ROLE_COMMANDER": 1,
+            "ROLE_OBSERVER": 2,
+            "ROLE_NPC": 3
+          }
+        },
+        {
+          "name": "action",
+          "id": 4,
+          "type": "enum",
+          "repeated": false,
+          "enumValues": {
+            "REG_REGISTER": 0,
+            "REG_UNREGISTER": 1
+          }
+        },
+        {
+          "name": "metadata",
+          "id": 5,
+          "type": "map",
+          "keyType": "string",
+          "valueType": "string",
+          "repeated": false
+        }
+      ]
+    },
+    {
+      "messageName": "HumanStateUpdate",
+      "protoType": "zho.HumanStateUpdate",
+      "zenohTopic": "zho/entity/{id}/state",
+      "topicParams": [
+        "id"
+      ],
+      "source": "human.proto",
+      "description": "人类实体状态",
+      "fields": [
+        {
+          "name": "entityId",
+          "id": 1,
+          "type": "string",
+          "repeated": false
+        },
+        {
+          "name": "pose",
+          "id": 2,
+          "type": "message",
+          "repeated": false,
+          "messageType": "zho.GeoPoint",
+          "fields": [
+            {
+              "name": "x",
+              "id": 1,
+              "type": "double",
+              "repeated": false
+            },
+            {
+              "name": "y",
+              "id": 2,
+              "type": "double",
+              "repeated": false
+            },
+            {
+              "name": "z",
+              "id": 3,
+              "type": "double",
+              "repeated": false
+            }
+          ]
+        },
+        {
+          "name": "yaw",
+          "id": 3,
+          "type": "float",
+          "repeated": false
+        },
+        {
+          "name": "state",
+          "id": 4,
+          "type": "enum",
+          "repeated": false,
+          "enumValues": {
+            "ELS_IDLE": 0,
+            "ELS_MOVING": 1,
+            "ELS_WORKING": 2,
+            "ELS_STUCK": 3,
+            "ELS_ERROR": 4,
+            "ELS_CHARGING": 5,
+            "ELS_DEAD": 6,
+            "ELS_DESTROYED": 7,
+            "ELS_DISCONNECTED": 8
+          }
+        },
+        {
+          "name": "cognitiveLoad",
+          "id": 5,
+          "type": "float",
+          "repeated": false
+        },
+        {
+          "name": "timestamp",
+          "id": 6,
+          "type": "int64",
+          "repeated": false
+        }
+      ]
+    },
+    {
+      "messageName": "MachineRegistration",
+      "protoType": "zho.MachineRegistration",
+      "zenohTopic": "zho/entity/registry",
+      "topicParams": [],
+      "source": "machine.proto",
+      "description": "机器实体注册",
+      "fields": [
+        {
+          "name": "entityId",
+          "id": 1,
+          "type": "string",
+          "repeated": false
+        },
+        {
+          "name": "displayName",
+          "id": 2,
+          "type": "string",
+          "repeated": false
+        },
+        {
+          "name": "machineType",
+          "id": 3,
+          "type": "enum",
+          "repeated": false,
+          "enumValues": {
+            "MT_ROBOT": 0,
+            "MT_UAV": 1,
+            "MT_VEHICLE": 2,
+            "MT_MECH": 3,
+            "MT_OTHER": 4
+          }
+        },
+        {
+          "name": "capabilities",
+          "id": 4,
+          "type": "string",
+          "repeated": true
+        },
+        {
+          "name": "structuredCapabilities",
+          "id": 5,
+          "type": "message",
+          "repeated": true,
+          "messageType": "zho.EntityCapabilityDef",
+          "fields": [
+            {
+              "name": "id",
+              "id": 1,
+              "type": "string",
+              "repeated": false
+            },
+            {
+              "name": "type",
+              "id": 2,
+              "type": "string",
+              "repeated": false
+            },
+            {
+              "name": "name",
+              "id": 3,
+              "type": "string",
+              "repeated": false
+            },
+            {
+              "name": "params",
+              "id": 4,
+              "type": "map",
+              "keyType": "string",
+              "valueType": "string",
+              "repeated": false
+            }
+          ]
+        },
+        {
+          "name": "action",
+          "id": 6,
+          "type": "enum",
+          "repeated": false,
+          "enumValues": {
+            "REG_REGISTER": 0,
+            "REG_UNREGISTER": 1
+          }
+        },
+        {
+          "name": "metadata",
+          "id": 7,
+          "type": "map",
+          "keyType": "string",
+          "valueType": "string",
+          "repeated": false
+        }
+      ]
+    },
+    {
+      "messageName": "MachineStateUpdate",
+      "protoType": "zho.MachineStateUpdate",
+      "zenohTopic": "zho/entity/{id}/state",
+      "topicParams": [
+        "id"
+      ],
+      "source": "machine.proto",
+      "description": "机器实体状态（高频上报）",
+      "fields": [
+        {
+          "name": "entityId",
+          "id": 1,
+          "type": "string",
+          "repeated": false
+        },
+        {
+          "name": "pose",
+          "id": 2,
+          "type": "message",
+          "repeated": false,
+          "messageType": "zho.GeoPoint",
+          "fields": [
+            {
+              "name": "x",
+              "id": 1,
+              "type": "double",
+              "repeated": false
+            },
+            {
+              "name": "y",
+              "id": 2,
+              "type": "double",
+              "repeated": false
+            },
+            {
+              "name": "z",
+              "id": 3,
+              "type": "double",
+              "repeated": false
+            }
+          ]
+        },
+        {
+          "name": "yaw",
+          "id": 3,
+          "type": "float",
+          "repeated": false
+        },
+        {
+          "name": "state",
+          "id": 4,
+          "type": "enum",
+          "repeated": false,
+          "enumValues": {
+            "ELS_IDLE": 0,
+            "ELS_MOVING": 1,
+            "ELS_WORKING": 2,
+            "ELS_STUCK": 3,
+            "ELS_ERROR": 4,
+            "ELS_CHARGING": 5,
+            "ELS_DEAD": 6,
+            "ELS_DESTROYED": 7,
+            "ELS_DISCONNECTED": 8
+          }
+        },
+        {
+          "name": "velocity",
+          "id": 5,
+          "type": "message",
+          "repeated": false,
+          "messageType": "zho.EntityVelocityVec",
+          "fields": [
+            {
+              "name": "linearX",
+              "id": 1,
+              "type": "float",
+              "repeated": false
+            },
+            {
+              "name": "linearY",
+              "id": 2,
+              "type": "float",
+              "repeated": false
+            },
+            {
+              "name": "angularZ",
+              "id": 3,
+              "type": "float",
+              "repeated": false
+            }
+          ]
+        },
+        {
+          "name": "battery",
+          "id": 6,
+          "type": "float",
+          "repeated": false
+        },
+        {
+          "name": "constraints",
+          "id": 7,
+          "type": "message",
+          "repeated": false,
+          "messageType": "zho.EntityConstraints",
+          "fields": [
+            {
+              "name": "maxSpeed",
+              "id": 1,
+              "type": "float",
+              "repeated": false
+            },
+            {
+              "name": "maxPayload",
+              "id": 2,
+              "type": "float",
+              "repeated": false
+            },
+            {
+              "name": "maxRange",
+              "id": 3,
+              "type": "float",
+              "repeated": false
+            },
+            {
+              "name": "maxClimb",
+              "id": 4,
+              "type": "float",
+              "repeated": false
+            }
+          ]
+        },
+        {
+          "name": "sensorStatus",
+          "id": 8,
+          "type": "map",
+          "keyType": "string",
+          "valueType": "string",
+          "repeated": false
+        },
+        {
+          "name": "timestamp",
+          "id": 9,
+          "type": "int64",
+          "repeated": false
+        }
+      ]
+    },
+    {
+      "messageName": "MachineEvent",
+      "protoType": "zho.MachineEvent",
+      "zenohTopic": "zho/entity/{id}/event",
+      "topicParams": [
+        "id"
+      ],
+      "source": "machine.proto",
+      "description": "机器实体事件",
+      "fields": [
+        {
+          "name": "entityId",
+          "id": 1,
+          "type": "string",
+          "repeated": false
+        },
+        {
+          "name": "eventType",
+          "id": 2,
+          "type": "string",
+          "repeated": false
+        },
+        {
+          "name": "data",
+          "id": 3,
+          "type": "map",
+          "keyType": "string",
+          "valueType": "string",
+          "repeated": false
+        },
+        {
+          "name": "timestamp",
+          "id": 4,
+          "type": "int64",
+          "repeated": false
+        }
+      ]
+    },
+    {
+      "messageName": "TeleportCommand",
+      "protoType": "zho.TeleportCommand",
+      "zenohTopic": "zho/entity/{id}/control/teleport",
+      "topicParams": [
+        "id"
+      ],
+      "source": "machine.proto",
+      "description": "传送命令",
+      "fields": [
+        {
+          "name": "entityId",
+          "id": 1,
+          "type": "string",
+          "repeated": false
+        },
+        {
+          "name": "pose",
+          "id": 2,
+          "type": "message",
+          "repeated": false,
+          "messageType": "zho.GeoPoint",
+          "fields": [
+            {
+              "name": "x",
+              "id": 1,
+              "type": "double",
+              "repeated": false
+            },
+            {
+              "name": "y",
+              "id": 2,
+              "type": "double",
+              "repeated": false
+            },
+            {
+              "name": "z",
+              "id": 3,
+              "type": "double",
+              "repeated": false
+            }
+          ]
+        },
+        {
+          "name": "yaw",
+          "id": 3,
+          "type": "float",
+          "repeated": false
+        },
+        {
+          "name": "timestamp",
+          "id": 4,
+          "type": "int64",
+          "repeated": false
+        }
+      ]
+    },
+    {
+      "messageName": "PathCommand",
+      "protoType": "zho.PathCommand",
+      "zenohTopic": "zho/entity/{id}/control/path",
+      "topicParams": [
+        "id"
+      ],
+      "source": "machine.proto",
+      "description": "路径下发",
+      "fields": [
+        {
+          "name": "entityId",
+          "id": 1,
+          "type": "string",
+          "repeated": false
+        },
+        {
+          "name": "waypoints",
+          "id": 2,
+          "type": "message",
+          "repeated": true,
+          "messageType": "zho.GeoPoint",
+          "fields": [
+            {
+              "name": "x",
+              "id": 1,
+              "type": "double",
+              "repeated": false
+            },
+            {
+              "name": "y",
+              "id": 2,
+              "type": "double",
+              "repeated": false
+            },
+            {
+              "name": "z",
+              "id": 3,
+              "type": "double",
+              "repeated": false
+            }
+          ]
+        },
+        {
+          "name": "mode",
+          "id": 3,
+          "type": "int32",
+          "repeated": false
+        },
+        {
+          "name": "speed",
+          "id": 4,
+          "type": "float",
+          "repeated": false
+        },
+        {
+          "name": "tolerance",
+          "id": 5,
+          "type": "float",
+          "repeated": false
+        },
+        {
+          "name": "replace",
+          "id": 6,
+          "type": "bool",
+          "repeated": false
+        },
+        {
+          "name": "timestamp",
+          "id": 7,
+          "type": "int64",
+          "repeated": false
+        }
+      ]
+    },
+    {
+      "messageName": "ObjectRegistration",
+      "protoType": "zho.ObjectRegistration",
+      "zenohTopic": "zho/entity/registry",
+      "topicParams": [],
+      "source": "object.proto",
+      "description": "物体实体注册",
+      "fields": [
+        {
+          "name": "entityId",
+          "id": 1,
+          "type": "string",
+          "repeated": false
+        },
+        {
+          "name": "displayName",
+          "id": 2,
+          "type": "string",
+          "repeated": false
+        },
+        {
+          "name": "action",
+          "id": 3,
+          "type": "enum",
+          "repeated": false,
+          "enumValues": {
+            "REG_REGISTER": 0,
+            "REG_UNREGISTER": 1
+          }
+        },
+        {
+          "name": "meta",
+          "id": 4,
+          "type": "message",
+          "repeated": false,
+          "messageType": "zho.ObjectMeta",
+          "fields": [
+            {
+              "name": "objectType",
+              "id": 1,
+              "type": "string",
+              "repeated": false
+            },
+            {
+              "name": "extent",
+              "id": 2,
+              "type": "message",
+              "repeated": false,
+              "messageType": "zho.GeoPoint",
+              "fields": [
+                {
+                  "name": "x",
+                  "id": 1,
+                  "type": "double",
+                  "repeated": false
+                },
+                {
+                  "name": "y",
+                  "id": 2,
+                  "type": "double",
+                  "repeated": false
+                },
+                {
+                  "name": "z",
+                  "id": 3,
+                  "type": "double",
+                  "repeated": false
+                }
+              ]
+            },
+            {
+              "name": "vertices",
+              "id": 3,
+              "type": "message",
+              "repeated": true,
+              "messageType": "zho.Vertex2D",
+              "fields": [
+                {
+                  "name": "x",
+                  "id": 1,
+                  "type": "double",
+                  "repeated": false
+                },
+                {
+                  "name": "y",
+                  "id": 2,
+                  "type": "double",
+                  "repeated": false
+                }
+              ]
+            },
+            {
+              "name": "isStatic",
+              "id": 4,
+              "type": "bool",
+              "repeated": false
+            },
+            {
+              "name": "traversable",
+              "id": 5,
+              "type": "bool",
+              "repeated": false
+            },
+            {
+              "name": "material",
+              "id": 6,
+              "type": "string",
+              "repeated": false
+            },
+            {
+              "name": "ueClass",
+              "id": 7,
+              "type": "string",
+              "repeated": false
+            },
+            {
+              "name": "properties",
+              "id": 8,
+              "type": "map",
+              "keyType": "string",
+              "valueType": "string",
+              "repeated": false
+            }
+          ]
+        },
+        {
+          "name": "position",
+          "id": 5,
+          "type": "message",
+          "repeated": false,
+          "messageType": "zho.GeoPoint",
+          "fields": [
+            {
+              "name": "x",
+              "id": 1,
+              "type": "double",
+              "repeated": false
+            },
+            {
+              "name": "y",
+              "id": 2,
+              "type": "double",
+              "repeated": false
+            },
+            {
+              "name": "z",
+              "id": 3,
+              "type": "double",
+              "repeated": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "messageName": "ObjectStateUpdate",
+      "protoType": "zho.ObjectStateUpdate",
+      "zenohTopic": "zho/entity/{id}/state",
+      "topicParams": [
+        "id"
+      ],
+      "source": "object.proto",
+      "description": "物体状态（低频，仅动态物体需要）",
+      "fields": [
+        {
+          "name": "entityId",
+          "id": 1,
+          "type": "string",
+          "repeated": false
+        },
+        {
+          "name": "pose",
+          "id": 2,
+          "type": "message",
+          "repeated": false,
+          "messageType": "zho.GeoPoint",
+          "fields": [
+            {
+              "name": "x",
+              "id": 1,
+              "type": "double",
+              "repeated": false
+            },
+            {
+              "name": "y",
+              "id": 2,
+              "type": "double",
+              "repeated": false
+            },
+            {
+              "name": "z",
+              "id": 3,
+              "type": "double",
+              "repeated": false
+            }
+          ]
+        },
+        {
+          "name": "state",
+          "id": 3,
+          "type": "enum",
+          "repeated": false,
+          "enumValues": {
+            "ELS_IDLE": 0,
+            "ELS_MOVING": 1,
+            "ELS_WORKING": 2,
+            "ELS_STUCK": 3,
+            "ELS_ERROR": 4,
+            "ELS_CHARGING": 5,
+            "ELS_DEAD": 6,
+            "ELS_DESTROYED": 7,
+            "ELS_DISCONNECTED": 8
+          }
+        },
+        {
+          "name": "timestamp",
+          "id": 4,
+          "type": "int64",
+          "repeated": false
+        }
+      ]
+    },
+    {
+      "messageName": "NavMeshData",
+      "protoType": "zho.NavMeshData",
+      "zenohTopic": "zho/scene/navmesh",
+      "topicParams": [],
+      "source": "object.proto",
+      "description": "导航网格（一次性上报）",
+      "fields": [
+        {
+          "name": "bounds",
+          "id": 1,
+          "type": "message",
+          "repeated": false,
+          "messageType": "zho.NavMeshData.Bounds",
+          "fields": [
+            {
+              "name": "minX",
+              "id": 1,
+              "type": "double",
+              "repeated": false
+            },
+            {
+              "name": "minY",
+              "id": 2,
+              "type": "double",
+              "repeated": false
+            },
+            {
+              "name": "maxX",
+              "id": 3,
+              "type": "double",
+              "repeated": false
+            },
+            {
+              "name": "maxY",
+              "id": 4,
+              "type": "double",
+              "repeated": false
+            }
+          ]
+        },
+        {
+          "name": "vertices",
+          "id": 2,
+          "type": "message",
+          "repeated": true,
+          "messageType": "zho.Vertex2D",
+          "fields": [
+            {
+              "name": "x",
+              "id": 1,
+              "type": "double",
+              "repeated": false
+            },
+            {
+              "name": "y",
+              "id": 2,
+              "type": "double",
+              "repeated": false
+            }
+          ]
+        },
+        {
+          "name": "triangles",
+          "id": 3,
+          "type": "message",
+          "repeated": true,
+          "messageType": "zho.NavMeshData.Triangle",
+          "fields": [
+            {
+              "name": "v0",
+              "id": 1,
+              "type": "int32",
+              "repeated": false
+            },
+            {
+              "name": "v1",
+              "id": 2,
+              "type": "int32",
+              "repeated": false
+            },
+            {
+              "name": "v2",
+              "id": 3,
+              "type": "int32",
+              "repeated": false
+            }
+          ]
+        },
+        {
+          "name": "obstacles",
+          "id": 4,
+          "type": "message",
+          "repeated": true,
+          "messageType": "zho.NavMeshObstacle",
+          "fields": [
+            {
+              "name": "id",
+              "id": 1,
+              "type": "string",
+              "repeated": false
+            },
+            {
+              "name": "name",
+              "id": 2,
+              "type": "string",
+              "repeated": false
+            },
+            {
+              "name": "type",
+              "id": 3,
+              "type": "string",
+              "repeated": false
+            },
+            {
+              "name": "position",
+              "id": 4,
+              "type": "message",
+              "repeated": false,
+              "messageType": "zho.GeoPoint",
+              "fields": [
+                {
+                  "name": "x",
+                  "id": 1,
+                  "type": "double",
+                  "repeated": false
+                },
+                {
+                  "name": "y",
+                  "id": 2,
+                  "type": "double",
+                  "repeated": false
+                },
+                {
+                  "name": "z",
+                  "id": 3,
+                  "type": "double",
+                  "repeated": false
+                }
+              ]
+            },
+            {
+              "name": "extent",
+              "id": 5,
+              "type": "message",
+              "repeated": false,
+              "messageType": "zho.GeoPoint",
+              "fields": [
+                {
+                  "name": "x",
+                  "id": 1,
+                  "type": "double",
+                  "repeated": false
+                },
+                {
+                  "name": "y",
+                  "id": 2,
+                  "type": "double",
+                  "repeated": false
+                },
+                {
+                  "name": "z",
+                  "id": 3,
+                  "type": "double",
+                  "repeated": false
+                }
+              ]
+            },
+            {
+              "name": "vertices",
+              "id": 6,
+              "type": "message",
+              "repeated": true,
+              "messageType": "zho.Vertex2D",
+              "fields": [
+                {
+                  "name": "x",
+                  "id": 1,
+                  "type": "double",
+                  "repeated": false
+                },
+                {
+                  "name": "y",
+                  "id": 2,
+                  "type": "double",
+                  "repeated": false
+                }
+              ]
+            },
+            {
+              "name": "ueClass",
+              "id": 7,
+              "type": "string",
+              "repeated": false
+            },
+            {
+              "name": "material",
+              "id": 8,
+              "type": "string",
+              "repeated": false
+            },
+            {
+              "name": "isStatic",
+              "id": 9,
+              "type": "bool",
+              "repeated": false
+            },
+            {
+              "name": "traversable",
+              "id": 10,
+              "type": "bool",
+              "repeated": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "messageName": "AgentRequest",
+      "protoType": "zho.AgentRequest",
+      "zenohTopic": "zho/agent/request",
+      "topicParams": [],
+      "source": "task.proto",
+      "description": "",
+      "fields": [
+        {
+          "name": "id",
+          "id": 1,
+          "type": "string",
+          "repeated": false
+        },
+        {
+          "name": "source",
+          "id": 2,
+          "type": "enum",
+          "repeated": false,
+          "enumValues": {
+            "SOURCE_UI": 0,
+            "SOURCE_ZENOH": 1,
+            "SOURCE_WEBSOCKET": 2,
+            "SOURCE_API": 3,
+            "SOURCE_MINIMAP": 4
+          }
+        },
+        {
+          "name": "naturalLanguage",
+          "id": 3,
+          "type": "string",
+          "repeated": false
+        },
+        {
+          "name": "intent",
+          "id": 4,
+          "type": "message",
+          "repeated": false,
+          "messageType": "zho.StructuredIntent",
+          "fields": [
+            {
+              "name": "action",
+              "id": 1,
+              "type": "string",
+              "repeated": false
+            },
+            {
+              "name": "params",
+              "id": 2,
+              "type": "map",
+              "keyType": "string",
+              "valueType": "string",
+              "repeated": false
+            },
+            {
+              "name": "entityId",
+              "id": 3,
+              "type": "string",
+              "repeated": false
+            }
+          ]
+        },
+        {
+          "name": "context",
+          "id": 5,
+          "type": "message",
+          "repeated": false,
+          "messageType": "zho.AgentContext",
+          "fields": [
+            {
+              "name": "selectedEntities",
+              "id": 1,
+              "type": "string",
+              "repeated": true
+            },
+            {
+              "name": "sceneState",
+              "id": 2,
+              "type": "map",
+              "keyType": "string",
+              "valueType": "string",
+              "repeated": false
+            },
+            {
+              "name": "source",
+              "id": 3,
+              "type": "string",
+              "repeated": false
+            },
+            {
+              "name": "entityId",
+              "id": 4,
+              "type": "string",
+              "repeated": false
+            }
+          ]
+        },
+        {
+          "name": "timestamp",
+          "id": 6,
+          "type": "int64",
+          "repeated": false
+        }
+      ]
+    },
+    {
+      "messageName": "AgentEvent",
+      "protoType": "zho.AgentEvent",
+      "zenohTopic": "zho/agent/event",
+      "topicParams": [],
+      "source": "task.proto",
+      "description": "",
+      "fields": [
+        {
+          "name": "requestId",
+          "id": 1,
+          "type": "string",
+          "repeated": false
+        },
+        {
+          "name": "eventType",
+          "id": 2,
+          "type": "enum",
+          "repeated": false,
+          "enumValues": {
+            "AGENT_THINKING": 0,
+            "AGENT_WORKFLOW_SELECTED": 1,
+            "AGENT_WORKFLOW_GENERATED": 2,
+            "AGENT_NODE_STARTED": 3,
+            "AGENT_NODE_COMPLETED": 4,
+            "AGENT_APPROVAL_NEEDED": 5,
+            "AGENT_COMPLETED": 6,
+            "AGENT_FAILED": 7
+          }
+        },
+        {
+          "name": "message",
+          "id": 3,
+          "type": "string",
+          "repeated": false
+        },
+        {
+          "name": "workflowId",
+          "id": 4,
+          "type": "string",
+          "repeated": false
+        },
+        {
+          "name": "nodeId",
+          "id": 5,
+          "type": "string",
+          "repeated": false
+        },
+        {
+          "name": "nodeStatus",
+          "id": 6,
+          "type": "string",
+          "repeated": false
+        },
+        {
+          "name": "timestamp",
+          "id": 7,
+          "type": "int64",
+          "repeated": false
+        }
+      ]
+    },
+    {
+      "messageName": "AllocationDecision",
+      "protoType": "zho.AllocationDecision",
+      "zenohTopic": "zho/allocation/{taskId}/decision",
+      "topicParams": [
+        "taskId"
+      ],
+      "source": "task.proto",
+      "description": "",
+      "fields": [
+        {
+          "name": "overallTarget",
+          "id": 1,
+          "type": "enum",
+          "repeated": false,
+          "enumValues": {
+            "ALLOC_HUMAN": 0,
+            "ALLOC_MACHINE": 1,
+            "ALLOC_COLLABORATIVE": 2
+          }
+        },
+        {
+          "name": "assignments",
+          "id": 2,
+          "type": "message",
+          "repeated": true,
+          "messageType": "zho.SubTaskAssignment",
+          "fields": [
+            {
+              "name": "stepId",
+              "id": 1,
+              "type": "string",
+              "repeated": false
+            },
+            {
+              "name": "assignee",
+              "id": 2,
+              "type": "enum",
+              "repeated": false,
+              "enumValues": {
+                "SA_HUMAN": 0,
+                "SA_MACHINE": 1
+              }
+            },
+            {
+              "name": "entityId",
+              "id": 3,
+              "type": "string",
+              "repeated": false
+            },
+            {
+              "name": "reason",
+              "id": 4,
+              "type": "string",
+              "repeated": false
+            }
+          ]
+        },
+        {
+          "name": "suggestedApprovalMode",
+          "id": 3,
+          "type": "string",
+          "repeated": false
+        },
+        {
+          "name": "confidence",
+          "id": 4,
+          "type": "float",
+          "repeated": false
+        },
+        {
+          "name": "reasoning",
+          "id": 5,
+          "type": "string",
+          "repeated": false
+        },
+        {
+          "name": "strategy",
+          "id": 6,
+          "type": "string",
+          "repeated": false
+        },
+        {
+          "name": "latencyMs",
+          "id": 7,
+          "type": "int64",
+          "repeated": false
+        }
+      ]
+    },
+    {
+      "messageName": "AllocationFeedback",
+      "protoType": "zho.AllocationFeedback",
+      "zenohTopic": "zho/allocation/{taskId}/feedback",
+      "topicParams": [
+        "taskId"
+      ],
+      "source": "task.proto",
+      "description": "",
+      "fields": [
+        {
+          "name": "taskContextId",
+          "id": 1,
+          "type": "string",
+          "repeated": false
+        },
+        {
+          "name": "outcome",
+          "id": 2,
+          "type": "enum",
+          "repeated": false,
+          "enumValues": {
+            "FB_SUCCESS": 0,
+            "FB_PARTIAL": 1,
+            "FB_FAILED": 2
+          }
+        },
+        {
+          "name": "actualAllocation",
+          "id": 3,
+          "type": "message",
+          "repeated": false,
+          "messageType": "zho.AllocationRecord",
+          "fields": [
+            {
+              "name": "overallAllocation",
+              "id": 1,
+              "type": "enum",
+              "repeated": false,
+              "enumValues": {
+                "ALLOC_HUMAN": 0,
+                "ALLOC_MACHINE": 1,
+                "ALLOC_COLLABORATIVE": 2
+              }
+            },
+            {
+              "name": "humanInterventions",
+              "id": 2,
+              "type": "message",
+              "repeated": true,
+              "messageType": "zho.InterventionRecord",
+              "fields": [
+                {
+                  "name": "action",
+                  "id": 1,
+                  "type": "string",
+                  "repeated": false
+                },
+                {
+                  "name": "timestamp",
+                  "id": 2,
+                  "type": "int64",
+                  "repeated": false
+                },
+                {
+                  "name": "latencyMs",
+                  "id": 3,
+                  "type": "int64",
+                  "repeated": false
+                }
+              ]
+            },
+            {
+              "name": "machineSteps",
+              "id": 3,
+              "type": "message",
+              "repeated": true,
+              "messageType": "zho.StepRecord",
+              "fields": [
+                {
+                  "name": "stepId",
+                  "id": 1,
+                  "type": "string",
+                  "repeated": false
+                },
+                {
+                  "name": "stepName",
+                  "id": 2,
+                  "type": "string",
+                  "repeated": false
+                },
+                {
+                  "name": "startedAt",
+                  "id": 3,
+                  "type": "int64",
+                  "repeated": false
+                },
+                {
+                  "name": "completedAt",
+                  "id": 4,
+                  "type": "int64",
+                  "repeated": false
+                },
+                {
+                  "name": "success",
+                  "id": 5,
+                  "type": "bool",
+                  "repeated": false
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "metrics",
+          "id": 4,
+          "type": "message",
+          "repeated": false,
+          "messageType": "zho.PerformanceMetrics",
+          "fields": [
+            {
+              "name": "humanAvgLatencyMs",
+              "id": 1,
+              "type": "float",
+              "repeated": false
+            },
+            {
+              "name": "humanMaxLatencyMs",
+              "id": 2,
+              "type": "float",
+              "repeated": false
+            },
+            {
+              "name": "interventionCount",
+              "id": 3,
+              "type": "int32",
+              "repeated": false
+            },
+            {
+              "name": "machineCompletionRate",
+              "id": 4,
+              "type": "float",
+              "repeated": false
+            },
+            {
+              "name": "machineAvgStepDurationMs",
+              "id": 5,
+              "type": "float",
+              "repeated": false
+            },
+            {
+              "name": "deviationCount",
+              "id": 6,
+              "type": "int32",
+              "repeated": false
+            },
+            {
+              "name": "overallSuccessRate",
+              "id": 7,
+              "type": "float",
+              "repeated": false
+            },
+            {
+              "name": "taskDurationSec",
+              "id": 8,
+              "type": "float",
+              "repeated": false
+            }
+          ]
+        },
+        {
+          "name": "timestamp",
+          "id": 5,
+          "type": "int64",
+          "repeated": false
+        }
+      ]
+    }
+  ]
+}

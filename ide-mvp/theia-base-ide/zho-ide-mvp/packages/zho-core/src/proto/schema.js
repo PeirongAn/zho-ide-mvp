@@ -16,6 +16,531 @@ export const zho = $root.zho = (() => {
      */
     const zho = {};
 
+    zho.GeoPoint = (function() {
+
+        /**
+         * Properties of a GeoPoint.
+         * @memberof zho
+         * @interface IGeoPoint
+         * @property {number|null} [x] GeoPoint x
+         * @property {number|null} [y] GeoPoint y
+         * @property {number|null} [z] GeoPoint z
+         */
+
+        /**
+         * Constructs a new GeoPoint.
+         * @memberof zho
+         * @classdesc Represents a GeoPoint.
+         * @implements IGeoPoint
+         * @constructor
+         * @param {zho.IGeoPoint=} [properties] Properties to set
+         */
+        function GeoPoint(properties) {
+            if (properties)
+                for (let keys = Object.keys(properties), i = 0; i < keys.length; ++i)
+                    if (properties[keys[i]] != null)
+                        this[keys[i]] = properties[keys[i]];
+        }
+
+        /**
+         * GeoPoint x.
+         * @member {number} x
+         * @memberof zho.GeoPoint
+         * @instance
+         */
+        GeoPoint.prototype.x = 0;
+
+        /**
+         * GeoPoint y.
+         * @member {number} y
+         * @memberof zho.GeoPoint
+         * @instance
+         */
+        GeoPoint.prototype.y = 0;
+
+        /**
+         * GeoPoint z.
+         * @member {number} z
+         * @memberof zho.GeoPoint
+         * @instance
+         */
+        GeoPoint.prototype.z = 0;
+
+        /**
+         * Creates a new GeoPoint instance using the specified properties.
+         * @function create
+         * @memberof zho.GeoPoint
+         * @static
+         * @param {zho.IGeoPoint=} [properties] Properties to set
+         * @returns {zho.GeoPoint} GeoPoint instance
+         */
+        GeoPoint.create = function create(properties) {
+            return new GeoPoint(properties);
+        };
+
+        /**
+         * Encodes the specified GeoPoint message. Does not implicitly {@link zho.GeoPoint.verify|verify} messages.
+         * @function encode
+         * @memberof zho.GeoPoint
+         * @static
+         * @param {zho.IGeoPoint} message GeoPoint message or plain object to encode
+         * @param {$protobuf.Writer} [writer] Writer to encode to
+         * @returns {$protobuf.Writer} Writer
+         */
+        GeoPoint.encode = function encode(message, writer) {
+            if (!writer)
+                writer = $Writer.create();
+            if (message.x != null && Object.hasOwnProperty.call(message, "x"))
+                writer.uint32(/* id 1, wireType 1 =*/9).double(message.x);
+            if (message.y != null && Object.hasOwnProperty.call(message, "y"))
+                writer.uint32(/* id 2, wireType 1 =*/17).double(message.y);
+            if (message.z != null && Object.hasOwnProperty.call(message, "z"))
+                writer.uint32(/* id 3, wireType 1 =*/25).double(message.z);
+            return writer;
+        };
+
+        /**
+         * Encodes the specified GeoPoint message, length delimited. Does not implicitly {@link zho.GeoPoint.verify|verify} messages.
+         * @function encodeDelimited
+         * @memberof zho.GeoPoint
+         * @static
+         * @param {zho.IGeoPoint} message GeoPoint message or plain object to encode
+         * @param {$protobuf.Writer} [writer] Writer to encode to
+         * @returns {$protobuf.Writer} Writer
+         */
+        GeoPoint.encodeDelimited = function encodeDelimited(message, writer) {
+            return this.encode(message, writer).ldelim();
+        };
+
+        /**
+         * Decodes a GeoPoint message from the specified reader or buffer.
+         * @function decode
+         * @memberof zho.GeoPoint
+         * @static
+         * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+         * @param {number} [length] Message length if known beforehand
+         * @returns {zho.GeoPoint} GeoPoint
+         * @throws {Error} If the payload is not a reader or valid buffer
+         * @throws {$protobuf.util.ProtocolError} If required fields are missing
+         */
+        GeoPoint.decode = function decode(reader, length, error) {
+            if (!(reader instanceof $Reader))
+                reader = $Reader.create(reader);
+            let end = length === undefined ? reader.len : reader.pos + length, message = new $root.zho.GeoPoint();
+            while (reader.pos < end) {
+                let tag = reader.uint32();
+                if (tag === error)
+                    break;
+                switch (tag >>> 3) {
+                case 1: {
+                        message.x = reader.double();
+                        break;
+                    }
+                case 2: {
+                        message.y = reader.double();
+                        break;
+                    }
+                case 3: {
+                        message.z = reader.double();
+                        break;
+                    }
+                default:
+                    reader.skipType(tag & 7);
+                    break;
+                }
+            }
+            return message;
+        };
+
+        /**
+         * Decodes a GeoPoint message from the specified reader or buffer, length delimited.
+         * @function decodeDelimited
+         * @memberof zho.GeoPoint
+         * @static
+         * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+         * @returns {zho.GeoPoint} GeoPoint
+         * @throws {Error} If the payload is not a reader or valid buffer
+         * @throws {$protobuf.util.ProtocolError} If required fields are missing
+         */
+        GeoPoint.decodeDelimited = function decodeDelimited(reader) {
+            if (!(reader instanceof $Reader))
+                reader = new $Reader(reader);
+            return this.decode(reader, reader.uint32());
+        };
+
+        /**
+         * Verifies a GeoPoint message.
+         * @function verify
+         * @memberof zho.GeoPoint
+         * @static
+         * @param {Object.<string,*>} message Plain object to verify
+         * @returns {string|null} `null` if valid, otherwise the reason why it is not
+         */
+        GeoPoint.verify = function verify(message) {
+            if (typeof message !== "object" || message === null)
+                return "object expected";
+            if (message.x != null && message.hasOwnProperty("x"))
+                if (typeof message.x !== "number")
+                    return "x: number expected";
+            if (message.y != null && message.hasOwnProperty("y"))
+                if (typeof message.y !== "number")
+                    return "y: number expected";
+            if (message.z != null && message.hasOwnProperty("z"))
+                if (typeof message.z !== "number")
+                    return "z: number expected";
+            return null;
+        };
+
+        /**
+         * Creates a GeoPoint message from a plain object. Also converts values to their respective internal types.
+         * @function fromObject
+         * @memberof zho.GeoPoint
+         * @static
+         * @param {Object.<string,*>} object Plain object
+         * @returns {zho.GeoPoint} GeoPoint
+         */
+        GeoPoint.fromObject = function fromObject(object) {
+            if (object instanceof $root.zho.GeoPoint)
+                return object;
+            let message = new $root.zho.GeoPoint();
+            if (object.x != null)
+                message.x = Number(object.x);
+            if (object.y != null)
+                message.y = Number(object.y);
+            if (object.z != null)
+                message.z = Number(object.z);
+            return message;
+        };
+
+        /**
+         * Creates a plain object from a GeoPoint message. Also converts values to other types if specified.
+         * @function toObject
+         * @memberof zho.GeoPoint
+         * @static
+         * @param {zho.GeoPoint} message GeoPoint
+         * @param {$protobuf.IConversionOptions} [options] Conversion options
+         * @returns {Object.<string,*>} Plain object
+         */
+        GeoPoint.toObject = function toObject(message, options) {
+            if (!options)
+                options = {};
+            let object = {};
+            if (options.defaults) {
+                object.x = 0;
+                object.y = 0;
+                object.z = 0;
+            }
+            if (message.x != null && message.hasOwnProperty("x"))
+                object.x = options.json && !isFinite(message.x) ? String(message.x) : message.x;
+            if (message.y != null && message.hasOwnProperty("y"))
+                object.y = options.json && !isFinite(message.y) ? String(message.y) : message.y;
+            if (message.z != null && message.hasOwnProperty("z"))
+                object.z = options.json && !isFinite(message.z) ? String(message.z) : message.z;
+            return object;
+        };
+
+        /**
+         * Converts this GeoPoint to JSON.
+         * @function toJSON
+         * @memberof zho.GeoPoint
+         * @instance
+         * @returns {Object.<string,*>} JSON object
+         */
+        GeoPoint.prototype.toJSON = function toJSON() {
+            return this.constructor.toObject(this, $protobuf.util.toJSONOptions);
+        };
+
+        /**
+         * Gets the default type url for GeoPoint
+         * @function getTypeUrl
+         * @memberof zho.GeoPoint
+         * @static
+         * @param {string} [typeUrlPrefix] your custom typeUrlPrefix(default "type.googleapis.com")
+         * @returns {string} The default type url
+         */
+        GeoPoint.getTypeUrl = function getTypeUrl(typeUrlPrefix) {
+            if (typeUrlPrefix === undefined) {
+                typeUrlPrefix = "type.googleapis.com";
+            }
+            return typeUrlPrefix + "/zho.GeoPoint";
+        };
+
+        return GeoPoint;
+    })();
+
+    /**
+     * EntityCategory enum.
+     * @name zho.EntityCategory
+     * @enum {number}
+     * @property {number} ENTITY_HUMAN=0 ENTITY_HUMAN value
+     * @property {number} ENTITY_MACHINE=1 ENTITY_MACHINE value
+     * @property {number} ENTITY_OBJECT=2 ENTITY_OBJECT value
+     */
+    zho.EntityCategory = (function() {
+        const valuesById = {}, values = Object.create(valuesById);
+        values[valuesById[0] = "ENTITY_HUMAN"] = 0;
+        values[valuesById[1] = "ENTITY_MACHINE"] = 1;
+        values[valuesById[2] = "ENTITY_OBJECT"] = 2;
+        return values;
+    })();
+
+    /**
+     * EntityLifecycleState enum.
+     * @name zho.EntityLifecycleState
+     * @enum {number}
+     * @property {number} ELS_IDLE=0 ELS_IDLE value
+     * @property {number} ELS_MOVING=1 ELS_MOVING value
+     * @property {number} ELS_WORKING=2 ELS_WORKING value
+     * @property {number} ELS_STUCK=3 ELS_STUCK value
+     * @property {number} ELS_ERROR=4 ELS_ERROR value
+     * @property {number} ELS_CHARGING=5 ELS_CHARGING value
+     * @property {number} ELS_DEAD=6 ELS_DEAD value
+     * @property {number} ELS_DESTROYED=7 ELS_DESTROYED value
+     * @property {number} ELS_DISCONNECTED=8 ELS_DISCONNECTED value
+     */
+    zho.EntityLifecycleState = (function() {
+        const valuesById = {}, values = Object.create(valuesById);
+        values[valuesById[0] = "ELS_IDLE"] = 0;
+        values[valuesById[1] = "ELS_MOVING"] = 1;
+        values[valuesById[2] = "ELS_WORKING"] = 2;
+        values[valuesById[3] = "ELS_STUCK"] = 3;
+        values[valuesById[4] = "ELS_ERROR"] = 4;
+        values[valuesById[5] = "ELS_CHARGING"] = 5;
+        values[valuesById[6] = "ELS_DEAD"] = 6;
+        values[valuesById[7] = "ELS_DESTROYED"] = 7;
+        values[valuesById[8] = "ELS_DISCONNECTED"] = 8;
+        return values;
+    })();
+
+    zho.EntityRef = (function() {
+
+        /**
+         * Properties of an EntityRef.
+         * @memberof zho
+         * @interface IEntityRef
+         * @property {string|null} [id] EntityRef id
+         * @property {string|null} [type] EntityRef type
+         */
+
+        /**
+         * Constructs a new EntityRef.
+         * @memberof zho
+         * @classdesc Represents an EntityRef.
+         * @implements IEntityRef
+         * @constructor
+         * @param {zho.IEntityRef=} [properties] Properties to set
+         */
+        function EntityRef(properties) {
+            if (properties)
+                for (let keys = Object.keys(properties), i = 0; i < keys.length; ++i)
+                    if (properties[keys[i]] != null)
+                        this[keys[i]] = properties[keys[i]];
+        }
+
+        /**
+         * EntityRef id.
+         * @member {string} id
+         * @memberof zho.EntityRef
+         * @instance
+         */
+        EntityRef.prototype.id = "";
+
+        /**
+         * EntityRef type.
+         * @member {string} type
+         * @memberof zho.EntityRef
+         * @instance
+         */
+        EntityRef.prototype.type = "";
+
+        /**
+         * Creates a new EntityRef instance using the specified properties.
+         * @function create
+         * @memberof zho.EntityRef
+         * @static
+         * @param {zho.IEntityRef=} [properties] Properties to set
+         * @returns {zho.EntityRef} EntityRef instance
+         */
+        EntityRef.create = function create(properties) {
+            return new EntityRef(properties);
+        };
+
+        /**
+         * Encodes the specified EntityRef message. Does not implicitly {@link zho.EntityRef.verify|verify} messages.
+         * @function encode
+         * @memberof zho.EntityRef
+         * @static
+         * @param {zho.IEntityRef} message EntityRef message or plain object to encode
+         * @param {$protobuf.Writer} [writer] Writer to encode to
+         * @returns {$protobuf.Writer} Writer
+         */
+        EntityRef.encode = function encode(message, writer) {
+            if (!writer)
+                writer = $Writer.create();
+            if (message.id != null && Object.hasOwnProperty.call(message, "id"))
+                writer.uint32(/* id 1, wireType 2 =*/10).string(message.id);
+            if (message.type != null && Object.hasOwnProperty.call(message, "type"))
+                writer.uint32(/* id 2, wireType 2 =*/18).string(message.type);
+            return writer;
+        };
+
+        /**
+         * Encodes the specified EntityRef message, length delimited. Does not implicitly {@link zho.EntityRef.verify|verify} messages.
+         * @function encodeDelimited
+         * @memberof zho.EntityRef
+         * @static
+         * @param {zho.IEntityRef} message EntityRef message or plain object to encode
+         * @param {$protobuf.Writer} [writer] Writer to encode to
+         * @returns {$protobuf.Writer} Writer
+         */
+        EntityRef.encodeDelimited = function encodeDelimited(message, writer) {
+            return this.encode(message, writer).ldelim();
+        };
+
+        /**
+         * Decodes an EntityRef message from the specified reader or buffer.
+         * @function decode
+         * @memberof zho.EntityRef
+         * @static
+         * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+         * @param {number} [length] Message length if known beforehand
+         * @returns {zho.EntityRef} EntityRef
+         * @throws {Error} If the payload is not a reader or valid buffer
+         * @throws {$protobuf.util.ProtocolError} If required fields are missing
+         */
+        EntityRef.decode = function decode(reader, length, error) {
+            if (!(reader instanceof $Reader))
+                reader = $Reader.create(reader);
+            let end = length === undefined ? reader.len : reader.pos + length, message = new $root.zho.EntityRef();
+            while (reader.pos < end) {
+                let tag = reader.uint32();
+                if (tag === error)
+                    break;
+                switch (tag >>> 3) {
+                case 1: {
+                        message.id = reader.string();
+                        break;
+                    }
+                case 2: {
+                        message.type = reader.string();
+                        break;
+                    }
+                default:
+                    reader.skipType(tag & 7);
+                    break;
+                }
+            }
+            return message;
+        };
+
+        /**
+         * Decodes an EntityRef message from the specified reader or buffer, length delimited.
+         * @function decodeDelimited
+         * @memberof zho.EntityRef
+         * @static
+         * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+         * @returns {zho.EntityRef} EntityRef
+         * @throws {Error} If the payload is not a reader or valid buffer
+         * @throws {$protobuf.util.ProtocolError} If required fields are missing
+         */
+        EntityRef.decodeDelimited = function decodeDelimited(reader) {
+            if (!(reader instanceof $Reader))
+                reader = new $Reader(reader);
+            return this.decode(reader, reader.uint32());
+        };
+
+        /**
+         * Verifies an EntityRef message.
+         * @function verify
+         * @memberof zho.EntityRef
+         * @static
+         * @param {Object.<string,*>} message Plain object to verify
+         * @returns {string|null} `null` if valid, otherwise the reason why it is not
+         */
+        EntityRef.verify = function verify(message) {
+            if (typeof message !== "object" || message === null)
+                return "object expected";
+            if (message.id != null && message.hasOwnProperty("id"))
+                if (!$util.isString(message.id))
+                    return "id: string expected";
+            if (message.type != null && message.hasOwnProperty("type"))
+                if (!$util.isString(message.type))
+                    return "type: string expected";
+            return null;
+        };
+
+        /**
+         * Creates an EntityRef message from a plain object. Also converts values to their respective internal types.
+         * @function fromObject
+         * @memberof zho.EntityRef
+         * @static
+         * @param {Object.<string,*>} object Plain object
+         * @returns {zho.EntityRef} EntityRef
+         */
+        EntityRef.fromObject = function fromObject(object) {
+            if (object instanceof $root.zho.EntityRef)
+                return object;
+            let message = new $root.zho.EntityRef();
+            if (object.id != null)
+                message.id = String(object.id);
+            if (object.type != null)
+                message.type = String(object.type);
+            return message;
+        };
+
+        /**
+         * Creates a plain object from an EntityRef message. Also converts values to other types if specified.
+         * @function toObject
+         * @memberof zho.EntityRef
+         * @static
+         * @param {zho.EntityRef} message EntityRef
+         * @param {$protobuf.IConversionOptions} [options] Conversion options
+         * @returns {Object.<string,*>} Plain object
+         */
+        EntityRef.toObject = function toObject(message, options) {
+            if (!options)
+                options = {};
+            let object = {};
+            if (options.defaults) {
+                object.id = "";
+                object.type = "";
+            }
+            if (message.id != null && message.hasOwnProperty("id"))
+                object.id = message.id;
+            if (message.type != null && message.hasOwnProperty("type"))
+                object.type = message.type;
+            return object;
+        };
+
+        /**
+         * Converts this EntityRef to JSON.
+         * @function toJSON
+         * @memberof zho.EntityRef
+         * @instance
+         * @returns {Object.<string,*>} JSON object
+         */
+        EntityRef.prototype.toJSON = function toJSON() {
+            return this.constructor.toObject(this, $protobuf.util.toJSONOptions);
+        };
+
+        /**
+         * Gets the default type url for EntityRef
+         * @function getTypeUrl
+         * @memberof zho.EntityRef
+         * @static
+         * @param {string} [typeUrlPrefix] your custom typeUrlPrefix(default "type.googleapis.com")
+         * @returns {string} The default type url
+         */
+        EntityRef.getTypeUrl = function getTypeUrl(typeUrlPrefix) {
+            if (typeUrlPrefix === undefined) {
+                typeUrlPrefix = "type.googleapis.com";
+            }
+            return typeUrlPrefix + "/zho.EntityRef";
+        };
+
+        return EntityRef;
+    })();
+
     zho.Heartbeat = (function() {
 
         /**
@@ -1783,6 +2308,10064 @@ export const zho = $root.zho = (() => {
         return NodeListResponse;
     })();
 
+    zho.LogMessage = (function() {
+
+        /**
+         * Properties of a LogMessage.
+         * @memberof zho
+         * @interface ILogMessage
+         * @property {string|null} [nodeId] LogMessage nodeId
+         * @property {number|null} [level] LogMessage level
+         * @property {string|null} [message] LogMessage message
+         * @property {number|Long|null} [timestamp] LogMessage timestamp
+         * @property {string|null} [source] LogMessage source
+         */
+
+        /**
+         * Constructs a new LogMessage.
+         * @memberof zho
+         * @classdesc Represents a LogMessage.
+         * @implements ILogMessage
+         * @constructor
+         * @param {zho.ILogMessage=} [properties] Properties to set
+         */
+        function LogMessage(properties) {
+            if (properties)
+                for (let keys = Object.keys(properties), i = 0; i < keys.length; ++i)
+                    if (properties[keys[i]] != null)
+                        this[keys[i]] = properties[keys[i]];
+        }
+
+        /**
+         * LogMessage nodeId.
+         * @member {string} nodeId
+         * @memberof zho.LogMessage
+         * @instance
+         */
+        LogMessage.prototype.nodeId = "";
+
+        /**
+         * LogMessage level.
+         * @member {number} level
+         * @memberof zho.LogMessage
+         * @instance
+         */
+        LogMessage.prototype.level = 0;
+
+        /**
+         * LogMessage message.
+         * @member {string} message
+         * @memberof zho.LogMessage
+         * @instance
+         */
+        LogMessage.prototype.message = "";
+
+        /**
+         * LogMessage timestamp.
+         * @member {number|Long} timestamp
+         * @memberof zho.LogMessage
+         * @instance
+         */
+        LogMessage.prototype.timestamp = $util.Long ? $util.Long.fromBits(0,0,false) : 0;
+
+        /**
+         * LogMessage source.
+         * @member {string} source
+         * @memberof zho.LogMessage
+         * @instance
+         */
+        LogMessage.prototype.source = "";
+
+        /**
+         * Creates a new LogMessage instance using the specified properties.
+         * @function create
+         * @memberof zho.LogMessage
+         * @static
+         * @param {zho.ILogMessage=} [properties] Properties to set
+         * @returns {zho.LogMessage} LogMessage instance
+         */
+        LogMessage.create = function create(properties) {
+            return new LogMessage(properties);
+        };
+
+        /**
+         * Encodes the specified LogMessage message. Does not implicitly {@link zho.LogMessage.verify|verify} messages.
+         * @function encode
+         * @memberof zho.LogMessage
+         * @static
+         * @param {zho.ILogMessage} message LogMessage message or plain object to encode
+         * @param {$protobuf.Writer} [writer] Writer to encode to
+         * @returns {$protobuf.Writer} Writer
+         */
+        LogMessage.encode = function encode(message, writer) {
+            if (!writer)
+                writer = $Writer.create();
+            if (message.nodeId != null && Object.hasOwnProperty.call(message, "nodeId"))
+                writer.uint32(/* id 1, wireType 2 =*/10).string(message.nodeId);
+            if (message.level != null && Object.hasOwnProperty.call(message, "level"))
+                writer.uint32(/* id 2, wireType 0 =*/16).int32(message.level);
+            if (message.message != null && Object.hasOwnProperty.call(message, "message"))
+                writer.uint32(/* id 3, wireType 2 =*/26).string(message.message);
+            if (message.timestamp != null && Object.hasOwnProperty.call(message, "timestamp"))
+                writer.uint32(/* id 4, wireType 0 =*/32).int64(message.timestamp);
+            if (message.source != null && Object.hasOwnProperty.call(message, "source"))
+                writer.uint32(/* id 5, wireType 2 =*/42).string(message.source);
+            return writer;
+        };
+
+        /**
+         * Encodes the specified LogMessage message, length delimited. Does not implicitly {@link zho.LogMessage.verify|verify} messages.
+         * @function encodeDelimited
+         * @memberof zho.LogMessage
+         * @static
+         * @param {zho.ILogMessage} message LogMessage message or plain object to encode
+         * @param {$protobuf.Writer} [writer] Writer to encode to
+         * @returns {$protobuf.Writer} Writer
+         */
+        LogMessage.encodeDelimited = function encodeDelimited(message, writer) {
+            return this.encode(message, writer).ldelim();
+        };
+
+        /**
+         * Decodes a LogMessage message from the specified reader or buffer.
+         * @function decode
+         * @memberof zho.LogMessage
+         * @static
+         * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+         * @param {number} [length] Message length if known beforehand
+         * @returns {zho.LogMessage} LogMessage
+         * @throws {Error} If the payload is not a reader or valid buffer
+         * @throws {$protobuf.util.ProtocolError} If required fields are missing
+         */
+        LogMessage.decode = function decode(reader, length, error) {
+            if (!(reader instanceof $Reader))
+                reader = $Reader.create(reader);
+            let end = length === undefined ? reader.len : reader.pos + length, message = new $root.zho.LogMessage();
+            while (reader.pos < end) {
+                let tag = reader.uint32();
+                if (tag === error)
+                    break;
+                switch (tag >>> 3) {
+                case 1: {
+                        message.nodeId = reader.string();
+                        break;
+                    }
+                case 2: {
+                        message.level = reader.int32();
+                        break;
+                    }
+                case 3: {
+                        message.message = reader.string();
+                        break;
+                    }
+                case 4: {
+                        message.timestamp = reader.int64();
+                        break;
+                    }
+                case 5: {
+                        message.source = reader.string();
+                        break;
+                    }
+                default:
+                    reader.skipType(tag & 7);
+                    break;
+                }
+            }
+            return message;
+        };
+
+        /**
+         * Decodes a LogMessage message from the specified reader or buffer, length delimited.
+         * @function decodeDelimited
+         * @memberof zho.LogMessage
+         * @static
+         * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+         * @returns {zho.LogMessage} LogMessage
+         * @throws {Error} If the payload is not a reader or valid buffer
+         * @throws {$protobuf.util.ProtocolError} If required fields are missing
+         */
+        LogMessage.decodeDelimited = function decodeDelimited(reader) {
+            if (!(reader instanceof $Reader))
+                reader = new $Reader(reader);
+            return this.decode(reader, reader.uint32());
+        };
+
+        /**
+         * Verifies a LogMessage message.
+         * @function verify
+         * @memberof zho.LogMessage
+         * @static
+         * @param {Object.<string,*>} message Plain object to verify
+         * @returns {string|null} `null` if valid, otherwise the reason why it is not
+         */
+        LogMessage.verify = function verify(message) {
+            if (typeof message !== "object" || message === null)
+                return "object expected";
+            if (message.nodeId != null && message.hasOwnProperty("nodeId"))
+                if (!$util.isString(message.nodeId))
+                    return "nodeId: string expected";
+            if (message.level != null && message.hasOwnProperty("level"))
+                if (!$util.isInteger(message.level))
+                    return "level: integer expected";
+            if (message.message != null && message.hasOwnProperty("message"))
+                if (!$util.isString(message.message))
+                    return "message: string expected";
+            if (message.timestamp != null && message.hasOwnProperty("timestamp"))
+                if (!$util.isInteger(message.timestamp) && !(message.timestamp && $util.isInteger(message.timestamp.low) && $util.isInteger(message.timestamp.high)))
+                    return "timestamp: integer|Long expected";
+            if (message.source != null && message.hasOwnProperty("source"))
+                if (!$util.isString(message.source))
+                    return "source: string expected";
+            return null;
+        };
+
+        /**
+         * Creates a LogMessage message from a plain object. Also converts values to their respective internal types.
+         * @function fromObject
+         * @memberof zho.LogMessage
+         * @static
+         * @param {Object.<string,*>} object Plain object
+         * @returns {zho.LogMessage} LogMessage
+         */
+        LogMessage.fromObject = function fromObject(object) {
+            if (object instanceof $root.zho.LogMessage)
+                return object;
+            let message = new $root.zho.LogMessage();
+            if (object.nodeId != null)
+                message.nodeId = String(object.nodeId);
+            if (object.level != null)
+                message.level = object.level | 0;
+            if (object.message != null)
+                message.message = String(object.message);
+            if (object.timestamp != null)
+                if ($util.Long)
+                    (message.timestamp = $util.Long.fromValue(object.timestamp)).unsigned = false;
+                else if (typeof object.timestamp === "string")
+                    message.timestamp = parseInt(object.timestamp, 10);
+                else if (typeof object.timestamp === "number")
+                    message.timestamp = object.timestamp;
+                else if (typeof object.timestamp === "object")
+                    message.timestamp = new $util.LongBits(object.timestamp.low >>> 0, object.timestamp.high >>> 0).toNumber();
+            if (object.source != null)
+                message.source = String(object.source);
+            return message;
+        };
+
+        /**
+         * Creates a plain object from a LogMessage message. Also converts values to other types if specified.
+         * @function toObject
+         * @memberof zho.LogMessage
+         * @static
+         * @param {zho.LogMessage} message LogMessage
+         * @param {$protobuf.IConversionOptions} [options] Conversion options
+         * @returns {Object.<string,*>} Plain object
+         */
+        LogMessage.toObject = function toObject(message, options) {
+            if (!options)
+                options = {};
+            let object = {};
+            if (options.defaults) {
+                object.nodeId = "";
+                object.level = 0;
+                object.message = "";
+                if ($util.Long) {
+                    let long = new $util.Long(0, 0, false);
+                    object.timestamp = options.longs === String ? long.toString() : options.longs === Number ? long.toNumber() : long;
+                } else
+                    object.timestamp = options.longs === String ? "0" : 0;
+                object.source = "";
+            }
+            if (message.nodeId != null && message.hasOwnProperty("nodeId"))
+                object.nodeId = message.nodeId;
+            if (message.level != null && message.hasOwnProperty("level"))
+                object.level = message.level;
+            if (message.message != null && message.hasOwnProperty("message"))
+                object.message = message.message;
+            if (message.timestamp != null && message.hasOwnProperty("timestamp"))
+                if (typeof message.timestamp === "number")
+                    object.timestamp = options.longs === String ? String(message.timestamp) : message.timestamp;
+                else
+                    object.timestamp = options.longs === String ? $util.Long.prototype.toString.call(message.timestamp) : options.longs === Number ? new $util.LongBits(message.timestamp.low >>> 0, message.timestamp.high >>> 0).toNumber() : message.timestamp;
+            if (message.source != null && message.hasOwnProperty("source"))
+                object.source = message.source;
+            return object;
+        };
+
+        /**
+         * Converts this LogMessage to JSON.
+         * @function toJSON
+         * @memberof zho.LogMessage
+         * @instance
+         * @returns {Object.<string,*>} JSON object
+         */
+        LogMessage.prototype.toJSON = function toJSON() {
+            return this.constructor.toObject(this, $protobuf.util.toJSONOptions);
+        };
+
+        /**
+         * Gets the default type url for LogMessage
+         * @function getTypeUrl
+         * @memberof zho.LogMessage
+         * @static
+         * @param {string} [typeUrlPrefix] your custom typeUrlPrefix(default "type.googleapis.com")
+         * @returns {string} The default type url
+         */
+        LogMessage.getTypeUrl = function getTypeUrl(typeUrlPrefix) {
+            if (typeUrlPrefix === undefined) {
+                typeUrlPrefix = "type.googleapis.com";
+            }
+            return typeUrlPrefix + "/zho.LogMessage";
+        };
+
+        return LogMessage;
+    })();
+
+    zho.HumanProfile = (function() {
+
+        /**
+         * Properties of a HumanProfile.
+         * @memberof zho
+         * @interface IHumanProfile
+         * @property {string|null} [entityId] HumanProfile entityId
+         * @property {string|null} [displayName] HumanProfile displayName
+         * @property {zho.HumanProfile.HumanRole|null} [role] HumanProfile role
+         * @property {zho.HumanProfile.SkillLevel|null} [skillLevel] HumanProfile skillLevel
+         * @property {number|null} [cognitiveLoad] HumanProfile cognitiveLoad
+         * @property {Array.<string>|null} [supervisedEntities] HumanProfile supervisedEntities
+         * @property {Object.<string,string>|null} [properties] HumanProfile properties
+         */
+
+        /**
+         * Constructs a new HumanProfile.
+         * @memberof zho
+         * @classdesc Represents a HumanProfile.
+         * @implements IHumanProfile
+         * @constructor
+         * @param {zho.IHumanProfile=} [properties] Properties to set
+         */
+        function HumanProfile(properties) {
+            this.supervisedEntities = [];
+            this.properties = {};
+            if (properties)
+                for (let keys = Object.keys(properties), i = 0; i < keys.length; ++i)
+                    if (properties[keys[i]] != null)
+                        this[keys[i]] = properties[keys[i]];
+        }
+
+        /**
+         * HumanProfile entityId.
+         * @member {string} entityId
+         * @memberof zho.HumanProfile
+         * @instance
+         */
+        HumanProfile.prototype.entityId = "";
+
+        /**
+         * HumanProfile displayName.
+         * @member {string} displayName
+         * @memberof zho.HumanProfile
+         * @instance
+         */
+        HumanProfile.prototype.displayName = "";
+
+        /**
+         * HumanProfile role.
+         * @member {zho.HumanProfile.HumanRole} role
+         * @memberof zho.HumanProfile
+         * @instance
+         */
+        HumanProfile.prototype.role = 0;
+
+        /**
+         * HumanProfile skillLevel.
+         * @member {zho.HumanProfile.SkillLevel} skillLevel
+         * @memberof zho.HumanProfile
+         * @instance
+         */
+        HumanProfile.prototype.skillLevel = 0;
+
+        /**
+         * HumanProfile cognitiveLoad.
+         * @member {number} cognitiveLoad
+         * @memberof zho.HumanProfile
+         * @instance
+         */
+        HumanProfile.prototype.cognitiveLoad = 0;
+
+        /**
+         * HumanProfile supervisedEntities.
+         * @member {Array.<string>} supervisedEntities
+         * @memberof zho.HumanProfile
+         * @instance
+         */
+        HumanProfile.prototype.supervisedEntities = $util.emptyArray;
+
+        /**
+         * HumanProfile properties.
+         * @member {Object.<string,string>} properties
+         * @memberof zho.HumanProfile
+         * @instance
+         */
+        HumanProfile.prototype.properties = $util.emptyObject;
+
+        /**
+         * Creates a new HumanProfile instance using the specified properties.
+         * @function create
+         * @memberof zho.HumanProfile
+         * @static
+         * @param {zho.IHumanProfile=} [properties] Properties to set
+         * @returns {zho.HumanProfile} HumanProfile instance
+         */
+        HumanProfile.create = function create(properties) {
+            return new HumanProfile(properties);
+        };
+
+        /**
+         * Encodes the specified HumanProfile message. Does not implicitly {@link zho.HumanProfile.verify|verify} messages.
+         * @function encode
+         * @memberof zho.HumanProfile
+         * @static
+         * @param {zho.IHumanProfile} message HumanProfile message or plain object to encode
+         * @param {$protobuf.Writer} [writer] Writer to encode to
+         * @returns {$protobuf.Writer} Writer
+         */
+        HumanProfile.encode = function encode(message, writer) {
+            if (!writer)
+                writer = $Writer.create();
+            if (message.entityId != null && Object.hasOwnProperty.call(message, "entityId"))
+                writer.uint32(/* id 1, wireType 2 =*/10).string(message.entityId);
+            if (message.displayName != null && Object.hasOwnProperty.call(message, "displayName"))
+                writer.uint32(/* id 2, wireType 2 =*/18).string(message.displayName);
+            if (message.role != null && Object.hasOwnProperty.call(message, "role"))
+                writer.uint32(/* id 3, wireType 0 =*/24).int32(message.role);
+            if (message.skillLevel != null && Object.hasOwnProperty.call(message, "skillLevel"))
+                writer.uint32(/* id 4, wireType 0 =*/32).int32(message.skillLevel);
+            if (message.cognitiveLoad != null && Object.hasOwnProperty.call(message, "cognitiveLoad"))
+                writer.uint32(/* id 5, wireType 5 =*/45).float(message.cognitiveLoad);
+            if (message.supervisedEntities != null && message.supervisedEntities.length)
+                for (let i = 0; i < message.supervisedEntities.length; ++i)
+                    writer.uint32(/* id 6, wireType 2 =*/50).string(message.supervisedEntities[i]);
+            if (message.properties != null && Object.hasOwnProperty.call(message, "properties"))
+                for (let keys = Object.keys(message.properties), i = 0; i < keys.length; ++i)
+                    writer.uint32(/* id 7, wireType 2 =*/58).fork().uint32(/* id 1, wireType 2 =*/10).string(keys[i]).uint32(/* id 2, wireType 2 =*/18).string(message.properties[keys[i]]).ldelim();
+            return writer;
+        };
+
+        /**
+         * Encodes the specified HumanProfile message, length delimited. Does not implicitly {@link zho.HumanProfile.verify|verify} messages.
+         * @function encodeDelimited
+         * @memberof zho.HumanProfile
+         * @static
+         * @param {zho.IHumanProfile} message HumanProfile message or plain object to encode
+         * @param {$protobuf.Writer} [writer] Writer to encode to
+         * @returns {$protobuf.Writer} Writer
+         */
+        HumanProfile.encodeDelimited = function encodeDelimited(message, writer) {
+            return this.encode(message, writer).ldelim();
+        };
+
+        /**
+         * Decodes a HumanProfile message from the specified reader or buffer.
+         * @function decode
+         * @memberof zho.HumanProfile
+         * @static
+         * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+         * @param {number} [length] Message length if known beforehand
+         * @returns {zho.HumanProfile} HumanProfile
+         * @throws {Error} If the payload is not a reader or valid buffer
+         * @throws {$protobuf.util.ProtocolError} If required fields are missing
+         */
+        HumanProfile.decode = function decode(reader, length, error) {
+            if (!(reader instanceof $Reader))
+                reader = $Reader.create(reader);
+            let end = length === undefined ? reader.len : reader.pos + length, message = new $root.zho.HumanProfile(), key, value;
+            while (reader.pos < end) {
+                let tag = reader.uint32();
+                if (tag === error)
+                    break;
+                switch (tag >>> 3) {
+                case 1: {
+                        message.entityId = reader.string();
+                        break;
+                    }
+                case 2: {
+                        message.displayName = reader.string();
+                        break;
+                    }
+                case 3: {
+                        message.role = reader.int32();
+                        break;
+                    }
+                case 4: {
+                        message.skillLevel = reader.int32();
+                        break;
+                    }
+                case 5: {
+                        message.cognitiveLoad = reader.float();
+                        break;
+                    }
+                case 6: {
+                        if (!(message.supervisedEntities && message.supervisedEntities.length))
+                            message.supervisedEntities = [];
+                        message.supervisedEntities.push(reader.string());
+                        break;
+                    }
+                case 7: {
+                        if (message.properties === $util.emptyObject)
+                            message.properties = {};
+                        let end2 = reader.uint32() + reader.pos;
+                        key = "";
+                        value = "";
+                        while (reader.pos < end2) {
+                            let tag2 = reader.uint32();
+                            switch (tag2 >>> 3) {
+                            case 1:
+                                key = reader.string();
+                                break;
+                            case 2:
+                                value = reader.string();
+                                break;
+                            default:
+                                reader.skipType(tag2 & 7);
+                                break;
+                            }
+                        }
+                        message.properties[key] = value;
+                        break;
+                    }
+                default:
+                    reader.skipType(tag & 7);
+                    break;
+                }
+            }
+            return message;
+        };
+
+        /**
+         * Decodes a HumanProfile message from the specified reader or buffer, length delimited.
+         * @function decodeDelimited
+         * @memberof zho.HumanProfile
+         * @static
+         * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+         * @returns {zho.HumanProfile} HumanProfile
+         * @throws {Error} If the payload is not a reader or valid buffer
+         * @throws {$protobuf.util.ProtocolError} If required fields are missing
+         */
+        HumanProfile.decodeDelimited = function decodeDelimited(reader) {
+            if (!(reader instanceof $Reader))
+                reader = new $Reader(reader);
+            return this.decode(reader, reader.uint32());
+        };
+
+        /**
+         * Verifies a HumanProfile message.
+         * @function verify
+         * @memberof zho.HumanProfile
+         * @static
+         * @param {Object.<string,*>} message Plain object to verify
+         * @returns {string|null} `null` if valid, otherwise the reason why it is not
+         */
+        HumanProfile.verify = function verify(message) {
+            if (typeof message !== "object" || message === null)
+                return "object expected";
+            if (message.entityId != null && message.hasOwnProperty("entityId"))
+                if (!$util.isString(message.entityId))
+                    return "entityId: string expected";
+            if (message.displayName != null && message.hasOwnProperty("displayName"))
+                if (!$util.isString(message.displayName))
+                    return "displayName: string expected";
+            if (message.role != null && message.hasOwnProperty("role"))
+                switch (message.role) {
+                default:
+                    return "role: enum value expected";
+                case 0:
+                case 1:
+                case 2:
+                case 3:
+                    break;
+                }
+            if (message.skillLevel != null && message.hasOwnProperty("skillLevel"))
+                switch (message.skillLevel) {
+                default:
+                    return "skillLevel: enum value expected";
+                case 0:
+                case 1:
+                case 2:
+                    break;
+                }
+            if (message.cognitiveLoad != null && message.hasOwnProperty("cognitiveLoad"))
+                if (typeof message.cognitiveLoad !== "number")
+                    return "cognitiveLoad: number expected";
+            if (message.supervisedEntities != null && message.hasOwnProperty("supervisedEntities")) {
+                if (!Array.isArray(message.supervisedEntities))
+                    return "supervisedEntities: array expected";
+                for (let i = 0; i < message.supervisedEntities.length; ++i)
+                    if (!$util.isString(message.supervisedEntities[i]))
+                        return "supervisedEntities: string[] expected";
+            }
+            if (message.properties != null && message.hasOwnProperty("properties")) {
+                if (!$util.isObject(message.properties))
+                    return "properties: object expected";
+                let key = Object.keys(message.properties);
+                for (let i = 0; i < key.length; ++i)
+                    if (!$util.isString(message.properties[key[i]]))
+                        return "properties: string{k:string} expected";
+            }
+            return null;
+        };
+
+        /**
+         * Creates a HumanProfile message from a plain object. Also converts values to their respective internal types.
+         * @function fromObject
+         * @memberof zho.HumanProfile
+         * @static
+         * @param {Object.<string,*>} object Plain object
+         * @returns {zho.HumanProfile} HumanProfile
+         */
+        HumanProfile.fromObject = function fromObject(object) {
+            if (object instanceof $root.zho.HumanProfile)
+                return object;
+            let message = new $root.zho.HumanProfile();
+            if (object.entityId != null)
+                message.entityId = String(object.entityId);
+            if (object.displayName != null)
+                message.displayName = String(object.displayName);
+            switch (object.role) {
+            default:
+                if (typeof object.role === "number") {
+                    message.role = object.role;
+                    break;
+                }
+                break;
+            case "ROLE_OPERATOR":
+            case 0:
+                message.role = 0;
+                break;
+            case "ROLE_COMMANDER":
+            case 1:
+                message.role = 1;
+                break;
+            case "ROLE_OBSERVER":
+            case 2:
+                message.role = 2;
+                break;
+            case "ROLE_NPC":
+            case 3:
+                message.role = 3;
+                break;
+            }
+            switch (object.skillLevel) {
+            default:
+                if (typeof object.skillLevel === "number") {
+                    message.skillLevel = object.skillLevel;
+                    break;
+                }
+                break;
+            case "SKILL_NOVICE":
+            case 0:
+                message.skillLevel = 0;
+                break;
+            case "SKILL_INTERMEDIATE":
+            case 1:
+                message.skillLevel = 1;
+                break;
+            case "SKILL_EXPERT":
+            case 2:
+                message.skillLevel = 2;
+                break;
+            }
+            if (object.cognitiveLoad != null)
+                message.cognitiveLoad = Number(object.cognitiveLoad);
+            if (object.supervisedEntities) {
+                if (!Array.isArray(object.supervisedEntities))
+                    throw TypeError(".zho.HumanProfile.supervisedEntities: array expected");
+                message.supervisedEntities = [];
+                for (let i = 0; i < object.supervisedEntities.length; ++i)
+                    message.supervisedEntities[i] = String(object.supervisedEntities[i]);
+            }
+            if (object.properties) {
+                if (typeof object.properties !== "object")
+                    throw TypeError(".zho.HumanProfile.properties: object expected");
+                message.properties = {};
+                for (let keys = Object.keys(object.properties), i = 0; i < keys.length; ++i)
+                    message.properties[keys[i]] = String(object.properties[keys[i]]);
+            }
+            return message;
+        };
+
+        /**
+         * Creates a plain object from a HumanProfile message. Also converts values to other types if specified.
+         * @function toObject
+         * @memberof zho.HumanProfile
+         * @static
+         * @param {zho.HumanProfile} message HumanProfile
+         * @param {$protobuf.IConversionOptions} [options] Conversion options
+         * @returns {Object.<string,*>} Plain object
+         */
+        HumanProfile.toObject = function toObject(message, options) {
+            if (!options)
+                options = {};
+            let object = {};
+            if (options.arrays || options.defaults)
+                object.supervisedEntities = [];
+            if (options.objects || options.defaults)
+                object.properties = {};
+            if (options.defaults) {
+                object.entityId = "";
+                object.displayName = "";
+                object.role = options.enums === String ? "ROLE_OPERATOR" : 0;
+                object.skillLevel = options.enums === String ? "SKILL_NOVICE" : 0;
+                object.cognitiveLoad = 0;
+            }
+            if (message.entityId != null && message.hasOwnProperty("entityId"))
+                object.entityId = message.entityId;
+            if (message.displayName != null && message.hasOwnProperty("displayName"))
+                object.displayName = message.displayName;
+            if (message.role != null && message.hasOwnProperty("role"))
+                object.role = options.enums === String ? $root.zho.HumanProfile.HumanRole[message.role] === undefined ? message.role : $root.zho.HumanProfile.HumanRole[message.role] : message.role;
+            if (message.skillLevel != null && message.hasOwnProperty("skillLevel"))
+                object.skillLevel = options.enums === String ? $root.zho.HumanProfile.SkillLevel[message.skillLevel] === undefined ? message.skillLevel : $root.zho.HumanProfile.SkillLevel[message.skillLevel] : message.skillLevel;
+            if (message.cognitiveLoad != null && message.hasOwnProperty("cognitiveLoad"))
+                object.cognitiveLoad = options.json && !isFinite(message.cognitiveLoad) ? String(message.cognitiveLoad) : message.cognitiveLoad;
+            if (message.supervisedEntities && message.supervisedEntities.length) {
+                object.supervisedEntities = [];
+                for (let j = 0; j < message.supervisedEntities.length; ++j)
+                    object.supervisedEntities[j] = message.supervisedEntities[j];
+            }
+            let keys2;
+            if (message.properties && (keys2 = Object.keys(message.properties)).length) {
+                object.properties = {};
+                for (let j = 0; j < keys2.length; ++j)
+                    object.properties[keys2[j]] = message.properties[keys2[j]];
+            }
+            return object;
+        };
+
+        /**
+         * Converts this HumanProfile to JSON.
+         * @function toJSON
+         * @memberof zho.HumanProfile
+         * @instance
+         * @returns {Object.<string,*>} JSON object
+         */
+        HumanProfile.prototype.toJSON = function toJSON() {
+            return this.constructor.toObject(this, $protobuf.util.toJSONOptions);
+        };
+
+        /**
+         * Gets the default type url for HumanProfile
+         * @function getTypeUrl
+         * @memberof zho.HumanProfile
+         * @static
+         * @param {string} [typeUrlPrefix] your custom typeUrlPrefix(default "type.googleapis.com")
+         * @returns {string} The default type url
+         */
+        HumanProfile.getTypeUrl = function getTypeUrl(typeUrlPrefix) {
+            if (typeUrlPrefix === undefined) {
+                typeUrlPrefix = "type.googleapis.com";
+            }
+            return typeUrlPrefix + "/zho.HumanProfile";
+        };
+
+        /**
+         * HumanRole enum.
+         * @name zho.HumanProfile.HumanRole
+         * @enum {number}
+         * @property {number} ROLE_OPERATOR=0 ROLE_OPERATOR value
+         * @property {number} ROLE_COMMANDER=1 ROLE_COMMANDER value
+         * @property {number} ROLE_OBSERVER=2 ROLE_OBSERVER value
+         * @property {number} ROLE_NPC=3 ROLE_NPC value
+         */
+        HumanProfile.HumanRole = (function() {
+            const valuesById = {}, values = Object.create(valuesById);
+            values[valuesById[0] = "ROLE_OPERATOR"] = 0;
+            values[valuesById[1] = "ROLE_COMMANDER"] = 1;
+            values[valuesById[2] = "ROLE_OBSERVER"] = 2;
+            values[valuesById[3] = "ROLE_NPC"] = 3;
+            return values;
+        })();
+
+        /**
+         * SkillLevel enum.
+         * @name zho.HumanProfile.SkillLevel
+         * @enum {number}
+         * @property {number} SKILL_NOVICE=0 SKILL_NOVICE value
+         * @property {number} SKILL_INTERMEDIATE=1 SKILL_INTERMEDIATE value
+         * @property {number} SKILL_EXPERT=2 SKILL_EXPERT value
+         */
+        HumanProfile.SkillLevel = (function() {
+            const valuesById = {}, values = Object.create(valuesById);
+            values[valuesById[0] = "SKILL_NOVICE"] = 0;
+            values[valuesById[1] = "SKILL_INTERMEDIATE"] = 1;
+            values[valuesById[2] = "SKILL_EXPERT"] = 2;
+            return values;
+        })();
+
+        return HumanProfile;
+    })();
+
+    zho.HumanRegistration = (function() {
+
+        /**
+         * Properties of a HumanRegistration.
+         * @memberof zho
+         * @interface IHumanRegistration
+         * @property {string|null} [entityId] HumanRegistration entityId
+         * @property {string|null} [displayName] HumanRegistration displayName
+         * @property {zho.HumanProfile.HumanRole|null} [role] HumanRegistration role
+         * @property {zho.HumanRegistration.RegistrationAction|null} [action] HumanRegistration action
+         * @property {Object.<string,string>|null} [metadata] HumanRegistration metadata
+         */
+
+        /**
+         * Constructs a new HumanRegistration.
+         * @memberof zho
+         * @classdesc Represents a HumanRegistration.
+         * @implements IHumanRegistration
+         * @constructor
+         * @param {zho.IHumanRegistration=} [properties] Properties to set
+         */
+        function HumanRegistration(properties) {
+            this.metadata = {};
+            if (properties)
+                for (let keys = Object.keys(properties), i = 0; i < keys.length; ++i)
+                    if (properties[keys[i]] != null)
+                        this[keys[i]] = properties[keys[i]];
+        }
+
+        /**
+         * HumanRegistration entityId.
+         * @member {string} entityId
+         * @memberof zho.HumanRegistration
+         * @instance
+         */
+        HumanRegistration.prototype.entityId = "";
+
+        /**
+         * HumanRegistration displayName.
+         * @member {string} displayName
+         * @memberof zho.HumanRegistration
+         * @instance
+         */
+        HumanRegistration.prototype.displayName = "";
+
+        /**
+         * HumanRegistration role.
+         * @member {zho.HumanProfile.HumanRole} role
+         * @memberof zho.HumanRegistration
+         * @instance
+         */
+        HumanRegistration.prototype.role = 0;
+
+        /**
+         * HumanRegistration action.
+         * @member {zho.HumanRegistration.RegistrationAction} action
+         * @memberof zho.HumanRegistration
+         * @instance
+         */
+        HumanRegistration.prototype.action = 0;
+
+        /**
+         * HumanRegistration metadata.
+         * @member {Object.<string,string>} metadata
+         * @memberof zho.HumanRegistration
+         * @instance
+         */
+        HumanRegistration.prototype.metadata = $util.emptyObject;
+
+        /**
+         * Creates a new HumanRegistration instance using the specified properties.
+         * @function create
+         * @memberof zho.HumanRegistration
+         * @static
+         * @param {zho.IHumanRegistration=} [properties] Properties to set
+         * @returns {zho.HumanRegistration} HumanRegistration instance
+         */
+        HumanRegistration.create = function create(properties) {
+            return new HumanRegistration(properties);
+        };
+
+        /**
+         * Encodes the specified HumanRegistration message. Does not implicitly {@link zho.HumanRegistration.verify|verify} messages.
+         * @function encode
+         * @memberof zho.HumanRegistration
+         * @static
+         * @param {zho.IHumanRegistration} message HumanRegistration message or plain object to encode
+         * @param {$protobuf.Writer} [writer] Writer to encode to
+         * @returns {$protobuf.Writer} Writer
+         */
+        HumanRegistration.encode = function encode(message, writer) {
+            if (!writer)
+                writer = $Writer.create();
+            if (message.entityId != null && Object.hasOwnProperty.call(message, "entityId"))
+                writer.uint32(/* id 1, wireType 2 =*/10).string(message.entityId);
+            if (message.displayName != null && Object.hasOwnProperty.call(message, "displayName"))
+                writer.uint32(/* id 2, wireType 2 =*/18).string(message.displayName);
+            if (message.role != null && Object.hasOwnProperty.call(message, "role"))
+                writer.uint32(/* id 3, wireType 0 =*/24).int32(message.role);
+            if (message.action != null && Object.hasOwnProperty.call(message, "action"))
+                writer.uint32(/* id 4, wireType 0 =*/32).int32(message.action);
+            if (message.metadata != null && Object.hasOwnProperty.call(message, "metadata"))
+                for (let keys = Object.keys(message.metadata), i = 0; i < keys.length; ++i)
+                    writer.uint32(/* id 5, wireType 2 =*/42).fork().uint32(/* id 1, wireType 2 =*/10).string(keys[i]).uint32(/* id 2, wireType 2 =*/18).string(message.metadata[keys[i]]).ldelim();
+            return writer;
+        };
+
+        /**
+         * Encodes the specified HumanRegistration message, length delimited. Does not implicitly {@link zho.HumanRegistration.verify|verify} messages.
+         * @function encodeDelimited
+         * @memberof zho.HumanRegistration
+         * @static
+         * @param {zho.IHumanRegistration} message HumanRegistration message or plain object to encode
+         * @param {$protobuf.Writer} [writer] Writer to encode to
+         * @returns {$protobuf.Writer} Writer
+         */
+        HumanRegistration.encodeDelimited = function encodeDelimited(message, writer) {
+            return this.encode(message, writer).ldelim();
+        };
+
+        /**
+         * Decodes a HumanRegistration message from the specified reader or buffer.
+         * @function decode
+         * @memberof zho.HumanRegistration
+         * @static
+         * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+         * @param {number} [length] Message length if known beforehand
+         * @returns {zho.HumanRegistration} HumanRegistration
+         * @throws {Error} If the payload is not a reader or valid buffer
+         * @throws {$protobuf.util.ProtocolError} If required fields are missing
+         */
+        HumanRegistration.decode = function decode(reader, length, error) {
+            if (!(reader instanceof $Reader))
+                reader = $Reader.create(reader);
+            let end = length === undefined ? reader.len : reader.pos + length, message = new $root.zho.HumanRegistration(), key, value;
+            while (reader.pos < end) {
+                let tag = reader.uint32();
+                if (tag === error)
+                    break;
+                switch (tag >>> 3) {
+                case 1: {
+                        message.entityId = reader.string();
+                        break;
+                    }
+                case 2: {
+                        message.displayName = reader.string();
+                        break;
+                    }
+                case 3: {
+                        message.role = reader.int32();
+                        break;
+                    }
+                case 4: {
+                        message.action = reader.int32();
+                        break;
+                    }
+                case 5: {
+                        if (message.metadata === $util.emptyObject)
+                            message.metadata = {};
+                        let end2 = reader.uint32() + reader.pos;
+                        key = "";
+                        value = "";
+                        while (reader.pos < end2) {
+                            let tag2 = reader.uint32();
+                            switch (tag2 >>> 3) {
+                            case 1:
+                                key = reader.string();
+                                break;
+                            case 2:
+                                value = reader.string();
+                                break;
+                            default:
+                                reader.skipType(tag2 & 7);
+                                break;
+                            }
+                        }
+                        message.metadata[key] = value;
+                        break;
+                    }
+                default:
+                    reader.skipType(tag & 7);
+                    break;
+                }
+            }
+            return message;
+        };
+
+        /**
+         * Decodes a HumanRegistration message from the specified reader or buffer, length delimited.
+         * @function decodeDelimited
+         * @memberof zho.HumanRegistration
+         * @static
+         * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+         * @returns {zho.HumanRegistration} HumanRegistration
+         * @throws {Error} If the payload is not a reader or valid buffer
+         * @throws {$protobuf.util.ProtocolError} If required fields are missing
+         */
+        HumanRegistration.decodeDelimited = function decodeDelimited(reader) {
+            if (!(reader instanceof $Reader))
+                reader = new $Reader(reader);
+            return this.decode(reader, reader.uint32());
+        };
+
+        /**
+         * Verifies a HumanRegistration message.
+         * @function verify
+         * @memberof zho.HumanRegistration
+         * @static
+         * @param {Object.<string,*>} message Plain object to verify
+         * @returns {string|null} `null` if valid, otherwise the reason why it is not
+         */
+        HumanRegistration.verify = function verify(message) {
+            if (typeof message !== "object" || message === null)
+                return "object expected";
+            if (message.entityId != null && message.hasOwnProperty("entityId"))
+                if (!$util.isString(message.entityId))
+                    return "entityId: string expected";
+            if (message.displayName != null && message.hasOwnProperty("displayName"))
+                if (!$util.isString(message.displayName))
+                    return "displayName: string expected";
+            if (message.role != null && message.hasOwnProperty("role"))
+                switch (message.role) {
+                default:
+                    return "role: enum value expected";
+                case 0:
+                case 1:
+                case 2:
+                case 3:
+                    break;
+                }
+            if (message.action != null && message.hasOwnProperty("action"))
+                switch (message.action) {
+                default:
+                    return "action: enum value expected";
+                case 0:
+                case 1:
+                    break;
+                }
+            if (message.metadata != null && message.hasOwnProperty("metadata")) {
+                if (!$util.isObject(message.metadata))
+                    return "metadata: object expected";
+                let key = Object.keys(message.metadata);
+                for (let i = 0; i < key.length; ++i)
+                    if (!$util.isString(message.metadata[key[i]]))
+                        return "metadata: string{k:string} expected";
+            }
+            return null;
+        };
+
+        /**
+         * Creates a HumanRegistration message from a plain object. Also converts values to their respective internal types.
+         * @function fromObject
+         * @memberof zho.HumanRegistration
+         * @static
+         * @param {Object.<string,*>} object Plain object
+         * @returns {zho.HumanRegistration} HumanRegistration
+         */
+        HumanRegistration.fromObject = function fromObject(object) {
+            if (object instanceof $root.zho.HumanRegistration)
+                return object;
+            let message = new $root.zho.HumanRegistration();
+            if (object.entityId != null)
+                message.entityId = String(object.entityId);
+            if (object.displayName != null)
+                message.displayName = String(object.displayName);
+            switch (object.role) {
+            default:
+                if (typeof object.role === "number") {
+                    message.role = object.role;
+                    break;
+                }
+                break;
+            case "ROLE_OPERATOR":
+            case 0:
+                message.role = 0;
+                break;
+            case "ROLE_COMMANDER":
+            case 1:
+                message.role = 1;
+                break;
+            case "ROLE_OBSERVER":
+            case 2:
+                message.role = 2;
+                break;
+            case "ROLE_NPC":
+            case 3:
+                message.role = 3;
+                break;
+            }
+            switch (object.action) {
+            default:
+                if (typeof object.action === "number") {
+                    message.action = object.action;
+                    break;
+                }
+                break;
+            case "REG_REGISTER":
+            case 0:
+                message.action = 0;
+                break;
+            case "REG_UNREGISTER":
+            case 1:
+                message.action = 1;
+                break;
+            }
+            if (object.metadata) {
+                if (typeof object.metadata !== "object")
+                    throw TypeError(".zho.HumanRegistration.metadata: object expected");
+                message.metadata = {};
+                for (let keys = Object.keys(object.metadata), i = 0; i < keys.length; ++i)
+                    message.metadata[keys[i]] = String(object.metadata[keys[i]]);
+            }
+            return message;
+        };
+
+        /**
+         * Creates a plain object from a HumanRegistration message. Also converts values to other types if specified.
+         * @function toObject
+         * @memberof zho.HumanRegistration
+         * @static
+         * @param {zho.HumanRegistration} message HumanRegistration
+         * @param {$protobuf.IConversionOptions} [options] Conversion options
+         * @returns {Object.<string,*>} Plain object
+         */
+        HumanRegistration.toObject = function toObject(message, options) {
+            if (!options)
+                options = {};
+            let object = {};
+            if (options.objects || options.defaults)
+                object.metadata = {};
+            if (options.defaults) {
+                object.entityId = "";
+                object.displayName = "";
+                object.role = options.enums === String ? "ROLE_OPERATOR" : 0;
+                object.action = options.enums === String ? "REG_REGISTER" : 0;
+            }
+            if (message.entityId != null && message.hasOwnProperty("entityId"))
+                object.entityId = message.entityId;
+            if (message.displayName != null && message.hasOwnProperty("displayName"))
+                object.displayName = message.displayName;
+            if (message.role != null && message.hasOwnProperty("role"))
+                object.role = options.enums === String ? $root.zho.HumanProfile.HumanRole[message.role] === undefined ? message.role : $root.zho.HumanProfile.HumanRole[message.role] : message.role;
+            if (message.action != null && message.hasOwnProperty("action"))
+                object.action = options.enums === String ? $root.zho.HumanRegistration.RegistrationAction[message.action] === undefined ? message.action : $root.zho.HumanRegistration.RegistrationAction[message.action] : message.action;
+            let keys2;
+            if (message.metadata && (keys2 = Object.keys(message.metadata)).length) {
+                object.metadata = {};
+                for (let j = 0; j < keys2.length; ++j)
+                    object.metadata[keys2[j]] = message.metadata[keys2[j]];
+            }
+            return object;
+        };
+
+        /**
+         * Converts this HumanRegistration to JSON.
+         * @function toJSON
+         * @memberof zho.HumanRegistration
+         * @instance
+         * @returns {Object.<string,*>} JSON object
+         */
+        HumanRegistration.prototype.toJSON = function toJSON() {
+            return this.constructor.toObject(this, $protobuf.util.toJSONOptions);
+        };
+
+        /**
+         * Gets the default type url for HumanRegistration
+         * @function getTypeUrl
+         * @memberof zho.HumanRegistration
+         * @static
+         * @param {string} [typeUrlPrefix] your custom typeUrlPrefix(default "type.googleapis.com")
+         * @returns {string} The default type url
+         */
+        HumanRegistration.getTypeUrl = function getTypeUrl(typeUrlPrefix) {
+            if (typeUrlPrefix === undefined) {
+                typeUrlPrefix = "type.googleapis.com";
+            }
+            return typeUrlPrefix + "/zho.HumanRegistration";
+        };
+
+        /**
+         * RegistrationAction enum.
+         * @name zho.HumanRegistration.RegistrationAction
+         * @enum {number}
+         * @property {number} REG_REGISTER=0 REG_REGISTER value
+         * @property {number} REG_UNREGISTER=1 REG_UNREGISTER value
+         */
+        HumanRegistration.RegistrationAction = (function() {
+            const valuesById = {}, values = Object.create(valuesById);
+            values[valuesById[0] = "REG_REGISTER"] = 0;
+            values[valuesById[1] = "REG_UNREGISTER"] = 1;
+            return values;
+        })();
+
+        return HumanRegistration;
+    })();
+
+    zho.HumanStateUpdate = (function() {
+
+        /**
+         * Properties of a HumanStateUpdate.
+         * @memberof zho
+         * @interface IHumanStateUpdate
+         * @property {string|null} [entityId] HumanStateUpdate entityId
+         * @property {zho.IGeoPoint|null} [pose] HumanStateUpdate pose
+         * @property {number|null} [yaw] HumanStateUpdate yaw
+         * @property {zho.EntityLifecycleState|null} [state] HumanStateUpdate state
+         * @property {number|null} [cognitiveLoad] HumanStateUpdate cognitiveLoad
+         * @property {number|Long|null} [timestamp] HumanStateUpdate timestamp
+         */
+
+        /**
+         * Constructs a new HumanStateUpdate.
+         * @memberof zho
+         * @classdesc Represents a HumanStateUpdate.
+         * @implements IHumanStateUpdate
+         * @constructor
+         * @param {zho.IHumanStateUpdate=} [properties] Properties to set
+         */
+        function HumanStateUpdate(properties) {
+            if (properties)
+                for (let keys = Object.keys(properties), i = 0; i < keys.length; ++i)
+                    if (properties[keys[i]] != null)
+                        this[keys[i]] = properties[keys[i]];
+        }
+
+        /**
+         * HumanStateUpdate entityId.
+         * @member {string} entityId
+         * @memberof zho.HumanStateUpdate
+         * @instance
+         */
+        HumanStateUpdate.prototype.entityId = "";
+
+        /**
+         * HumanStateUpdate pose.
+         * @member {zho.IGeoPoint|null|undefined} pose
+         * @memberof zho.HumanStateUpdate
+         * @instance
+         */
+        HumanStateUpdate.prototype.pose = null;
+
+        /**
+         * HumanStateUpdate yaw.
+         * @member {number} yaw
+         * @memberof zho.HumanStateUpdate
+         * @instance
+         */
+        HumanStateUpdate.prototype.yaw = 0;
+
+        /**
+         * HumanStateUpdate state.
+         * @member {zho.EntityLifecycleState} state
+         * @memberof zho.HumanStateUpdate
+         * @instance
+         */
+        HumanStateUpdate.prototype.state = 0;
+
+        /**
+         * HumanStateUpdate cognitiveLoad.
+         * @member {number} cognitiveLoad
+         * @memberof zho.HumanStateUpdate
+         * @instance
+         */
+        HumanStateUpdate.prototype.cognitiveLoad = 0;
+
+        /**
+         * HumanStateUpdate timestamp.
+         * @member {number|Long} timestamp
+         * @memberof zho.HumanStateUpdate
+         * @instance
+         */
+        HumanStateUpdate.prototype.timestamp = $util.Long ? $util.Long.fromBits(0,0,false) : 0;
+
+        /**
+         * Creates a new HumanStateUpdate instance using the specified properties.
+         * @function create
+         * @memberof zho.HumanStateUpdate
+         * @static
+         * @param {zho.IHumanStateUpdate=} [properties] Properties to set
+         * @returns {zho.HumanStateUpdate} HumanStateUpdate instance
+         */
+        HumanStateUpdate.create = function create(properties) {
+            return new HumanStateUpdate(properties);
+        };
+
+        /**
+         * Encodes the specified HumanStateUpdate message. Does not implicitly {@link zho.HumanStateUpdate.verify|verify} messages.
+         * @function encode
+         * @memberof zho.HumanStateUpdate
+         * @static
+         * @param {zho.IHumanStateUpdate} message HumanStateUpdate message or plain object to encode
+         * @param {$protobuf.Writer} [writer] Writer to encode to
+         * @returns {$protobuf.Writer} Writer
+         */
+        HumanStateUpdate.encode = function encode(message, writer) {
+            if (!writer)
+                writer = $Writer.create();
+            if (message.entityId != null && Object.hasOwnProperty.call(message, "entityId"))
+                writer.uint32(/* id 1, wireType 2 =*/10).string(message.entityId);
+            if (message.pose != null && Object.hasOwnProperty.call(message, "pose"))
+                $root.zho.GeoPoint.encode(message.pose, writer.uint32(/* id 2, wireType 2 =*/18).fork()).ldelim();
+            if (message.yaw != null && Object.hasOwnProperty.call(message, "yaw"))
+                writer.uint32(/* id 3, wireType 5 =*/29).float(message.yaw);
+            if (message.state != null && Object.hasOwnProperty.call(message, "state"))
+                writer.uint32(/* id 4, wireType 0 =*/32).int32(message.state);
+            if (message.cognitiveLoad != null && Object.hasOwnProperty.call(message, "cognitiveLoad"))
+                writer.uint32(/* id 5, wireType 5 =*/45).float(message.cognitiveLoad);
+            if (message.timestamp != null && Object.hasOwnProperty.call(message, "timestamp"))
+                writer.uint32(/* id 6, wireType 0 =*/48).int64(message.timestamp);
+            return writer;
+        };
+
+        /**
+         * Encodes the specified HumanStateUpdate message, length delimited. Does not implicitly {@link zho.HumanStateUpdate.verify|verify} messages.
+         * @function encodeDelimited
+         * @memberof zho.HumanStateUpdate
+         * @static
+         * @param {zho.IHumanStateUpdate} message HumanStateUpdate message or plain object to encode
+         * @param {$protobuf.Writer} [writer] Writer to encode to
+         * @returns {$protobuf.Writer} Writer
+         */
+        HumanStateUpdate.encodeDelimited = function encodeDelimited(message, writer) {
+            return this.encode(message, writer).ldelim();
+        };
+
+        /**
+         * Decodes a HumanStateUpdate message from the specified reader or buffer.
+         * @function decode
+         * @memberof zho.HumanStateUpdate
+         * @static
+         * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+         * @param {number} [length] Message length if known beforehand
+         * @returns {zho.HumanStateUpdate} HumanStateUpdate
+         * @throws {Error} If the payload is not a reader or valid buffer
+         * @throws {$protobuf.util.ProtocolError} If required fields are missing
+         */
+        HumanStateUpdate.decode = function decode(reader, length, error) {
+            if (!(reader instanceof $Reader))
+                reader = $Reader.create(reader);
+            let end = length === undefined ? reader.len : reader.pos + length, message = new $root.zho.HumanStateUpdate();
+            while (reader.pos < end) {
+                let tag = reader.uint32();
+                if (tag === error)
+                    break;
+                switch (tag >>> 3) {
+                case 1: {
+                        message.entityId = reader.string();
+                        break;
+                    }
+                case 2: {
+                        message.pose = $root.zho.GeoPoint.decode(reader, reader.uint32());
+                        break;
+                    }
+                case 3: {
+                        message.yaw = reader.float();
+                        break;
+                    }
+                case 4: {
+                        message.state = reader.int32();
+                        break;
+                    }
+                case 5: {
+                        message.cognitiveLoad = reader.float();
+                        break;
+                    }
+                case 6: {
+                        message.timestamp = reader.int64();
+                        break;
+                    }
+                default:
+                    reader.skipType(tag & 7);
+                    break;
+                }
+            }
+            return message;
+        };
+
+        /**
+         * Decodes a HumanStateUpdate message from the specified reader or buffer, length delimited.
+         * @function decodeDelimited
+         * @memberof zho.HumanStateUpdate
+         * @static
+         * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+         * @returns {zho.HumanStateUpdate} HumanStateUpdate
+         * @throws {Error} If the payload is not a reader or valid buffer
+         * @throws {$protobuf.util.ProtocolError} If required fields are missing
+         */
+        HumanStateUpdate.decodeDelimited = function decodeDelimited(reader) {
+            if (!(reader instanceof $Reader))
+                reader = new $Reader(reader);
+            return this.decode(reader, reader.uint32());
+        };
+
+        /**
+         * Verifies a HumanStateUpdate message.
+         * @function verify
+         * @memberof zho.HumanStateUpdate
+         * @static
+         * @param {Object.<string,*>} message Plain object to verify
+         * @returns {string|null} `null` if valid, otherwise the reason why it is not
+         */
+        HumanStateUpdate.verify = function verify(message) {
+            if (typeof message !== "object" || message === null)
+                return "object expected";
+            if (message.entityId != null && message.hasOwnProperty("entityId"))
+                if (!$util.isString(message.entityId))
+                    return "entityId: string expected";
+            if (message.pose != null && message.hasOwnProperty("pose")) {
+                let error = $root.zho.GeoPoint.verify(message.pose);
+                if (error)
+                    return "pose." + error;
+            }
+            if (message.yaw != null && message.hasOwnProperty("yaw"))
+                if (typeof message.yaw !== "number")
+                    return "yaw: number expected";
+            if (message.state != null && message.hasOwnProperty("state"))
+                switch (message.state) {
+                default:
+                    return "state: enum value expected";
+                case 0:
+                case 1:
+                case 2:
+                case 3:
+                case 4:
+                case 5:
+                case 6:
+                case 7:
+                case 8:
+                    break;
+                }
+            if (message.cognitiveLoad != null && message.hasOwnProperty("cognitiveLoad"))
+                if (typeof message.cognitiveLoad !== "number")
+                    return "cognitiveLoad: number expected";
+            if (message.timestamp != null && message.hasOwnProperty("timestamp"))
+                if (!$util.isInteger(message.timestamp) && !(message.timestamp && $util.isInteger(message.timestamp.low) && $util.isInteger(message.timestamp.high)))
+                    return "timestamp: integer|Long expected";
+            return null;
+        };
+
+        /**
+         * Creates a HumanStateUpdate message from a plain object. Also converts values to their respective internal types.
+         * @function fromObject
+         * @memberof zho.HumanStateUpdate
+         * @static
+         * @param {Object.<string,*>} object Plain object
+         * @returns {zho.HumanStateUpdate} HumanStateUpdate
+         */
+        HumanStateUpdate.fromObject = function fromObject(object) {
+            if (object instanceof $root.zho.HumanStateUpdate)
+                return object;
+            let message = new $root.zho.HumanStateUpdate();
+            if (object.entityId != null)
+                message.entityId = String(object.entityId);
+            if (object.pose != null) {
+                if (typeof object.pose !== "object")
+                    throw TypeError(".zho.HumanStateUpdate.pose: object expected");
+                message.pose = $root.zho.GeoPoint.fromObject(object.pose);
+            }
+            if (object.yaw != null)
+                message.yaw = Number(object.yaw);
+            switch (object.state) {
+            default:
+                if (typeof object.state === "number") {
+                    message.state = object.state;
+                    break;
+                }
+                break;
+            case "ELS_IDLE":
+            case 0:
+                message.state = 0;
+                break;
+            case "ELS_MOVING":
+            case 1:
+                message.state = 1;
+                break;
+            case "ELS_WORKING":
+            case 2:
+                message.state = 2;
+                break;
+            case "ELS_STUCK":
+            case 3:
+                message.state = 3;
+                break;
+            case "ELS_ERROR":
+            case 4:
+                message.state = 4;
+                break;
+            case "ELS_CHARGING":
+            case 5:
+                message.state = 5;
+                break;
+            case "ELS_DEAD":
+            case 6:
+                message.state = 6;
+                break;
+            case "ELS_DESTROYED":
+            case 7:
+                message.state = 7;
+                break;
+            case "ELS_DISCONNECTED":
+            case 8:
+                message.state = 8;
+                break;
+            }
+            if (object.cognitiveLoad != null)
+                message.cognitiveLoad = Number(object.cognitiveLoad);
+            if (object.timestamp != null)
+                if ($util.Long)
+                    (message.timestamp = $util.Long.fromValue(object.timestamp)).unsigned = false;
+                else if (typeof object.timestamp === "string")
+                    message.timestamp = parseInt(object.timestamp, 10);
+                else if (typeof object.timestamp === "number")
+                    message.timestamp = object.timestamp;
+                else if (typeof object.timestamp === "object")
+                    message.timestamp = new $util.LongBits(object.timestamp.low >>> 0, object.timestamp.high >>> 0).toNumber();
+            return message;
+        };
+
+        /**
+         * Creates a plain object from a HumanStateUpdate message. Also converts values to other types if specified.
+         * @function toObject
+         * @memberof zho.HumanStateUpdate
+         * @static
+         * @param {zho.HumanStateUpdate} message HumanStateUpdate
+         * @param {$protobuf.IConversionOptions} [options] Conversion options
+         * @returns {Object.<string,*>} Plain object
+         */
+        HumanStateUpdate.toObject = function toObject(message, options) {
+            if (!options)
+                options = {};
+            let object = {};
+            if (options.defaults) {
+                object.entityId = "";
+                object.pose = null;
+                object.yaw = 0;
+                object.state = options.enums === String ? "ELS_IDLE" : 0;
+                object.cognitiveLoad = 0;
+                if ($util.Long) {
+                    let long = new $util.Long(0, 0, false);
+                    object.timestamp = options.longs === String ? long.toString() : options.longs === Number ? long.toNumber() : long;
+                } else
+                    object.timestamp = options.longs === String ? "0" : 0;
+            }
+            if (message.entityId != null && message.hasOwnProperty("entityId"))
+                object.entityId = message.entityId;
+            if (message.pose != null && message.hasOwnProperty("pose"))
+                object.pose = $root.zho.GeoPoint.toObject(message.pose, options);
+            if (message.yaw != null && message.hasOwnProperty("yaw"))
+                object.yaw = options.json && !isFinite(message.yaw) ? String(message.yaw) : message.yaw;
+            if (message.state != null && message.hasOwnProperty("state"))
+                object.state = options.enums === String ? $root.zho.EntityLifecycleState[message.state] === undefined ? message.state : $root.zho.EntityLifecycleState[message.state] : message.state;
+            if (message.cognitiveLoad != null && message.hasOwnProperty("cognitiveLoad"))
+                object.cognitiveLoad = options.json && !isFinite(message.cognitiveLoad) ? String(message.cognitiveLoad) : message.cognitiveLoad;
+            if (message.timestamp != null && message.hasOwnProperty("timestamp"))
+                if (typeof message.timestamp === "number")
+                    object.timestamp = options.longs === String ? String(message.timestamp) : message.timestamp;
+                else
+                    object.timestamp = options.longs === String ? $util.Long.prototype.toString.call(message.timestamp) : options.longs === Number ? new $util.LongBits(message.timestamp.low >>> 0, message.timestamp.high >>> 0).toNumber() : message.timestamp;
+            return object;
+        };
+
+        /**
+         * Converts this HumanStateUpdate to JSON.
+         * @function toJSON
+         * @memberof zho.HumanStateUpdate
+         * @instance
+         * @returns {Object.<string,*>} JSON object
+         */
+        HumanStateUpdate.prototype.toJSON = function toJSON() {
+            return this.constructor.toObject(this, $protobuf.util.toJSONOptions);
+        };
+
+        /**
+         * Gets the default type url for HumanStateUpdate
+         * @function getTypeUrl
+         * @memberof zho.HumanStateUpdate
+         * @static
+         * @param {string} [typeUrlPrefix] your custom typeUrlPrefix(default "type.googleapis.com")
+         * @returns {string} The default type url
+         */
+        HumanStateUpdate.getTypeUrl = function getTypeUrl(typeUrlPrefix) {
+            if (typeUrlPrefix === undefined) {
+                typeUrlPrefix = "type.googleapis.com";
+            }
+            return typeUrlPrefix + "/zho.HumanStateUpdate";
+        };
+
+        return HumanStateUpdate;
+    })();
+
+    /**
+     * DecisionType enum.
+     * @name zho.DecisionType
+     * @enum {number}
+     * @property {number} DECISION_APPROVE=0 DECISION_APPROVE value
+     * @property {number} DECISION_MODIFY=1 DECISION_MODIFY value
+     * @property {number} DECISION_REJECT=2 DECISION_REJECT value
+     */
+    zho.DecisionType = (function() {
+        const valuesById = {}, values = Object.create(valuesById);
+        values[valuesById[0] = "DECISION_APPROVE"] = 0;
+        values[valuesById[1] = "DECISION_MODIFY"] = 1;
+        values[valuesById[2] = "DECISION_REJECT"] = 2;
+        return values;
+    })();
+
+    zho.PlanDecision = (function() {
+
+        /**
+         * Properties of a PlanDecision.
+         * @memberof zho
+         * @interface IPlanDecision
+         * @property {string|null} [planId] PlanDecision planId
+         * @property {zho.DecisionType|null} [decision] PlanDecision decision
+         * @property {string|null} [operator] PlanDecision operator
+         * @property {Object.<string,string>|null} [modifiedParams] PlanDecision modifiedParams
+         * @property {string|null} [reason] PlanDecision reason
+         * @property {number|Long|null} [timestamp] PlanDecision timestamp
+         */
+
+        /**
+         * Constructs a new PlanDecision.
+         * @memberof zho
+         * @classdesc Represents a PlanDecision.
+         * @implements IPlanDecision
+         * @constructor
+         * @param {zho.IPlanDecision=} [properties] Properties to set
+         */
+        function PlanDecision(properties) {
+            this.modifiedParams = {};
+            if (properties)
+                for (let keys = Object.keys(properties), i = 0; i < keys.length; ++i)
+                    if (properties[keys[i]] != null)
+                        this[keys[i]] = properties[keys[i]];
+        }
+
+        /**
+         * PlanDecision planId.
+         * @member {string} planId
+         * @memberof zho.PlanDecision
+         * @instance
+         */
+        PlanDecision.prototype.planId = "";
+
+        /**
+         * PlanDecision decision.
+         * @member {zho.DecisionType} decision
+         * @memberof zho.PlanDecision
+         * @instance
+         */
+        PlanDecision.prototype.decision = 0;
+
+        /**
+         * PlanDecision operator.
+         * @member {string} operator
+         * @memberof zho.PlanDecision
+         * @instance
+         */
+        PlanDecision.prototype.operator = "";
+
+        /**
+         * PlanDecision modifiedParams.
+         * @member {Object.<string,string>} modifiedParams
+         * @memberof zho.PlanDecision
+         * @instance
+         */
+        PlanDecision.prototype.modifiedParams = $util.emptyObject;
+
+        /**
+         * PlanDecision reason.
+         * @member {string} reason
+         * @memberof zho.PlanDecision
+         * @instance
+         */
+        PlanDecision.prototype.reason = "";
+
+        /**
+         * PlanDecision timestamp.
+         * @member {number|Long} timestamp
+         * @memberof zho.PlanDecision
+         * @instance
+         */
+        PlanDecision.prototype.timestamp = $util.Long ? $util.Long.fromBits(0,0,false) : 0;
+
+        /**
+         * Creates a new PlanDecision instance using the specified properties.
+         * @function create
+         * @memberof zho.PlanDecision
+         * @static
+         * @param {zho.IPlanDecision=} [properties] Properties to set
+         * @returns {zho.PlanDecision} PlanDecision instance
+         */
+        PlanDecision.create = function create(properties) {
+            return new PlanDecision(properties);
+        };
+
+        /**
+         * Encodes the specified PlanDecision message. Does not implicitly {@link zho.PlanDecision.verify|verify} messages.
+         * @function encode
+         * @memberof zho.PlanDecision
+         * @static
+         * @param {zho.IPlanDecision} message PlanDecision message or plain object to encode
+         * @param {$protobuf.Writer} [writer] Writer to encode to
+         * @returns {$protobuf.Writer} Writer
+         */
+        PlanDecision.encode = function encode(message, writer) {
+            if (!writer)
+                writer = $Writer.create();
+            if (message.planId != null && Object.hasOwnProperty.call(message, "planId"))
+                writer.uint32(/* id 1, wireType 2 =*/10).string(message.planId);
+            if (message.decision != null && Object.hasOwnProperty.call(message, "decision"))
+                writer.uint32(/* id 2, wireType 0 =*/16).int32(message.decision);
+            if (message.operator != null && Object.hasOwnProperty.call(message, "operator"))
+                writer.uint32(/* id 3, wireType 2 =*/26).string(message.operator);
+            if (message.modifiedParams != null && Object.hasOwnProperty.call(message, "modifiedParams"))
+                for (let keys = Object.keys(message.modifiedParams), i = 0; i < keys.length; ++i)
+                    writer.uint32(/* id 4, wireType 2 =*/34).fork().uint32(/* id 1, wireType 2 =*/10).string(keys[i]).uint32(/* id 2, wireType 2 =*/18).string(message.modifiedParams[keys[i]]).ldelim();
+            if (message.reason != null && Object.hasOwnProperty.call(message, "reason"))
+                writer.uint32(/* id 5, wireType 2 =*/42).string(message.reason);
+            if (message.timestamp != null && Object.hasOwnProperty.call(message, "timestamp"))
+                writer.uint32(/* id 6, wireType 0 =*/48).int64(message.timestamp);
+            return writer;
+        };
+
+        /**
+         * Encodes the specified PlanDecision message, length delimited. Does not implicitly {@link zho.PlanDecision.verify|verify} messages.
+         * @function encodeDelimited
+         * @memberof zho.PlanDecision
+         * @static
+         * @param {zho.IPlanDecision} message PlanDecision message or plain object to encode
+         * @param {$protobuf.Writer} [writer] Writer to encode to
+         * @returns {$protobuf.Writer} Writer
+         */
+        PlanDecision.encodeDelimited = function encodeDelimited(message, writer) {
+            return this.encode(message, writer).ldelim();
+        };
+
+        /**
+         * Decodes a PlanDecision message from the specified reader or buffer.
+         * @function decode
+         * @memberof zho.PlanDecision
+         * @static
+         * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+         * @param {number} [length] Message length if known beforehand
+         * @returns {zho.PlanDecision} PlanDecision
+         * @throws {Error} If the payload is not a reader or valid buffer
+         * @throws {$protobuf.util.ProtocolError} If required fields are missing
+         */
+        PlanDecision.decode = function decode(reader, length, error) {
+            if (!(reader instanceof $Reader))
+                reader = $Reader.create(reader);
+            let end = length === undefined ? reader.len : reader.pos + length, message = new $root.zho.PlanDecision(), key, value;
+            while (reader.pos < end) {
+                let tag = reader.uint32();
+                if (tag === error)
+                    break;
+                switch (tag >>> 3) {
+                case 1: {
+                        message.planId = reader.string();
+                        break;
+                    }
+                case 2: {
+                        message.decision = reader.int32();
+                        break;
+                    }
+                case 3: {
+                        message.operator = reader.string();
+                        break;
+                    }
+                case 4: {
+                        if (message.modifiedParams === $util.emptyObject)
+                            message.modifiedParams = {};
+                        let end2 = reader.uint32() + reader.pos;
+                        key = "";
+                        value = "";
+                        while (reader.pos < end2) {
+                            let tag2 = reader.uint32();
+                            switch (tag2 >>> 3) {
+                            case 1:
+                                key = reader.string();
+                                break;
+                            case 2:
+                                value = reader.string();
+                                break;
+                            default:
+                                reader.skipType(tag2 & 7);
+                                break;
+                            }
+                        }
+                        message.modifiedParams[key] = value;
+                        break;
+                    }
+                case 5: {
+                        message.reason = reader.string();
+                        break;
+                    }
+                case 6: {
+                        message.timestamp = reader.int64();
+                        break;
+                    }
+                default:
+                    reader.skipType(tag & 7);
+                    break;
+                }
+            }
+            return message;
+        };
+
+        /**
+         * Decodes a PlanDecision message from the specified reader or buffer, length delimited.
+         * @function decodeDelimited
+         * @memberof zho.PlanDecision
+         * @static
+         * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+         * @returns {zho.PlanDecision} PlanDecision
+         * @throws {Error} If the payload is not a reader or valid buffer
+         * @throws {$protobuf.util.ProtocolError} If required fields are missing
+         */
+        PlanDecision.decodeDelimited = function decodeDelimited(reader) {
+            if (!(reader instanceof $Reader))
+                reader = new $Reader(reader);
+            return this.decode(reader, reader.uint32());
+        };
+
+        /**
+         * Verifies a PlanDecision message.
+         * @function verify
+         * @memberof zho.PlanDecision
+         * @static
+         * @param {Object.<string,*>} message Plain object to verify
+         * @returns {string|null} `null` if valid, otherwise the reason why it is not
+         */
+        PlanDecision.verify = function verify(message) {
+            if (typeof message !== "object" || message === null)
+                return "object expected";
+            if (message.planId != null && message.hasOwnProperty("planId"))
+                if (!$util.isString(message.planId))
+                    return "planId: string expected";
+            if (message.decision != null && message.hasOwnProperty("decision"))
+                switch (message.decision) {
+                default:
+                    return "decision: enum value expected";
+                case 0:
+                case 1:
+                case 2:
+                    break;
+                }
+            if (message.operator != null && message.hasOwnProperty("operator"))
+                if (!$util.isString(message.operator))
+                    return "operator: string expected";
+            if (message.modifiedParams != null && message.hasOwnProperty("modifiedParams")) {
+                if (!$util.isObject(message.modifiedParams))
+                    return "modifiedParams: object expected";
+                let key = Object.keys(message.modifiedParams);
+                for (let i = 0; i < key.length; ++i)
+                    if (!$util.isString(message.modifiedParams[key[i]]))
+                        return "modifiedParams: string{k:string} expected";
+            }
+            if (message.reason != null && message.hasOwnProperty("reason"))
+                if (!$util.isString(message.reason))
+                    return "reason: string expected";
+            if (message.timestamp != null && message.hasOwnProperty("timestamp"))
+                if (!$util.isInteger(message.timestamp) && !(message.timestamp && $util.isInteger(message.timestamp.low) && $util.isInteger(message.timestamp.high)))
+                    return "timestamp: integer|Long expected";
+            return null;
+        };
+
+        /**
+         * Creates a PlanDecision message from a plain object. Also converts values to their respective internal types.
+         * @function fromObject
+         * @memberof zho.PlanDecision
+         * @static
+         * @param {Object.<string,*>} object Plain object
+         * @returns {zho.PlanDecision} PlanDecision
+         */
+        PlanDecision.fromObject = function fromObject(object) {
+            if (object instanceof $root.zho.PlanDecision)
+                return object;
+            let message = new $root.zho.PlanDecision();
+            if (object.planId != null)
+                message.planId = String(object.planId);
+            switch (object.decision) {
+            default:
+                if (typeof object.decision === "number") {
+                    message.decision = object.decision;
+                    break;
+                }
+                break;
+            case "DECISION_APPROVE":
+            case 0:
+                message.decision = 0;
+                break;
+            case "DECISION_MODIFY":
+            case 1:
+                message.decision = 1;
+                break;
+            case "DECISION_REJECT":
+            case 2:
+                message.decision = 2;
+                break;
+            }
+            if (object.operator != null)
+                message.operator = String(object.operator);
+            if (object.modifiedParams) {
+                if (typeof object.modifiedParams !== "object")
+                    throw TypeError(".zho.PlanDecision.modifiedParams: object expected");
+                message.modifiedParams = {};
+                for (let keys = Object.keys(object.modifiedParams), i = 0; i < keys.length; ++i)
+                    message.modifiedParams[keys[i]] = String(object.modifiedParams[keys[i]]);
+            }
+            if (object.reason != null)
+                message.reason = String(object.reason);
+            if (object.timestamp != null)
+                if ($util.Long)
+                    (message.timestamp = $util.Long.fromValue(object.timestamp)).unsigned = false;
+                else if (typeof object.timestamp === "string")
+                    message.timestamp = parseInt(object.timestamp, 10);
+                else if (typeof object.timestamp === "number")
+                    message.timestamp = object.timestamp;
+                else if (typeof object.timestamp === "object")
+                    message.timestamp = new $util.LongBits(object.timestamp.low >>> 0, object.timestamp.high >>> 0).toNumber();
+            return message;
+        };
+
+        /**
+         * Creates a plain object from a PlanDecision message. Also converts values to other types if specified.
+         * @function toObject
+         * @memberof zho.PlanDecision
+         * @static
+         * @param {zho.PlanDecision} message PlanDecision
+         * @param {$protobuf.IConversionOptions} [options] Conversion options
+         * @returns {Object.<string,*>} Plain object
+         */
+        PlanDecision.toObject = function toObject(message, options) {
+            if (!options)
+                options = {};
+            let object = {};
+            if (options.objects || options.defaults)
+                object.modifiedParams = {};
+            if (options.defaults) {
+                object.planId = "";
+                object.decision = options.enums === String ? "DECISION_APPROVE" : 0;
+                object.operator = "";
+                object.reason = "";
+                if ($util.Long) {
+                    let long = new $util.Long(0, 0, false);
+                    object.timestamp = options.longs === String ? long.toString() : options.longs === Number ? long.toNumber() : long;
+                } else
+                    object.timestamp = options.longs === String ? "0" : 0;
+            }
+            if (message.planId != null && message.hasOwnProperty("planId"))
+                object.planId = message.planId;
+            if (message.decision != null && message.hasOwnProperty("decision"))
+                object.decision = options.enums === String ? $root.zho.DecisionType[message.decision] === undefined ? message.decision : $root.zho.DecisionType[message.decision] : message.decision;
+            if (message.operator != null && message.hasOwnProperty("operator"))
+                object.operator = message.operator;
+            let keys2;
+            if (message.modifiedParams && (keys2 = Object.keys(message.modifiedParams)).length) {
+                object.modifiedParams = {};
+                for (let j = 0; j < keys2.length; ++j)
+                    object.modifiedParams[keys2[j]] = message.modifiedParams[keys2[j]];
+            }
+            if (message.reason != null && message.hasOwnProperty("reason"))
+                object.reason = message.reason;
+            if (message.timestamp != null && message.hasOwnProperty("timestamp"))
+                if (typeof message.timestamp === "number")
+                    object.timestamp = options.longs === String ? String(message.timestamp) : message.timestamp;
+                else
+                    object.timestamp = options.longs === String ? $util.Long.prototype.toString.call(message.timestamp) : options.longs === Number ? new $util.LongBits(message.timestamp.low >>> 0, message.timestamp.high >>> 0).toNumber() : message.timestamp;
+            return object;
+        };
+
+        /**
+         * Converts this PlanDecision to JSON.
+         * @function toJSON
+         * @memberof zho.PlanDecision
+         * @instance
+         * @returns {Object.<string,*>} JSON object
+         */
+        PlanDecision.prototype.toJSON = function toJSON() {
+            return this.constructor.toObject(this, $protobuf.util.toJSONOptions);
+        };
+
+        /**
+         * Gets the default type url for PlanDecision
+         * @function getTypeUrl
+         * @memberof zho.PlanDecision
+         * @static
+         * @param {string} [typeUrlPrefix] your custom typeUrlPrefix(default "type.googleapis.com")
+         * @returns {string} The default type url
+         */
+        PlanDecision.getTypeUrl = function getTypeUrl(typeUrlPrefix) {
+            if (typeUrlPrefix === undefined) {
+                typeUrlPrefix = "type.googleapis.com";
+            }
+            return typeUrlPrefix + "/zho.PlanDecision";
+        };
+
+        return PlanDecision;
+    })();
+
+    zho.TaskDecisionRecord = (function() {
+
+        /**
+         * Properties of a TaskDecisionRecord.
+         * @memberof zho
+         * @interface ITaskDecisionRecord
+         * @property {zho.TaskDecisionRecord.TaskDecisionType|null} [decision] TaskDecisionRecord decision
+         * @property {zho.TaskDecisionRecord.DecisionMaker|null} [decidedBy] TaskDecisionRecord decidedBy
+         * @property {number|Long|null} [decidedAt] TaskDecisionRecord decidedAt
+         * @property {number|Long|null} [latencyMs] TaskDecisionRecord latencyMs
+         * @property {string|null} [reason] TaskDecisionRecord reason
+         */
+
+        /**
+         * Constructs a new TaskDecisionRecord.
+         * @memberof zho
+         * @classdesc Represents a TaskDecisionRecord.
+         * @implements ITaskDecisionRecord
+         * @constructor
+         * @param {zho.ITaskDecisionRecord=} [properties] Properties to set
+         */
+        function TaskDecisionRecord(properties) {
+            if (properties)
+                for (let keys = Object.keys(properties), i = 0; i < keys.length; ++i)
+                    if (properties[keys[i]] != null)
+                        this[keys[i]] = properties[keys[i]];
+        }
+
+        /**
+         * TaskDecisionRecord decision.
+         * @member {zho.TaskDecisionRecord.TaskDecisionType} decision
+         * @memberof zho.TaskDecisionRecord
+         * @instance
+         */
+        TaskDecisionRecord.prototype.decision = 0;
+
+        /**
+         * TaskDecisionRecord decidedBy.
+         * @member {zho.TaskDecisionRecord.DecisionMaker} decidedBy
+         * @memberof zho.TaskDecisionRecord
+         * @instance
+         */
+        TaskDecisionRecord.prototype.decidedBy = 0;
+
+        /**
+         * TaskDecisionRecord decidedAt.
+         * @member {number|Long} decidedAt
+         * @memberof zho.TaskDecisionRecord
+         * @instance
+         */
+        TaskDecisionRecord.prototype.decidedAt = $util.Long ? $util.Long.fromBits(0,0,false) : 0;
+
+        /**
+         * TaskDecisionRecord latencyMs.
+         * @member {number|Long} latencyMs
+         * @memberof zho.TaskDecisionRecord
+         * @instance
+         */
+        TaskDecisionRecord.prototype.latencyMs = $util.Long ? $util.Long.fromBits(0,0,false) : 0;
+
+        /**
+         * TaskDecisionRecord reason.
+         * @member {string} reason
+         * @memberof zho.TaskDecisionRecord
+         * @instance
+         */
+        TaskDecisionRecord.prototype.reason = "";
+
+        /**
+         * Creates a new TaskDecisionRecord instance using the specified properties.
+         * @function create
+         * @memberof zho.TaskDecisionRecord
+         * @static
+         * @param {zho.ITaskDecisionRecord=} [properties] Properties to set
+         * @returns {zho.TaskDecisionRecord} TaskDecisionRecord instance
+         */
+        TaskDecisionRecord.create = function create(properties) {
+            return new TaskDecisionRecord(properties);
+        };
+
+        /**
+         * Encodes the specified TaskDecisionRecord message. Does not implicitly {@link zho.TaskDecisionRecord.verify|verify} messages.
+         * @function encode
+         * @memberof zho.TaskDecisionRecord
+         * @static
+         * @param {zho.ITaskDecisionRecord} message TaskDecisionRecord message or plain object to encode
+         * @param {$protobuf.Writer} [writer] Writer to encode to
+         * @returns {$protobuf.Writer} Writer
+         */
+        TaskDecisionRecord.encode = function encode(message, writer) {
+            if (!writer)
+                writer = $Writer.create();
+            if (message.decision != null && Object.hasOwnProperty.call(message, "decision"))
+                writer.uint32(/* id 1, wireType 0 =*/8).int32(message.decision);
+            if (message.decidedBy != null && Object.hasOwnProperty.call(message, "decidedBy"))
+                writer.uint32(/* id 2, wireType 0 =*/16).int32(message.decidedBy);
+            if (message.decidedAt != null && Object.hasOwnProperty.call(message, "decidedAt"))
+                writer.uint32(/* id 3, wireType 0 =*/24).int64(message.decidedAt);
+            if (message.latencyMs != null && Object.hasOwnProperty.call(message, "latencyMs"))
+                writer.uint32(/* id 4, wireType 0 =*/32).int64(message.latencyMs);
+            if (message.reason != null && Object.hasOwnProperty.call(message, "reason"))
+                writer.uint32(/* id 5, wireType 2 =*/42).string(message.reason);
+            return writer;
+        };
+
+        /**
+         * Encodes the specified TaskDecisionRecord message, length delimited. Does not implicitly {@link zho.TaskDecisionRecord.verify|verify} messages.
+         * @function encodeDelimited
+         * @memberof zho.TaskDecisionRecord
+         * @static
+         * @param {zho.ITaskDecisionRecord} message TaskDecisionRecord message or plain object to encode
+         * @param {$protobuf.Writer} [writer] Writer to encode to
+         * @returns {$protobuf.Writer} Writer
+         */
+        TaskDecisionRecord.encodeDelimited = function encodeDelimited(message, writer) {
+            return this.encode(message, writer).ldelim();
+        };
+
+        /**
+         * Decodes a TaskDecisionRecord message from the specified reader or buffer.
+         * @function decode
+         * @memberof zho.TaskDecisionRecord
+         * @static
+         * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+         * @param {number} [length] Message length if known beforehand
+         * @returns {zho.TaskDecisionRecord} TaskDecisionRecord
+         * @throws {Error} If the payload is not a reader or valid buffer
+         * @throws {$protobuf.util.ProtocolError} If required fields are missing
+         */
+        TaskDecisionRecord.decode = function decode(reader, length, error) {
+            if (!(reader instanceof $Reader))
+                reader = $Reader.create(reader);
+            let end = length === undefined ? reader.len : reader.pos + length, message = new $root.zho.TaskDecisionRecord();
+            while (reader.pos < end) {
+                let tag = reader.uint32();
+                if (tag === error)
+                    break;
+                switch (tag >>> 3) {
+                case 1: {
+                        message.decision = reader.int32();
+                        break;
+                    }
+                case 2: {
+                        message.decidedBy = reader.int32();
+                        break;
+                    }
+                case 3: {
+                        message.decidedAt = reader.int64();
+                        break;
+                    }
+                case 4: {
+                        message.latencyMs = reader.int64();
+                        break;
+                    }
+                case 5: {
+                        message.reason = reader.string();
+                        break;
+                    }
+                default:
+                    reader.skipType(tag & 7);
+                    break;
+                }
+            }
+            return message;
+        };
+
+        /**
+         * Decodes a TaskDecisionRecord message from the specified reader or buffer, length delimited.
+         * @function decodeDelimited
+         * @memberof zho.TaskDecisionRecord
+         * @static
+         * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+         * @returns {zho.TaskDecisionRecord} TaskDecisionRecord
+         * @throws {Error} If the payload is not a reader or valid buffer
+         * @throws {$protobuf.util.ProtocolError} If required fields are missing
+         */
+        TaskDecisionRecord.decodeDelimited = function decodeDelimited(reader) {
+            if (!(reader instanceof $Reader))
+                reader = new $Reader(reader);
+            return this.decode(reader, reader.uint32());
+        };
+
+        /**
+         * Verifies a TaskDecisionRecord message.
+         * @function verify
+         * @memberof zho.TaskDecisionRecord
+         * @static
+         * @param {Object.<string,*>} message Plain object to verify
+         * @returns {string|null} `null` if valid, otherwise the reason why it is not
+         */
+        TaskDecisionRecord.verify = function verify(message) {
+            if (typeof message !== "object" || message === null)
+                return "object expected";
+            if (message.decision != null && message.hasOwnProperty("decision"))
+                switch (message.decision) {
+                default:
+                    return "decision: enum value expected";
+                case 0:
+                case 1:
+                case 2:
+                    break;
+                }
+            if (message.decidedBy != null && message.hasOwnProperty("decidedBy"))
+                switch (message.decidedBy) {
+                default:
+                    return "decidedBy: enum value expected";
+                case 0:
+                case 1:
+                    break;
+                }
+            if (message.decidedAt != null && message.hasOwnProperty("decidedAt"))
+                if (!$util.isInteger(message.decidedAt) && !(message.decidedAt && $util.isInteger(message.decidedAt.low) && $util.isInteger(message.decidedAt.high)))
+                    return "decidedAt: integer|Long expected";
+            if (message.latencyMs != null && message.hasOwnProperty("latencyMs"))
+                if (!$util.isInteger(message.latencyMs) && !(message.latencyMs && $util.isInteger(message.latencyMs.low) && $util.isInteger(message.latencyMs.high)))
+                    return "latencyMs: integer|Long expected";
+            if (message.reason != null && message.hasOwnProperty("reason"))
+                if (!$util.isString(message.reason))
+                    return "reason: string expected";
+            return null;
+        };
+
+        /**
+         * Creates a TaskDecisionRecord message from a plain object. Also converts values to their respective internal types.
+         * @function fromObject
+         * @memberof zho.TaskDecisionRecord
+         * @static
+         * @param {Object.<string,*>} object Plain object
+         * @returns {zho.TaskDecisionRecord} TaskDecisionRecord
+         */
+        TaskDecisionRecord.fromObject = function fromObject(object) {
+            if (object instanceof $root.zho.TaskDecisionRecord)
+                return object;
+            let message = new $root.zho.TaskDecisionRecord();
+            switch (object.decision) {
+            default:
+                if (typeof object.decision === "number") {
+                    message.decision = object.decision;
+                    break;
+                }
+                break;
+            case "TD_APPROVE":
+            case 0:
+                message.decision = 0;
+                break;
+            case "TD_MODIFY":
+            case 1:
+                message.decision = 1;
+                break;
+            case "TD_REJECT":
+            case 2:
+                message.decision = 2;
+                break;
+            }
+            switch (object.decidedBy) {
+            default:
+                if (typeof object.decidedBy === "number") {
+                    message.decidedBy = object.decidedBy;
+                    break;
+                }
+                break;
+            case "DM_HUMAN":
+            case 0:
+                message.decidedBy = 0;
+                break;
+            case "DM_AUTO":
+            case 1:
+                message.decidedBy = 1;
+                break;
+            }
+            if (object.decidedAt != null)
+                if ($util.Long)
+                    (message.decidedAt = $util.Long.fromValue(object.decidedAt)).unsigned = false;
+                else if (typeof object.decidedAt === "string")
+                    message.decidedAt = parseInt(object.decidedAt, 10);
+                else if (typeof object.decidedAt === "number")
+                    message.decidedAt = object.decidedAt;
+                else if (typeof object.decidedAt === "object")
+                    message.decidedAt = new $util.LongBits(object.decidedAt.low >>> 0, object.decidedAt.high >>> 0).toNumber();
+            if (object.latencyMs != null)
+                if ($util.Long)
+                    (message.latencyMs = $util.Long.fromValue(object.latencyMs)).unsigned = false;
+                else if (typeof object.latencyMs === "string")
+                    message.latencyMs = parseInt(object.latencyMs, 10);
+                else if (typeof object.latencyMs === "number")
+                    message.latencyMs = object.latencyMs;
+                else if (typeof object.latencyMs === "object")
+                    message.latencyMs = new $util.LongBits(object.latencyMs.low >>> 0, object.latencyMs.high >>> 0).toNumber();
+            if (object.reason != null)
+                message.reason = String(object.reason);
+            return message;
+        };
+
+        /**
+         * Creates a plain object from a TaskDecisionRecord message. Also converts values to other types if specified.
+         * @function toObject
+         * @memberof zho.TaskDecisionRecord
+         * @static
+         * @param {zho.TaskDecisionRecord} message TaskDecisionRecord
+         * @param {$protobuf.IConversionOptions} [options] Conversion options
+         * @returns {Object.<string,*>} Plain object
+         */
+        TaskDecisionRecord.toObject = function toObject(message, options) {
+            if (!options)
+                options = {};
+            let object = {};
+            if (options.defaults) {
+                object.decision = options.enums === String ? "TD_APPROVE" : 0;
+                object.decidedBy = options.enums === String ? "DM_HUMAN" : 0;
+                if ($util.Long) {
+                    let long = new $util.Long(0, 0, false);
+                    object.decidedAt = options.longs === String ? long.toString() : options.longs === Number ? long.toNumber() : long;
+                } else
+                    object.decidedAt = options.longs === String ? "0" : 0;
+                if ($util.Long) {
+                    let long = new $util.Long(0, 0, false);
+                    object.latencyMs = options.longs === String ? long.toString() : options.longs === Number ? long.toNumber() : long;
+                } else
+                    object.latencyMs = options.longs === String ? "0" : 0;
+                object.reason = "";
+            }
+            if (message.decision != null && message.hasOwnProperty("decision"))
+                object.decision = options.enums === String ? $root.zho.TaskDecisionRecord.TaskDecisionType[message.decision] === undefined ? message.decision : $root.zho.TaskDecisionRecord.TaskDecisionType[message.decision] : message.decision;
+            if (message.decidedBy != null && message.hasOwnProperty("decidedBy"))
+                object.decidedBy = options.enums === String ? $root.zho.TaskDecisionRecord.DecisionMaker[message.decidedBy] === undefined ? message.decidedBy : $root.zho.TaskDecisionRecord.DecisionMaker[message.decidedBy] : message.decidedBy;
+            if (message.decidedAt != null && message.hasOwnProperty("decidedAt"))
+                if (typeof message.decidedAt === "number")
+                    object.decidedAt = options.longs === String ? String(message.decidedAt) : message.decidedAt;
+                else
+                    object.decidedAt = options.longs === String ? $util.Long.prototype.toString.call(message.decidedAt) : options.longs === Number ? new $util.LongBits(message.decidedAt.low >>> 0, message.decidedAt.high >>> 0).toNumber() : message.decidedAt;
+            if (message.latencyMs != null && message.hasOwnProperty("latencyMs"))
+                if (typeof message.latencyMs === "number")
+                    object.latencyMs = options.longs === String ? String(message.latencyMs) : message.latencyMs;
+                else
+                    object.latencyMs = options.longs === String ? $util.Long.prototype.toString.call(message.latencyMs) : options.longs === Number ? new $util.LongBits(message.latencyMs.low >>> 0, message.latencyMs.high >>> 0).toNumber() : message.latencyMs;
+            if (message.reason != null && message.hasOwnProperty("reason"))
+                object.reason = message.reason;
+            return object;
+        };
+
+        /**
+         * Converts this TaskDecisionRecord to JSON.
+         * @function toJSON
+         * @memberof zho.TaskDecisionRecord
+         * @instance
+         * @returns {Object.<string,*>} JSON object
+         */
+        TaskDecisionRecord.prototype.toJSON = function toJSON() {
+            return this.constructor.toObject(this, $protobuf.util.toJSONOptions);
+        };
+
+        /**
+         * Gets the default type url for TaskDecisionRecord
+         * @function getTypeUrl
+         * @memberof zho.TaskDecisionRecord
+         * @static
+         * @param {string} [typeUrlPrefix] your custom typeUrlPrefix(default "type.googleapis.com")
+         * @returns {string} The default type url
+         */
+        TaskDecisionRecord.getTypeUrl = function getTypeUrl(typeUrlPrefix) {
+            if (typeUrlPrefix === undefined) {
+                typeUrlPrefix = "type.googleapis.com";
+            }
+            return typeUrlPrefix + "/zho.TaskDecisionRecord";
+        };
+
+        /**
+         * TaskDecisionType enum.
+         * @name zho.TaskDecisionRecord.TaskDecisionType
+         * @enum {number}
+         * @property {number} TD_APPROVE=0 TD_APPROVE value
+         * @property {number} TD_MODIFY=1 TD_MODIFY value
+         * @property {number} TD_REJECT=2 TD_REJECT value
+         */
+        TaskDecisionRecord.TaskDecisionType = (function() {
+            const valuesById = {}, values = Object.create(valuesById);
+            values[valuesById[0] = "TD_APPROVE"] = 0;
+            values[valuesById[1] = "TD_MODIFY"] = 1;
+            values[valuesById[2] = "TD_REJECT"] = 2;
+            return values;
+        })();
+
+        /**
+         * DecisionMaker enum.
+         * @name zho.TaskDecisionRecord.DecisionMaker
+         * @enum {number}
+         * @property {number} DM_HUMAN=0 DM_HUMAN value
+         * @property {number} DM_AUTO=1 DM_AUTO value
+         */
+        TaskDecisionRecord.DecisionMaker = (function() {
+            const valuesById = {}, values = Object.create(valuesById);
+            values[valuesById[0] = "DM_HUMAN"] = 0;
+            values[valuesById[1] = "DM_AUTO"] = 1;
+            return values;
+        })();
+
+        return TaskDecisionRecord;
+    })();
+
+    zho.InterventionRecord = (function() {
+
+        /**
+         * Properties of an InterventionRecord.
+         * @memberof zho
+         * @interface IInterventionRecord
+         * @property {string|null} [action] InterventionRecord action
+         * @property {number|Long|null} [timestamp] InterventionRecord timestamp
+         * @property {number|Long|null} [latencyMs] InterventionRecord latencyMs
+         */
+
+        /**
+         * Constructs a new InterventionRecord.
+         * @memberof zho
+         * @classdesc Represents an InterventionRecord.
+         * @implements IInterventionRecord
+         * @constructor
+         * @param {zho.IInterventionRecord=} [properties] Properties to set
+         */
+        function InterventionRecord(properties) {
+            if (properties)
+                for (let keys = Object.keys(properties), i = 0; i < keys.length; ++i)
+                    if (properties[keys[i]] != null)
+                        this[keys[i]] = properties[keys[i]];
+        }
+
+        /**
+         * InterventionRecord action.
+         * @member {string} action
+         * @memberof zho.InterventionRecord
+         * @instance
+         */
+        InterventionRecord.prototype.action = "";
+
+        /**
+         * InterventionRecord timestamp.
+         * @member {number|Long} timestamp
+         * @memberof zho.InterventionRecord
+         * @instance
+         */
+        InterventionRecord.prototype.timestamp = $util.Long ? $util.Long.fromBits(0,0,false) : 0;
+
+        /**
+         * InterventionRecord latencyMs.
+         * @member {number|Long} latencyMs
+         * @memberof zho.InterventionRecord
+         * @instance
+         */
+        InterventionRecord.prototype.latencyMs = $util.Long ? $util.Long.fromBits(0,0,false) : 0;
+
+        /**
+         * Creates a new InterventionRecord instance using the specified properties.
+         * @function create
+         * @memberof zho.InterventionRecord
+         * @static
+         * @param {zho.IInterventionRecord=} [properties] Properties to set
+         * @returns {zho.InterventionRecord} InterventionRecord instance
+         */
+        InterventionRecord.create = function create(properties) {
+            return new InterventionRecord(properties);
+        };
+
+        /**
+         * Encodes the specified InterventionRecord message. Does not implicitly {@link zho.InterventionRecord.verify|verify} messages.
+         * @function encode
+         * @memberof zho.InterventionRecord
+         * @static
+         * @param {zho.IInterventionRecord} message InterventionRecord message or plain object to encode
+         * @param {$protobuf.Writer} [writer] Writer to encode to
+         * @returns {$protobuf.Writer} Writer
+         */
+        InterventionRecord.encode = function encode(message, writer) {
+            if (!writer)
+                writer = $Writer.create();
+            if (message.action != null && Object.hasOwnProperty.call(message, "action"))
+                writer.uint32(/* id 1, wireType 2 =*/10).string(message.action);
+            if (message.timestamp != null && Object.hasOwnProperty.call(message, "timestamp"))
+                writer.uint32(/* id 2, wireType 0 =*/16).int64(message.timestamp);
+            if (message.latencyMs != null && Object.hasOwnProperty.call(message, "latencyMs"))
+                writer.uint32(/* id 3, wireType 0 =*/24).int64(message.latencyMs);
+            return writer;
+        };
+
+        /**
+         * Encodes the specified InterventionRecord message, length delimited. Does not implicitly {@link zho.InterventionRecord.verify|verify} messages.
+         * @function encodeDelimited
+         * @memberof zho.InterventionRecord
+         * @static
+         * @param {zho.IInterventionRecord} message InterventionRecord message or plain object to encode
+         * @param {$protobuf.Writer} [writer] Writer to encode to
+         * @returns {$protobuf.Writer} Writer
+         */
+        InterventionRecord.encodeDelimited = function encodeDelimited(message, writer) {
+            return this.encode(message, writer).ldelim();
+        };
+
+        /**
+         * Decodes an InterventionRecord message from the specified reader or buffer.
+         * @function decode
+         * @memberof zho.InterventionRecord
+         * @static
+         * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+         * @param {number} [length] Message length if known beforehand
+         * @returns {zho.InterventionRecord} InterventionRecord
+         * @throws {Error} If the payload is not a reader or valid buffer
+         * @throws {$protobuf.util.ProtocolError} If required fields are missing
+         */
+        InterventionRecord.decode = function decode(reader, length, error) {
+            if (!(reader instanceof $Reader))
+                reader = $Reader.create(reader);
+            let end = length === undefined ? reader.len : reader.pos + length, message = new $root.zho.InterventionRecord();
+            while (reader.pos < end) {
+                let tag = reader.uint32();
+                if (tag === error)
+                    break;
+                switch (tag >>> 3) {
+                case 1: {
+                        message.action = reader.string();
+                        break;
+                    }
+                case 2: {
+                        message.timestamp = reader.int64();
+                        break;
+                    }
+                case 3: {
+                        message.latencyMs = reader.int64();
+                        break;
+                    }
+                default:
+                    reader.skipType(tag & 7);
+                    break;
+                }
+            }
+            return message;
+        };
+
+        /**
+         * Decodes an InterventionRecord message from the specified reader or buffer, length delimited.
+         * @function decodeDelimited
+         * @memberof zho.InterventionRecord
+         * @static
+         * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+         * @returns {zho.InterventionRecord} InterventionRecord
+         * @throws {Error} If the payload is not a reader or valid buffer
+         * @throws {$protobuf.util.ProtocolError} If required fields are missing
+         */
+        InterventionRecord.decodeDelimited = function decodeDelimited(reader) {
+            if (!(reader instanceof $Reader))
+                reader = new $Reader(reader);
+            return this.decode(reader, reader.uint32());
+        };
+
+        /**
+         * Verifies an InterventionRecord message.
+         * @function verify
+         * @memberof zho.InterventionRecord
+         * @static
+         * @param {Object.<string,*>} message Plain object to verify
+         * @returns {string|null} `null` if valid, otherwise the reason why it is not
+         */
+        InterventionRecord.verify = function verify(message) {
+            if (typeof message !== "object" || message === null)
+                return "object expected";
+            if (message.action != null && message.hasOwnProperty("action"))
+                if (!$util.isString(message.action))
+                    return "action: string expected";
+            if (message.timestamp != null && message.hasOwnProperty("timestamp"))
+                if (!$util.isInteger(message.timestamp) && !(message.timestamp && $util.isInteger(message.timestamp.low) && $util.isInteger(message.timestamp.high)))
+                    return "timestamp: integer|Long expected";
+            if (message.latencyMs != null && message.hasOwnProperty("latencyMs"))
+                if (!$util.isInteger(message.latencyMs) && !(message.latencyMs && $util.isInteger(message.latencyMs.low) && $util.isInteger(message.latencyMs.high)))
+                    return "latencyMs: integer|Long expected";
+            return null;
+        };
+
+        /**
+         * Creates an InterventionRecord message from a plain object. Also converts values to their respective internal types.
+         * @function fromObject
+         * @memberof zho.InterventionRecord
+         * @static
+         * @param {Object.<string,*>} object Plain object
+         * @returns {zho.InterventionRecord} InterventionRecord
+         */
+        InterventionRecord.fromObject = function fromObject(object) {
+            if (object instanceof $root.zho.InterventionRecord)
+                return object;
+            let message = new $root.zho.InterventionRecord();
+            if (object.action != null)
+                message.action = String(object.action);
+            if (object.timestamp != null)
+                if ($util.Long)
+                    (message.timestamp = $util.Long.fromValue(object.timestamp)).unsigned = false;
+                else if (typeof object.timestamp === "string")
+                    message.timestamp = parseInt(object.timestamp, 10);
+                else if (typeof object.timestamp === "number")
+                    message.timestamp = object.timestamp;
+                else if (typeof object.timestamp === "object")
+                    message.timestamp = new $util.LongBits(object.timestamp.low >>> 0, object.timestamp.high >>> 0).toNumber();
+            if (object.latencyMs != null)
+                if ($util.Long)
+                    (message.latencyMs = $util.Long.fromValue(object.latencyMs)).unsigned = false;
+                else if (typeof object.latencyMs === "string")
+                    message.latencyMs = parseInt(object.latencyMs, 10);
+                else if (typeof object.latencyMs === "number")
+                    message.latencyMs = object.latencyMs;
+                else if (typeof object.latencyMs === "object")
+                    message.latencyMs = new $util.LongBits(object.latencyMs.low >>> 0, object.latencyMs.high >>> 0).toNumber();
+            return message;
+        };
+
+        /**
+         * Creates a plain object from an InterventionRecord message. Also converts values to other types if specified.
+         * @function toObject
+         * @memberof zho.InterventionRecord
+         * @static
+         * @param {zho.InterventionRecord} message InterventionRecord
+         * @param {$protobuf.IConversionOptions} [options] Conversion options
+         * @returns {Object.<string,*>} Plain object
+         */
+        InterventionRecord.toObject = function toObject(message, options) {
+            if (!options)
+                options = {};
+            let object = {};
+            if (options.defaults) {
+                object.action = "";
+                if ($util.Long) {
+                    let long = new $util.Long(0, 0, false);
+                    object.timestamp = options.longs === String ? long.toString() : options.longs === Number ? long.toNumber() : long;
+                } else
+                    object.timestamp = options.longs === String ? "0" : 0;
+                if ($util.Long) {
+                    let long = new $util.Long(0, 0, false);
+                    object.latencyMs = options.longs === String ? long.toString() : options.longs === Number ? long.toNumber() : long;
+                } else
+                    object.latencyMs = options.longs === String ? "0" : 0;
+            }
+            if (message.action != null && message.hasOwnProperty("action"))
+                object.action = message.action;
+            if (message.timestamp != null && message.hasOwnProperty("timestamp"))
+                if (typeof message.timestamp === "number")
+                    object.timestamp = options.longs === String ? String(message.timestamp) : message.timestamp;
+                else
+                    object.timestamp = options.longs === String ? $util.Long.prototype.toString.call(message.timestamp) : options.longs === Number ? new $util.LongBits(message.timestamp.low >>> 0, message.timestamp.high >>> 0).toNumber() : message.timestamp;
+            if (message.latencyMs != null && message.hasOwnProperty("latencyMs"))
+                if (typeof message.latencyMs === "number")
+                    object.latencyMs = options.longs === String ? String(message.latencyMs) : message.latencyMs;
+                else
+                    object.latencyMs = options.longs === String ? $util.Long.prototype.toString.call(message.latencyMs) : options.longs === Number ? new $util.LongBits(message.latencyMs.low >>> 0, message.latencyMs.high >>> 0).toNumber() : message.latencyMs;
+            return object;
+        };
+
+        /**
+         * Converts this InterventionRecord to JSON.
+         * @function toJSON
+         * @memberof zho.InterventionRecord
+         * @instance
+         * @returns {Object.<string,*>} JSON object
+         */
+        InterventionRecord.prototype.toJSON = function toJSON() {
+            return this.constructor.toObject(this, $protobuf.util.toJSONOptions);
+        };
+
+        /**
+         * Gets the default type url for InterventionRecord
+         * @function getTypeUrl
+         * @memberof zho.InterventionRecord
+         * @static
+         * @param {string} [typeUrlPrefix] your custom typeUrlPrefix(default "type.googleapis.com")
+         * @returns {string} The default type url
+         */
+        InterventionRecord.getTypeUrl = function getTypeUrl(typeUrlPrefix) {
+            if (typeUrlPrefix === undefined) {
+                typeUrlPrefix = "type.googleapis.com";
+            }
+            return typeUrlPrefix + "/zho.InterventionRecord";
+        };
+
+        return InterventionRecord;
+    })();
+
+    zho.EntityCapabilityDef = (function() {
+
+        /**
+         * Properties of an EntityCapabilityDef.
+         * @memberof zho
+         * @interface IEntityCapabilityDef
+         * @property {string|null} [id] EntityCapabilityDef id
+         * @property {string|null} [type] EntityCapabilityDef type
+         * @property {string|null} [name] EntityCapabilityDef name
+         * @property {Object.<string,string>|null} [params] EntityCapabilityDef params
+         */
+
+        /**
+         * Constructs a new EntityCapabilityDef.
+         * @memberof zho
+         * @classdesc Represents an EntityCapabilityDef.
+         * @implements IEntityCapabilityDef
+         * @constructor
+         * @param {zho.IEntityCapabilityDef=} [properties] Properties to set
+         */
+        function EntityCapabilityDef(properties) {
+            this.params = {};
+            if (properties)
+                for (let keys = Object.keys(properties), i = 0; i < keys.length; ++i)
+                    if (properties[keys[i]] != null)
+                        this[keys[i]] = properties[keys[i]];
+        }
+
+        /**
+         * EntityCapabilityDef id.
+         * @member {string} id
+         * @memberof zho.EntityCapabilityDef
+         * @instance
+         */
+        EntityCapabilityDef.prototype.id = "";
+
+        /**
+         * EntityCapabilityDef type.
+         * @member {string} type
+         * @memberof zho.EntityCapabilityDef
+         * @instance
+         */
+        EntityCapabilityDef.prototype.type = "";
+
+        /**
+         * EntityCapabilityDef name.
+         * @member {string} name
+         * @memberof zho.EntityCapabilityDef
+         * @instance
+         */
+        EntityCapabilityDef.prototype.name = "";
+
+        /**
+         * EntityCapabilityDef params.
+         * @member {Object.<string,string>} params
+         * @memberof zho.EntityCapabilityDef
+         * @instance
+         */
+        EntityCapabilityDef.prototype.params = $util.emptyObject;
+
+        /**
+         * Creates a new EntityCapabilityDef instance using the specified properties.
+         * @function create
+         * @memberof zho.EntityCapabilityDef
+         * @static
+         * @param {zho.IEntityCapabilityDef=} [properties] Properties to set
+         * @returns {zho.EntityCapabilityDef} EntityCapabilityDef instance
+         */
+        EntityCapabilityDef.create = function create(properties) {
+            return new EntityCapabilityDef(properties);
+        };
+
+        /**
+         * Encodes the specified EntityCapabilityDef message. Does not implicitly {@link zho.EntityCapabilityDef.verify|verify} messages.
+         * @function encode
+         * @memberof zho.EntityCapabilityDef
+         * @static
+         * @param {zho.IEntityCapabilityDef} message EntityCapabilityDef message or plain object to encode
+         * @param {$protobuf.Writer} [writer] Writer to encode to
+         * @returns {$protobuf.Writer} Writer
+         */
+        EntityCapabilityDef.encode = function encode(message, writer) {
+            if (!writer)
+                writer = $Writer.create();
+            if (message.id != null && Object.hasOwnProperty.call(message, "id"))
+                writer.uint32(/* id 1, wireType 2 =*/10).string(message.id);
+            if (message.type != null && Object.hasOwnProperty.call(message, "type"))
+                writer.uint32(/* id 2, wireType 2 =*/18).string(message.type);
+            if (message.name != null && Object.hasOwnProperty.call(message, "name"))
+                writer.uint32(/* id 3, wireType 2 =*/26).string(message.name);
+            if (message.params != null && Object.hasOwnProperty.call(message, "params"))
+                for (let keys = Object.keys(message.params), i = 0; i < keys.length; ++i)
+                    writer.uint32(/* id 4, wireType 2 =*/34).fork().uint32(/* id 1, wireType 2 =*/10).string(keys[i]).uint32(/* id 2, wireType 2 =*/18).string(message.params[keys[i]]).ldelim();
+            return writer;
+        };
+
+        /**
+         * Encodes the specified EntityCapabilityDef message, length delimited. Does not implicitly {@link zho.EntityCapabilityDef.verify|verify} messages.
+         * @function encodeDelimited
+         * @memberof zho.EntityCapabilityDef
+         * @static
+         * @param {zho.IEntityCapabilityDef} message EntityCapabilityDef message or plain object to encode
+         * @param {$protobuf.Writer} [writer] Writer to encode to
+         * @returns {$protobuf.Writer} Writer
+         */
+        EntityCapabilityDef.encodeDelimited = function encodeDelimited(message, writer) {
+            return this.encode(message, writer).ldelim();
+        };
+
+        /**
+         * Decodes an EntityCapabilityDef message from the specified reader or buffer.
+         * @function decode
+         * @memberof zho.EntityCapabilityDef
+         * @static
+         * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+         * @param {number} [length] Message length if known beforehand
+         * @returns {zho.EntityCapabilityDef} EntityCapabilityDef
+         * @throws {Error} If the payload is not a reader or valid buffer
+         * @throws {$protobuf.util.ProtocolError} If required fields are missing
+         */
+        EntityCapabilityDef.decode = function decode(reader, length, error) {
+            if (!(reader instanceof $Reader))
+                reader = $Reader.create(reader);
+            let end = length === undefined ? reader.len : reader.pos + length, message = new $root.zho.EntityCapabilityDef(), key, value;
+            while (reader.pos < end) {
+                let tag = reader.uint32();
+                if (tag === error)
+                    break;
+                switch (tag >>> 3) {
+                case 1: {
+                        message.id = reader.string();
+                        break;
+                    }
+                case 2: {
+                        message.type = reader.string();
+                        break;
+                    }
+                case 3: {
+                        message.name = reader.string();
+                        break;
+                    }
+                case 4: {
+                        if (message.params === $util.emptyObject)
+                            message.params = {};
+                        let end2 = reader.uint32() + reader.pos;
+                        key = "";
+                        value = "";
+                        while (reader.pos < end2) {
+                            let tag2 = reader.uint32();
+                            switch (tag2 >>> 3) {
+                            case 1:
+                                key = reader.string();
+                                break;
+                            case 2:
+                                value = reader.string();
+                                break;
+                            default:
+                                reader.skipType(tag2 & 7);
+                                break;
+                            }
+                        }
+                        message.params[key] = value;
+                        break;
+                    }
+                default:
+                    reader.skipType(tag & 7);
+                    break;
+                }
+            }
+            return message;
+        };
+
+        /**
+         * Decodes an EntityCapabilityDef message from the specified reader or buffer, length delimited.
+         * @function decodeDelimited
+         * @memberof zho.EntityCapabilityDef
+         * @static
+         * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+         * @returns {zho.EntityCapabilityDef} EntityCapabilityDef
+         * @throws {Error} If the payload is not a reader or valid buffer
+         * @throws {$protobuf.util.ProtocolError} If required fields are missing
+         */
+        EntityCapabilityDef.decodeDelimited = function decodeDelimited(reader) {
+            if (!(reader instanceof $Reader))
+                reader = new $Reader(reader);
+            return this.decode(reader, reader.uint32());
+        };
+
+        /**
+         * Verifies an EntityCapabilityDef message.
+         * @function verify
+         * @memberof zho.EntityCapabilityDef
+         * @static
+         * @param {Object.<string,*>} message Plain object to verify
+         * @returns {string|null} `null` if valid, otherwise the reason why it is not
+         */
+        EntityCapabilityDef.verify = function verify(message) {
+            if (typeof message !== "object" || message === null)
+                return "object expected";
+            if (message.id != null && message.hasOwnProperty("id"))
+                if (!$util.isString(message.id))
+                    return "id: string expected";
+            if (message.type != null && message.hasOwnProperty("type"))
+                if (!$util.isString(message.type))
+                    return "type: string expected";
+            if (message.name != null && message.hasOwnProperty("name"))
+                if (!$util.isString(message.name))
+                    return "name: string expected";
+            if (message.params != null && message.hasOwnProperty("params")) {
+                if (!$util.isObject(message.params))
+                    return "params: object expected";
+                let key = Object.keys(message.params);
+                for (let i = 0; i < key.length; ++i)
+                    if (!$util.isString(message.params[key[i]]))
+                        return "params: string{k:string} expected";
+            }
+            return null;
+        };
+
+        /**
+         * Creates an EntityCapabilityDef message from a plain object. Also converts values to their respective internal types.
+         * @function fromObject
+         * @memberof zho.EntityCapabilityDef
+         * @static
+         * @param {Object.<string,*>} object Plain object
+         * @returns {zho.EntityCapabilityDef} EntityCapabilityDef
+         */
+        EntityCapabilityDef.fromObject = function fromObject(object) {
+            if (object instanceof $root.zho.EntityCapabilityDef)
+                return object;
+            let message = new $root.zho.EntityCapabilityDef();
+            if (object.id != null)
+                message.id = String(object.id);
+            if (object.type != null)
+                message.type = String(object.type);
+            if (object.name != null)
+                message.name = String(object.name);
+            if (object.params) {
+                if (typeof object.params !== "object")
+                    throw TypeError(".zho.EntityCapabilityDef.params: object expected");
+                message.params = {};
+                for (let keys = Object.keys(object.params), i = 0; i < keys.length; ++i)
+                    message.params[keys[i]] = String(object.params[keys[i]]);
+            }
+            return message;
+        };
+
+        /**
+         * Creates a plain object from an EntityCapabilityDef message. Also converts values to other types if specified.
+         * @function toObject
+         * @memberof zho.EntityCapabilityDef
+         * @static
+         * @param {zho.EntityCapabilityDef} message EntityCapabilityDef
+         * @param {$protobuf.IConversionOptions} [options] Conversion options
+         * @returns {Object.<string,*>} Plain object
+         */
+        EntityCapabilityDef.toObject = function toObject(message, options) {
+            if (!options)
+                options = {};
+            let object = {};
+            if (options.objects || options.defaults)
+                object.params = {};
+            if (options.defaults) {
+                object.id = "";
+                object.type = "";
+                object.name = "";
+            }
+            if (message.id != null && message.hasOwnProperty("id"))
+                object.id = message.id;
+            if (message.type != null && message.hasOwnProperty("type"))
+                object.type = message.type;
+            if (message.name != null && message.hasOwnProperty("name"))
+                object.name = message.name;
+            let keys2;
+            if (message.params && (keys2 = Object.keys(message.params)).length) {
+                object.params = {};
+                for (let j = 0; j < keys2.length; ++j)
+                    object.params[keys2[j]] = message.params[keys2[j]];
+            }
+            return object;
+        };
+
+        /**
+         * Converts this EntityCapabilityDef to JSON.
+         * @function toJSON
+         * @memberof zho.EntityCapabilityDef
+         * @instance
+         * @returns {Object.<string,*>} JSON object
+         */
+        EntityCapabilityDef.prototype.toJSON = function toJSON() {
+            return this.constructor.toObject(this, $protobuf.util.toJSONOptions);
+        };
+
+        /**
+         * Gets the default type url for EntityCapabilityDef
+         * @function getTypeUrl
+         * @memberof zho.EntityCapabilityDef
+         * @static
+         * @param {string} [typeUrlPrefix] your custom typeUrlPrefix(default "type.googleapis.com")
+         * @returns {string} The default type url
+         */
+        EntityCapabilityDef.getTypeUrl = function getTypeUrl(typeUrlPrefix) {
+            if (typeUrlPrefix === undefined) {
+                typeUrlPrefix = "type.googleapis.com";
+            }
+            return typeUrlPrefix + "/zho.EntityCapabilityDef";
+        };
+
+        return EntityCapabilityDef;
+    })();
+
+    zho.EntityConstraints = (function() {
+
+        /**
+         * Properties of an EntityConstraints.
+         * @memberof zho
+         * @interface IEntityConstraints
+         * @property {number|null} [maxSpeed] EntityConstraints maxSpeed
+         * @property {number|null} [maxPayload] EntityConstraints maxPayload
+         * @property {number|null} [maxRange] EntityConstraints maxRange
+         * @property {number|null} [maxClimb] EntityConstraints maxClimb
+         */
+
+        /**
+         * Constructs a new EntityConstraints.
+         * @memberof zho
+         * @classdesc Represents an EntityConstraints.
+         * @implements IEntityConstraints
+         * @constructor
+         * @param {zho.IEntityConstraints=} [properties] Properties to set
+         */
+        function EntityConstraints(properties) {
+            if (properties)
+                for (let keys = Object.keys(properties), i = 0; i < keys.length; ++i)
+                    if (properties[keys[i]] != null)
+                        this[keys[i]] = properties[keys[i]];
+        }
+
+        /**
+         * EntityConstraints maxSpeed.
+         * @member {number} maxSpeed
+         * @memberof zho.EntityConstraints
+         * @instance
+         */
+        EntityConstraints.prototype.maxSpeed = 0;
+
+        /**
+         * EntityConstraints maxPayload.
+         * @member {number} maxPayload
+         * @memberof zho.EntityConstraints
+         * @instance
+         */
+        EntityConstraints.prototype.maxPayload = 0;
+
+        /**
+         * EntityConstraints maxRange.
+         * @member {number} maxRange
+         * @memberof zho.EntityConstraints
+         * @instance
+         */
+        EntityConstraints.prototype.maxRange = 0;
+
+        /**
+         * EntityConstraints maxClimb.
+         * @member {number} maxClimb
+         * @memberof zho.EntityConstraints
+         * @instance
+         */
+        EntityConstraints.prototype.maxClimb = 0;
+
+        /**
+         * Creates a new EntityConstraints instance using the specified properties.
+         * @function create
+         * @memberof zho.EntityConstraints
+         * @static
+         * @param {zho.IEntityConstraints=} [properties] Properties to set
+         * @returns {zho.EntityConstraints} EntityConstraints instance
+         */
+        EntityConstraints.create = function create(properties) {
+            return new EntityConstraints(properties);
+        };
+
+        /**
+         * Encodes the specified EntityConstraints message. Does not implicitly {@link zho.EntityConstraints.verify|verify} messages.
+         * @function encode
+         * @memberof zho.EntityConstraints
+         * @static
+         * @param {zho.IEntityConstraints} message EntityConstraints message or plain object to encode
+         * @param {$protobuf.Writer} [writer] Writer to encode to
+         * @returns {$protobuf.Writer} Writer
+         */
+        EntityConstraints.encode = function encode(message, writer) {
+            if (!writer)
+                writer = $Writer.create();
+            if (message.maxSpeed != null && Object.hasOwnProperty.call(message, "maxSpeed"))
+                writer.uint32(/* id 1, wireType 5 =*/13).float(message.maxSpeed);
+            if (message.maxPayload != null && Object.hasOwnProperty.call(message, "maxPayload"))
+                writer.uint32(/* id 2, wireType 5 =*/21).float(message.maxPayload);
+            if (message.maxRange != null && Object.hasOwnProperty.call(message, "maxRange"))
+                writer.uint32(/* id 3, wireType 5 =*/29).float(message.maxRange);
+            if (message.maxClimb != null && Object.hasOwnProperty.call(message, "maxClimb"))
+                writer.uint32(/* id 4, wireType 5 =*/37).float(message.maxClimb);
+            return writer;
+        };
+
+        /**
+         * Encodes the specified EntityConstraints message, length delimited. Does not implicitly {@link zho.EntityConstraints.verify|verify} messages.
+         * @function encodeDelimited
+         * @memberof zho.EntityConstraints
+         * @static
+         * @param {zho.IEntityConstraints} message EntityConstraints message or plain object to encode
+         * @param {$protobuf.Writer} [writer] Writer to encode to
+         * @returns {$protobuf.Writer} Writer
+         */
+        EntityConstraints.encodeDelimited = function encodeDelimited(message, writer) {
+            return this.encode(message, writer).ldelim();
+        };
+
+        /**
+         * Decodes an EntityConstraints message from the specified reader or buffer.
+         * @function decode
+         * @memberof zho.EntityConstraints
+         * @static
+         * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+         * @param {number} [length] Message length if known beforehand
+         * @returns {zho.EntityConstraints} EntityConstraints
+         * @throws {Error} If the payload is not a reader or valid buffer
+         * @throws {$protobuf.util.ProtocolError} If required fields are missing
+         */
+        EntityConstraints.decode = function decode(reader, length, error) {
+            if (!(reader instanceof $Reader))
+                reader = $Reader.create(reader);
+            let end = length === undefined ? reader.len : reader.pos + length, message = new $root.zho.EntityConstraints();
+            while (reader.pos < end) {
+                let tag = reader.uint32();
+                if (tag === error)
+                    break;
+                switch (tag >>> 3) {
+                case 1: {
+                        message.maxSpeed = reader.float();
+                        break;
+                    }
+                case 2: {
+                        message.maxPayload = reader.float();
+                        break;
+                    }
+                case 3: {
+                        message.maxRange = reader.float();
+                        break;
+                    }
+                case 4: {
+                        message.maxClimb = reader.float();
+                        break;
+                    }
+                default:
+                    reader.skipType(tag & 7);
+                    break;
+                }
+            }
+            return message;
+        };
+
+        /**
+         * Decodes an EntityConstraints message from the specified reader or buffer, length delimited.
+         * @function decodeDelimited
+         * @memberof zho.EntityConstraints
+         * @static
+         * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+         * @returns {zho.EntityConstraints} EntityConstraints
+         * @throws {Error} If the payload is not a reader or valid buffer
+         * @throws {$protobuf.util.ProtocolError} If required fields are missing
+         */
+        EntityConstraints.decodeDelimited = function decodeDelimited(reader) {
+            if (!(reader instanceof $Reader))
+                reader = new $Reader(reader);
+            return this.decode(reader, reader.uint32());
+        };
+
+        /**
+         * Verifies an EntityConstraints message.
+         * @function verify
+         * @memberof zho.EntityConstraints
+         * @static
+         * @param {Object.<string,*>} message Plain object to verify
+         * @returns {string|null} `null` if valid, otherwise the reason why it is not
+         */
+        EntityConstraints.verify = function verify(message) {
+            if (typeof message !== "object" || message === null)
+                return "object expected";
+            if (message.maxSpeed != null && message.hasOwnProperty("maxSpeed"))
+                if (typeof message.maxSpeed !== "number")
+                    return "maxSpeed: number expected";
+            if (message.maxPayload != null && message.hasOwnProperty("maxPayload"))
+                if (typeof message.maxPayload !== "number")
+                    return "maxPayload: number expected";
+            if (message.maxRange != null && message.hasOwnProperty("maxRange"))
+                if (typeof message.maxRange !== "number")
+                    return "maxRange: number expected";
+            if (message.maxClimb != null && message.hasOwnProperty("maxClimb"))
+                if (typeof message.maxClimb !== "number")
+                    return "maxClimb: number expected";
+            return null;
+        };
+
+        /**
+         * Creates an EntityConstraints message from a plain object. Also converts values to their respective internal types.
+         * @function fromObject
+         * @memberof zho.EntityConstraints
+         * @static
+         * @param {Object.<string,*>} object Plain object
+         * @returns {zho.EntityConstraints} EntityConstraints
+         */
+        EntityConstraints.fromObject = function fromObject(object) {
+            if (object instanceof $root.zho.EntityConstraints)
+                return object;
+            let message = new $root.zho.EntityConstraints();
+            if (object.maxSpeed != null)
+                message.maxSpeed = Number(object.maxSpeed);
+            if (object.maxPayload != null)
+                message.maxPayload = Number(object.maxPayload);
+            if (object.maxRange != null)
+                message.maxRange = Number(object.maxRange);
+            if (object.maxClimb != null)
+                message.maxClimb = Number(object.maxClimb);
+            return message;
+        };
+
+        /**
+         * Creates a plain object from an EntityConstraints message. Also converts values to other types if specified.
+         * @function toObject
+         * @memberof zho.EntityConstraints
+         * @static
+         * @param {zho.EntityConstraints} message EntityConstraints
+         * @param {$protobuf.IConversionOptions} [options] Conversion options
+         * @returns {Object.<string,*>} Plain object
+         */
+        EntityConstraints.toObject = function toObject(message, options) {
+            if (!options)
+                options = {};
+            let object = {};
+            if (options.defaults) {
+                object.maxSpeed = 0;
+                object.maxPayload = 0;
+                object.maxRange = 0;
+                object.maxClimb = 0;
+            }
+            if (message.maxSpeed != null && message.hasOwnProperty("maxSpeed"))
+                object.maxSpeed = options.json && !isFinite(message.maxSpeed) ? String(message.maxSpeed) : message.maxSpeed;
+            if (message.maxPayload != null && message.hasOwnProperty("maxPayload"))
+                object.maxPayload = options.json && !isFinite(message.maxPayload) ? String(message.maxPayload) : message.maxPayload;
+            if (message.maxRange != null && message.hasOwnProperty("maxRange"))
+                object.maxRange = options.json && !isFinite(message.maxRange) ? String(message.maxRange) : message.maxRange;
+            if (message.maxClimb != null && message.hasOwnProperty("maxClimb"))
+                object.maxClimb = options.json && !isFinite(message.maxClimb) ? String(message.maxClimb) : message.maxClimb;
+            return object;
+        };
+
+        /**
+         * Converts this EntityConstraints to JSON.
+         * @function toJSON
+         * @memberof zho.EntityConstraints
+         * @instance
+         * @returns {Object.<string,*>} JSON object
+         */
+        EntityConstraints.prototype.toJSON = function toJSON() {
+            return this.constructor.toObject(this, $protobuf.util.toJSONOptions);
+        };
+
+        /**
+         * Gets the default type url for EntityConstraints
+         * @function getTypeUrl
+         * @memberof zho.EntityConstraints
+         * @static
+         * @param {string} [typeUrlPrefix] your custom typeUrlPrefix(default "type.googleapis.com")
+         * @returns {string} The default type url
+         */
+        EntityConstraints.getTypeUrl = function getTypeUrl(typeUrlPrefix) {
+            if (typeUrlPrefix === undefined) {
+                typeUrlPrefix = "type.googleapis.com";
+            }
+            return typeUrlPrefix + "/zho.EntityConstraints";
+        };
+
+        return EntityConstraints;
+    })();
+
+    zho.EntityVelocityVec = (function() {
+
+        /**
+         * Properties of an EntityVelocityVec.
+         * @memberof zho
+         * @interface IEntityVelocityVec
+         * @property {number|null} [linearX] EntityVelocityVec linearX
+         * @property {number|null} [linearY] EntityVelocityVec linearY
+         * @property {number|null} [angularZ] EntityVelocityVec angularZ
+         */
+
+        /**
+         * Constructs a new EntityVelocityVec.
+         * @memberof zho
+         * @classdesc Represents an EntityVelocityVec.
+         * @implements IEntityVelocityVec
+         * @constructor
+         * @param {zho.IEntityVelocityVec=} [properties] Properties to set
+         */
+        function EntityVelocityVec(properties) {
+            if (properties)
+                for (let keys = Object.keys(properties), i = 0; i < keys.length; ++i)
+                    if (properties[keys[i]] != null)
+                        this[keys[i]] = properties[keys[i]];
+        }
+
+        /**
+         * EntityVelocityVec linearX.
+         * @member {number} linearX
+         * @memberof zho.EntityVelocityVec
+         * @instance
+         */
+        EntityVelocityVec.prototype.linearX = 0;
+
+        /**
+         * EntityVelocityVec linearY.
+         * @member {number} linearY
+         * @memberof zho.EntityVelocityVec
+         * @instance
+         */
+        EntityVelocityVec.prototype.linearY = 0;
+
+        /**
+         * EntityVelocityVec angularZ.
+         * @member {number} angularZ
+         * @memberof zho.EntityVelocityVec
+         * @instance
+         */
+        EntityVelocityVec.prototype.angularZ = 0;
+
+        /**
+         * Creates a new EntityVelocityVec instance using the specified properties.
+         * @function create
+         * @memberof zho.EntityVelocityVec
+         * @static
+         * @param {zho.IEntityVelocityVec=} [properties] Properties to set
+         * @returns {zho.EntityVelocityVec} EntityVelocityVec instance
+         */
+        EntityVelocityVec.create = function create(properties) {
+            return new EntityVelocityVec(properties);
+        };
+
+        /**
+         * Encodes the specified EntityVelocityVec message. Does not implicitly {@link zho.EntityVelocityVec.verify|verify} messages.
+         * @function encode
+         * @memberof zho.EntityVelocityVec
+         * @static
+         * @param {zho.IEntityVelocityVec} message EntityVelocityVec message or plain object to encode
+         * @param {$protobuf.Writer} [writer] Writer to encode to
+         * @returns {$protobuf.Writer} Writer
+         */
+        EntityVelocityVec.encode = function encode(message, writer) {
+            if (!writer)
+                writer = $Writer.create();
+            if (message.linearX != null && Object.hasOwnProperty.call(message, "linearX"))
+                writer.uint32(/* id 1, wireType 5 =*/13).float(message.linearX);
+            if (message.linearY != null && Object.hasOwnProperty.call(message, "linearY"))
+                writer.uint32(/* id 2, wireType 5 =*/21).float(message.linearY);
+            if (message.angularZ != null && Object.hasOwnProperty.call(message, "angularZ"))
+                writer.uint32(/* id 3, wireType 5 =*/29).float(message.angularZ);
+            return writer;
+        };
+
+        /**
+         * Encodes the specified EntityVelocityVec message, length delimited. Does not implicitly {@link zho.EntityVelocityVec.verify|verify} messages.
+         * @function encodeDelimited
+         * @memberof zho.EntityVelocityVec
+         * @static
+         * @param {zho.IEntityVelocityVec} message EntityVelocityVec message or plain object to encode
+         * @param {$protobuf.Writer} [writer] Writer to encode to
+         * @returns {$protobuf.Writer} Writer
+         */
+        EntityVelocityVec.encodeDelimited = function encodeDelimited(message, writer) {
+            return this.encode(message, writer).ldelim();
+        };
+
+        /**
+         * Decodes an EntityVelocityVec message from the specified reader or buffer.
+         * @function decode
+         * @memberof zho.EntityVelocityVec
+         * @static
+         * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+         * @param {number} [length] Message length if known beforehand
+         * @returns {zho.EntityVelocityVec} EntityVelocityVec
+         * @throws {Error} If the payload is not a reader or valid buffer
+         * @throws {$protobuf.util.ProtocolError} If required fields are missing
+         */
+        EntityVelocityVec.decode = function decode(reader, length, error) {
+            if (!(reader instanceof $Reader))
+                reader = $Reader.create(reader);
+            let end = length === undefined ? reader.len : reader.pos + length, message = new $root.zho.EntityVelocityVec();
+            while (reader.pos < end) {
+                let tag = reader.uint32();
+                if (tag === error)
+                    break;
+                switch (tag >>> 3) {
+                case 1: {
+                        message.linearX = reader.float();
+                        break;
+                    }
+                case 2: {
+                        message.linearY = reader.float();
+                        break;
+                    }
+                case 3: {
+                        message.angularZ = reader.float();
+                        break;
+                    }
+                default:
+                    reader.skipType(tag & 7);
+                    break;
+                }
+            }
+            return message;
+        };
+
+        /**
+         * Decodes an EntityVelocityVec message from the specified reader or buffer, length delimited.
+         * @function decodeDelimited
+         * @memberof zho.EntityVelocityVec
+         * @static
+         * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+         * @returns {zho.EntityVelocityVec} EntityVelocityVec
+         * @throws {Error} If the payload is not a reader or valid buffer
+         * @throws {$protobuf.util.ProtocolError} If required fields are missing
+         */
+        EntityVelocityVec.decodeDelimited = function decodeDelimited(reader) {
+            if (!(reader instanceof $Reader))
+                reader = new $Reader(reader);
+            return this.decode(reader, reader.uint32());
+        };
+
+        /**
+         * Verifies an EntityVelocityVec message.
+         * @function verify
+         * @memberof zho.EntityVelocityVec
+         * @static
+         * @param {Object.<string,*>} message Plain object to verify
+         * @returns {string|null} `null` if valid, otherwise the reason why it is not
+         */
+        EntityVelocityVec.verify = function verify(message) {
+            if (typeof message !== "object" || message === null)
+                return "object expected";
+            if (message.linearX != null && message.hasOwnProperty("linearX"))
+                if (typeof message.linearX !== "number")
+                    return "linearX: number expected";
+            if (message.linearY != null && message.hasOwnProperty("linearY"))
+                if (typeof message.linearY !== "number")
+                    return "linearY: number expected";
+            if (message.angularZ != null && message.hasOwnProperty("angularZ"))
+                if (typeof message.angularZ !== "number")
+                    return "angularZ: number expected";
+            return null;
+        };
+
+        /**
+         * Creates an EntityVelocityVec message from a plain object. Also converts values to their respective internal types.
+         * @function fromObject
+         * @memberof zho.EntityVelocityVec
+         * @static
+         * @param {Object.<string,*>} object Plain object
+         * @returns {zho.EntityVelocityVec} EntityVelocityVec
+         */
+        EntityVelocityVec.fromObject = function fromObject(object) {
+            if (object instanceof $root.zho.EntityVelocityVec)
+                return object;
+            let message = new $root.zho.EntityVelocityVec();
+            if (object.linearX != null)
+                message.linearX = Number(object.linearX);
+            if (object.linearY != null)
+                message.linearY = Number(object.linearY);
+            if (object.angularZ != null)
+                message.angularZ = Number(object.angularZ);
+            return message;
+        };
+
+        /**
+         * Creates a plain object from an EntityVelocityVec message. Also converts values to other types if specified.
+         * @function toObject
+         * @memberof zho.EntityVelocityVec
+         * @static
+         * @param {zho.EntityVelocityVec} message EntityVelocityVec
+         * @param {$protobuf.IConversionOptions} [options] Conversion options
+         * @returns {Object.<string,*>} Plain object
+         */
+        EntityVelocityVec.toObject = function toObject(message, options) {
+            if (!options)
+                options = {};
+            let object = {};
+            if (options.defaults) {
+                object.linearX = 0;
+                object.linearY = 0;
+                object.angularZ = 0;
+            }
+            if (message.linearX != null && message.hasOwnProperty("linearX"))
+                object.linearX = options.json && !isFinite(message.linearX) ? String(message.linearX) : message.linearX;
+            if (message.linearY != null && message.hasOwnProperty("linearY"))
+                object.linearY = options.json && !isFinite(message.linearY) ? String(message.linearY) : message.linearY;
+            if (message.angularZ != null && message.hasOwnProperty("angularZ"))
+                object.angularZ = options.json && !isFinite(message.angularZ) ? String(message.angularZ) : message.angularZ;
+            return object;
+        };
+
+        /**
+         * Converts this EntityVelocityVec to JSON.
+         * @function toJSON
+         * @memberof zho.EntityVelocityVec
+         * @instance
+         * @returns {Object.<string,*>} JSON object
+         */
+        EntityVelocityVec.prototype.toJSON = function toJSON() {
+            return this.constructor.toObject(this, $protobuf.util.toJSONOptions);
+        };
+
+        /**
+         * Gets the default type url for EntityVelocityVec
+         * @function getTypeUrl
+         * @memberof zho.EntityVelocityVec
+         * @static
+         * @param {string} [typeUrlPrefix] your custom typeUrlPrefix(default "type.googleapis.com")
+         * @returns {string} The default type url
+         */
+        EntityVelocityVec.getTypeUrl = function getTypeUrl(typeUrlPrefix) {
+            if (typeUrlPrefix === undefined) {
+                typeUrlPrefix = "type.googleapis.com";
+            }
+            return typeUrlPrefix + "/zho.EntityVelocityVec";
+        };
+
+        return EntityVelocityVec;
+    })();
+
+    zho.MachineProfile = (function() {
+
+        /**
+         * Properties of a MachineProfile.
+         * @memberof zho
+         * @interface IMachineProfile
+         * @property {string|null} [entityId] MachineProfile entityId
+         * @property {string|null} [displayName] MachineProfile displayName
+         * @property {zho.MachineProfile.MachineType|null} [machineType] MachineProfile machineType
+         * @property {Array.<zho.IEntityCapabilityDef>|null} [capabilities] MachineProfile capabilities
+         * @property {zho.IEntityConstraints|null} [constraints] MachineProfile constraints
+         * @property {Object.<string,string>|null} [properties] MachineProfile properties
+         */
+
+        /**
+         * Constructs a new MachineProfile.
+         * @memberof zho
+         * @classdesc Represents a MachineProfile.
+         * @implements IMachineProfile
+         * @constructor
+         * @param {zho.IMachineProfile=} [properties] Properties to set
+         */
+        function MachineProfile(properties) {
+            this.capabilities = [];
+            this.properties = {};
+            if (properties)
+                for (let keys = Object.keys(properties), i = 0; i < keys.length; ++i)
+                    if (properties[keys[i]] != null)
+                        this[keys[i]] = properties[keys[i]];
+        }
+
+        /**
+         * MachineProfile entityId.
+         * @member {string} entityId
+         * @memberof zho.MachineProfile
+         * @instance
+         */
+        MachineProfile.prototype.entityId = "";
+
+        /**
+         * MachineProfile displayName.
+         * @member {string} displayName
+         * @memberof zho.MachineProfile
+         * @instance
+         */
+        MachineProfile.prototype.displayName = "";
+
+        /**
+         * MachineProfile machineType.
+         * @member {zho.MachineProfile.MachineType} machineType
+         * @memberof zho.MachineProfile
+         * @instance
+         */
+        MachineProfile.prototype.machineType = 0;
+
+        /**
+         * MachineProfile capabilities.
+         * @member {Array.<zho.IEntityCapabilityDef>} capabilities
+         * @memberof zho.MachineProfile
+         * @instance
+         */
+        MachineProfile.prototype.capabilities = $util.emptyArray;
+
+        /**
+         * MachineProfile constraints.
+         * @member {zho.IEntityConstraints|null|undefined} constraints
+         * @memberof zho.MachineProfile
+         * @instance
+         */
+        MachineProfile.prototype.constraints = null;
+
+        /**
+         * MachineProfile properties.
+         * @member {Object.<string,string>} properties
+         * @memberof zho.MachineProfile
+         * @instance
+         */
+        MachineProfile.prototype.properties = $util.emptyObject;
+
+        /**
+         * Creates a new MachineProfile instance using the specified properties.
+         * @function create
+         * @memberof zho.MachineProfile
+         * @static
+         * @param {zho.IMachineProfile=} [properties] Properties to set
+         * @returns {zho.MachineProfile} MachineProfile instance
+         */
+        MachineProfile.create = function create(properties) {
+            return new MachineProfile(properties);
+        };
+
+        /**
+         * Encodes the specified MachineProfile message. Does not implicitly {@link zho.MachineProfile.verify|verify} messages.
+         * @function encode
+         * @memberof zho.MachineProfile
+         * @static
+         * @param {zho.IMachineProfile} message MachineProfile message or plain object to encode
+         * @param {$protobuf.Writer} [writer] Writer to encode to
+         * @returns {$protobuf.Writer} Writer
+         */
+        MachineProfile.encode = function encode(message, writer) {
+            if (!writer)
+                writer = $Writer.create();
+            if (message.entityId != null && Object.hasOwnProperty.call(message, "entityId"))
+                writer.uint32(/* id 1, wireType 2 =*/10).string(message.entityId);
+            if (message.displayName != null && Object.hasOwnProperty.call(message, "displayName"))
+                writer.uint32(/* id 2, wireType 2 =*/18).string(message.displayName);
+            if (message.machineType != null && Object.hasOwnProperty.call(message, "machineType"))
+                writer.uint32(/* id 3, wireType 0 =*/24).int32(message.machineType);
+            if (message.capabilities != null && message.capabilities.length)
+                for (let i = 0; i < message.capabilities.length; ++i)
+                    $root.zho.EntityCapabilityDef.encode(message.capabilities[i], writer.uint32(/* id 4, wireType 2 =*/34).fork()).ldelim();
+            if (message.constraints != null && Object.hasOwnProperty.call(message, "constraints"))
+                $root.zho.EntityConstraints.encode(message.constraints, writer.uint32(/* id 5, wireType 2 =*/42).fork()).ldelim();
+            if (message.properties != null && Object.hasOwnProperty.call(message, "properties"))
+                for (let keys = Object.keys(message.properties), i = 0; i < keys.length; ++i)
+                    writer.uint32(/* id 6, wireType 2 =*/50).fork().uint32(/* id 1, wireType 2 =*/10).string(keys[i]).uint32(/* id 2, wireType 2 =*/18).string(message.properties[keys[i]]).ldelim();
+            return writer;
+        };
+
+        /**
+         * Encodes the specified MachineProfile message, length delimited. Does not implicitly {@link zho.MachineProfile.verify|verify} messages.
+         * @function encodeDelimited
+         * @memberof zho.MachineProfile
+         * @static
+         * @param {zho.IMachineProfile} message MachineProfile message or plain object to encode
+         * @param {$protobuf.Writer} [writer] Writer to encode to
+         * @returns {$protobuf.Writer} Writer
+         */
+        MachineProfile.encodeDelimited = function encodeDelimited(message, writer) {
+            return this.encode(message, writer).ldelim();
+        };
+
+        /**
+         * Decodes a MachineProfile message from the specified reader or buffer.
+         * @function decode
+         * @memberof zho.MachineProfile
+         * @static
+         * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+         * @param {number} [length] Message length if known beforehand
+         * @returns {zho.MachineProfile} MachineProfile
+         * @throws {Error} If the payload is not a reader or valid buffer
+         * @throws {$protobuf.util.ProtocolError} If required fields are missing
+         */
+        MachineProfile.decode = function decode(reader, length, error) {
+            if (!(reader instanceof $Reader))
+                reader = $Reader.create(reader);
+            let end = length === undefined ? reader.len : reader.pos + length, message = new $root.zho.MachineProfile(), key, value;
+            while (reader.pos < end) {
+                let tag = reader.uint32();
+                if (tag === error)
+                    break;
+                switch (tag >>> 3) {
+                case 1: {
+                        message.entityId = reader.string();
+                        break;
+                    }
+                case 2: {
+                        message.displayName = reader.string();
+                        break;
+                    }
+                case 3: {
+                        message.machineType = reader.int32();
+                        break;
+                    }
+                case 4: {
+                        if (!(message.capabilities && message.capabilities.length))
+                            message.capabilities = [];
+                        message.capabilities.push($root.zho.EntityCapabilityDef.decode(reader, reader.uint32()));
+                        break;
+                    }
+                case 5: {
+                        message.constraints = $root.zho.EntityConstraints.decode(reader, reader.uint32());
+                        break;
+                    }
+                case 6: {
+                        if (message.properties === $util.emptyObject)
+                            message.properties = {};
+                        let end2 = reader.uint32() + reader.pos;
+                        key = "";
+                        value = "";
+                        while (reader.pos < end2) {
+                            let tag2 = reader.uint32();
+                            switch (tag2 >>> 3) {
+                            case 1:
+                                key = reader.string();
+                                break;
+                            case 2:
+                                value = reader.string();
+                                break;
+                            default:
+                                reader.skipType(tag2 & 7);
+                                break;
+                            }
+                        }
+                        message.properties[key] = value;
+                        break;
+                    }
+                default:
+                    reader.skipType(tag & 7);
+                    break;
+                }
+            }
+            return message;
+        };
+
+        /**
+         * Decodes a MachineProfile message from the specified reader or buffer, length delimited.
+         * @function decodeDelimited
+         * @memberof zho.MachineProfile
+         * @static
+         * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+         * @returns {zho.MachineProfile} MachineProfile
+         * @throws {Error} If the payload is not a reader or valid buffer
+         * @throws {$protobuf.util.ProtocolError} If required fields are missing
+         */
+        MachineProfile.decodeDelimited = function decodeDelimited(reader) {
+            if (!(reader instanceof $Reader))
+                reader = new $Reader(reader);
+            return this.decode(reader, reader.uint32());
+        };
+
+        /**
+         * Verifies a MachineProfile message.
+         * @function verify
+         * @memberof zho.MachineProfile
+         * @static
+         * @param {Object.<string,*>} message Plain object to verify
+         * @returns {string|null} `null` if valid, otherwise the reason why it is not
+         */
+        MachineProfile.verify = function verify(message) {
+            if (typeof message !== "object" || message === null)
+                return "object expected";
+            if (message.entityId != null && message.hasOwnProperty("entityId"))
+                if (!$util.isString(message.entityId))
+                    return "entityId: string expected";
+            if (message.displayName != null && message.hasOwnProperty("displayName"))
+                if (!$util.isString(message.displayName))
+                    return "displayName: string expected";
+            if (message.machineType != null && message.hasOwnProperty("machineType"))
+                switch (message.machineType) {
+                default:
+                    return "machineType: enum value expected";
+                case 0:
+                case 1:
+                case 2:
+                case 3:
+                case 4:
+                    break;
+                }
+            if (message.capabilities != null && message.hasOwnProperty("capabilities")) {
+                if (!Array.isArray(message.capabilities))
+                    return "capabilities: array expected";
+                for (let i = 0; i < message.capabilities.length; ++i) {
+                    let error = $root.zho.EntityCapabilityDef.verify(message.capabilities[i]);
+                    if (error)
+                        return "capabilities." + error;
+                }
+            }
+            if (message.constraints != null && message.hasOwnProperty("constraints")) {
+                let error = $root.zho.EntityConstraints.verify(message.constraints);
+                if (error)
+                    return "constraints." + error;
+            }
+            if (message.properties != null && message.hasOwnProperty("properties")) {
+                if (!$util.isObject(message.properties))
+                    return "properties: object expected";
+                let key = Object.keys(message.properties);
+                for (let i = 0; i < key.length; ++i)
+                    if (!$util.isString(message.properties[key[i]]))
+                        return "properties: string{k:string} expected";
+            }
+            return null;
+        };
+
+        /**
+         * Creates a MachineProfile message from a plain object. Also converts values to their respective internal types.
+         * @function fromObject
+         * @memberof zho.MachineProfile
+         * @static
+         * @param {Object.<string,*>} object Plain object
+         * @returns {zho.MachineProfile} MachineProfile
+         */
+        MachineProfile.fromObject = function fromObject(object) {
+            if (object instanceof $root.zho.MachineProfile)
+                return object;
+            let message = new $root.zho.MachineProfile();
+            if (object.entityId != null)
+                message.entityId = String(object.entityId);
+            if (object.displayName != null)
+                message.displayName = String(object.displayName);
+            switch (object.machineType) {
+            default:
+                if (typeof object.machineType === "number") {
+                    message.machineType = object.machineType;
+                    break;
+                }
+                break;
+            case "MT_ROBOT":
+            case 0:
+                message.machineType = 0;
+                break;
+            case "MT_UAV":
+            case 1:
+                message.machineType = 1;
+                break;
+            case "MT_VEHICLE":
+            case 2:
+                message.machineType = 2;
+                break;
+            case "MT_MECH":
+            case 3:
+                message.machineType = 3;
+                break;
+            case "MT_OTHER":
+            case 4:
+                message.machineType = 4;
+                break;
+            }
+            if (object.capabilities) {
+                if (!Array.isArray(object.capabilities))
+                    throw TypeError(".zho.MachineProfile.capabilities: array expected");
+                message.capabilities = [];
+                for (let i = 0; i < object.capabilities.length; ++i) {
+                    if (typeof object.capabilities[i] !== "object")
+                        throw TypeError(".zho.MachineProfile.capabilities: object expected");
+                    message.capabilities[i] = $root.zho.EntityCapabilityDef.fromObject(object.capabilities[i]);
+                }
+            }
+            if (object.constraints != null) {
+                if (typeof object.constraints !== "object")
+                    throw TypeError(".zho.MachineProfile.constraints: object expected");
+                message.constraints = $root.zho.EntityConstraints.fromObject(object.constraints);
+            }
+            if (object.properties) {
+                if (typeof object.properties !== "object")
+                    throw TypeError(".zho.MachineProfile.properties: object expected");
+                message.properties = {};
+                for (let keys = Object.keys(object.properties), i = 0; i < keys.length; ++i)
+                    message.properties[keys[i]] = String(object.properties[keys[i]]);
+            }
+            return message;
+        };
+
+        /**
+         * Creates a plain object from a MachineProfile message. Also converts values to other types if specified.
+         * @function toObject
+         * @memberof zho.MachineProfile
+         * @static
+         * @param {zho.MachineProfile} message MachineProfile
+         * @param {$protobuf.IConversionOptions} [options] Conversion options
+         * @returns {Object.<string,*>} Plain object
+         */
+        MachineProfile.toObject = function toObject(message, options) {
+            if (!options)
+                options = {};
+            let object = {};
+            if (options.arrays || options.defaults)
+                object.capabilities = [];
+            if (options.objects || options.defaults)
+                object.properties = {};
+            if (options.defaults) {
+                object.entityId = "";
+                object.displayName = "";
+                object.machineType = options.enums === String ? "MT_ROBOT" : 0;
+                object.constraints = null;
+            }
+            if (message.entityId != null && message.hasOwnProperty("entityId"))
+                object.entityId = message.entityId;
+            if (message.displayName != null && message.hasOwnProperty("displayName"))
+                object.displayName = message.displayName;
+            if (message.machineType != null && message.hasOwnProperty("machineType"))
+                object.machineType = options.enums === String ? $root.zho.MachineProfile.MachineType[message.machineType] === undefined ? message.machineType : $root.zho.MachineProfile.MachineType[message.machineType] : message.machineType;
+            if (message.capabilities && message.capabilities.length) {
+                object.capabilities = [];
+                for (let j = 0; j < message.capabilities.length; ++j)
+                    object.capabilities[j] = $root.zho.EntityCapabilityDef.toObject(message.capabilities[j], options);
+            }
+            if (message.constraints != null && message.hasOwnProperty("constraints"))
+                object.constraints = $root.zho.EntityConstraints.toObject(message.constraints, options);
+            let keys2;
+            if (message.properties && (keys2 = Object.keys(message.properties)).length) {
+                object.properties = {};
+                for (let j = 0; j < keys2.length; ++j)
+                    object.properties[keys2[j]] = message.properties[keys2[j]];
+            }
+            return object;
+        };
+
+        /**
+         * Converts this MachineProfile to JSON.
+         * @function toJSON
+         * @memberof zho.MachineProfile
+         * @instance
+         * @returns {Object.<string,*>} JSON object
+         */
+        MachineProfile.prototype.toJSON = function toJSON() {
+            return this.constructor.toObject(this, $protobuf.util.toJSONOptions);
+        };
+
+        /**
+         * Gets the default type url for MachineProfile
+         * @function getTypeUrl
+         * @memberof zho.MachineProfile
+         * @static
+         * @param {string} [typeUrlPrefix] your custom typeUrlPrefix(default "type.googleapis.com")
+         * @returns {string} The default type url
+         */
+        MachineProfile.getTypeUrl = function getTypeUrl(typeUrlPrefix) {
+            if (typeUrlPrefix === undefined) {
+                typeUrlPrefix = "type.googleapis.com";
+            }
+            return typeUrlPrefix + "/zho.MachineProfile";
+        };
+
+        /**
+         * MachineType enum.
+         * @name zho.MachineProfile.MachineType
+         * @enum {number}
+         * @property {number} MT_ROBOT=0 MT_ROBOT value
+         * @property {number} MT_UAV=1 MT_UAV value
+         * @property {number} MT_VEHICLE=2 MT_VEHICLE value
+         * @property {number} MT_MECH=3 MT_MECH value
+         * @property {number} MT_OTHER=4 MT_OTHER value
+         */
+        MachineProfile.MachineType = (function() {
+            const valuesById = {}, values = Object.create(valuesById);
+            values[valuesById[0] = "MT_ROBOT"] = 0;
+            values[valuesById[1] = "MT_UAV"] = 1;
+            values[valuesById[2] = "MT_VEHICLE"] = 2;
+            values[valuesById[3] = "MT_MECH"] = 3;
+            values[valuesById[4] = "MT_OTHER"] = 4;
+            return values;
+        })();
+
+        return MachineProfile;
+    })();
+
+    zho.MachineRegistration = (function() {
+
+        /**
+         * Properties of a MachineRegistration.
+         * @memberof zho
+         * @interface IMachineRegistration
+         * @property {string|null} [entityId] MachineRegistration entityId
+         * @property {string|null} [displayName] MachineRegistration displayName
+         * @property {zho.MachineProfile.MachineType|null} [machineType] MachineRegistration machineType
+         * @property {Array.<string>|null} [capabilities] MachineRegistration capabilities
+         * @property {Array.<zho.IEntityCapabilityDef>|null} [structuredCapabilities] MachineRegistration structuredCapabilities
+         * @property {zho.MachineRegistration.RegistrationAction|null} [action] MachineRegistration action
+         * @property {Object.<string,string>|null} [metadata] MachineRegistration metadata
+         */
+
+        /**
+         * Constructs a new MachineRegistration.
+         * @memberof zho
+         * @classdesc Represents a MachineRegistration.
+         * @implements IMachineRegistration
+         * @constructor
+         * @param {zho.IMachineRegistration=} [properties] Properties to set
+         */
+        function MachineRegistration(properties) {
+            this.capabilities = [];
+            this.structuredCapabilities = [];
+            this.metadata = {};
+            if (properties)
+                for (let keys = Object.keys(properties), i = 0; i < keys.length; ++i)
+                    if (properties[keys[i]] != null)
+                        this[keys[i]] = properties[keys[i]];
+        }
+
+        /**
+         * MachineRegistration entityId.
+         * @member {string} entityId
+         * @memberof zho.MachineRegistration
+         * @instance
+         */
+        MachineRegistration.prototype.entityId = "";
+
+        /**
+         * MachineRegistration displayName.
+         * @member {string} displayName
+         * @memberof zho.MachineRegistration
+         * @instance
+         */
+        MachineRegistration.prototype.displayName = "";
+
+        /**
+         * MachineRegistration machineType.
+         * @member {zho.MachineProfile.MachineType} machineType
+         * @memberof zho.MachineRegistration
+         * @instance
+         */
+        MachineRegistration.prototype.machineType = 0;
+
+        /**
+         * MachineRegistration capabilities.
+         * @member {Array.<string>} capabilities
+         * @memberof zho.MachineRegistration
+         * @instance
+         */
+        MachineRegistration.prototype.capabilities = $util.emptyArray;
+
+        /**
+         * MachineRegistration structuredCapabilities.
+         * @member {Array.<zho.IEntityCapabilityDef>} structuredCapabilities
+         * @memberof zho.MachineRegistration
+         * @instance
+         */
+        MachineRegistration.prototype.structuredCapabilities = $util.emptyArray;
+
+        /**
+         * MachineRegistration action.
+         * @member {zho.MachineRegistration.RegistrationAction} action
+         * @memberof zho.MachineRegistration
+         * @instance
+         */
+        MachineRegistration.prototype.action = 0;
+
+        /**
+         * MachineRegistration metadata.
+         * @member {Object.<string,string>} metadata
+         * @memberof zho.MachineRegistration
+         * @instance
+         */
+        MachineRegistration.prototype.metadata = $util.emptyObject;
+
+        /**
+         * Creates a new MachineRegistration instance using the specified properties.
+         * @function create
+         * @memberof zho.MachineRegistration
+         * @static
+         * @param {zho.IMachineRegistration=} [properties] Properties to set
+         * @returns {zho.MachineRegistration} MachineRegistration instance
+         */
+        MachineRegistration.create = function create(properties) {
+            return new MachineRegistration(properties);
+        };
+
+        /**
+         * Encodes the specified MachineRegistration message. Does not implicitly {@link zho.MachineRegistration.verify|verify} messages.
+         * @function encode
+         * @memberof zho.MachineRegistration
+         * @static
+         * @param {zho.IMachineRegistration} message MachineRegistration message or plain object to encode
+         * @param {$protobuf.Writer} [writer] Writer to encode to
+         * @returns {$protobuf.Writer} Writer
+         */
+        MachineRegistration.encode = function encode(message, writer) {
+            if (!writer)
+                writer = $Writer.create();
+            if (message.entityId != null && Object.hasOwnProperty.call(message, "entityId"))
+                writer.uint32(/* id 1, wireType 2 =*/10).string(message.entityId);
+            if (message.displayName != null && Object.hasOwnProperty.call(message, "displayName"))
+                writer.uint32(/* id 2, wireType 2 =*/18).string(message.displayName);
+            if (message.machineType != null && Object.hasOwnProperty.call(message, "machineType"))
+                writer.uint32(/* id 3, wireType 0 =*/24).int32(message.machineType);
+            if (message.capabilities != null && message.capabilities.length)
+                for (let i = 0; i < message.capabilities.length; ++i)
+                    writer.uint32(/* id 4, wireType 2 =*/34).string(message.capabilities[i]);
+            if (message.structuredCapabilities != null && message.structuredCapabilities.length)
+                for (let i = 0; i < message.structuredCapabilities.length; ++i)
+                    $root.zho.EntityCapabilityDef.encode(message.structuredCapabilities[i], writer.uint32(/* id 5, wireType 2 =*/42).fork()).ldelim();
+            if (message.action != null && Object.hasOwnProperty.call(message, "action"))
+                writer.uint32(/* id 6, wireType 0 =*/48).int32(message.action);
+            if (message.metadata != null && Object.hasOwnProperty.call(message, "metadata"))
+                for (let keys = Object.keys(message.metadata), i = 0; i < keys.length; ++i)
+                    writer.uint32(/* id 7, wireType 2 =*/58).fork().uint32(/* id 1, wireType 2 =*/10).string(keys[i]).uint32(/* id 2, wireType 2 =*/18).string(message.metadata[keys[i]]).ldelim();
+            return writer;
+        };
+
+        /**
+         * Encodes the specified MachineRegistration message, length delimited. Does not implicitly {@link zho.MachineRegistration.verify|verify} messages.
+         * @function encodeDelimited
+         * @memberof zho.MachineRegistration
+         * @static
+         * @param {zho.IMachineRegistration} message MachineRegistration message or plain object to encode
+         * @param {$protobuf.Writer} [writer] Writer to encode to
+         * @returns {$protobuf.Writer} Writer
+         */
+        MachineRegistration.encodeDelimited = function encodeDelimited(message, writer) {
+            return this.encode(message, writer).ldelim();
+        };
+
+        /**
+         * Decodes a MachineRegistration message from the specified reader or buffer.
+         * @function decode
+         * @memberof zho.MachineRegistration
+         * @static
+         * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+         * @param {number} [length] Message length if known beforehand
+         * @returns {zho.MachineRegistration} MachineRegistration
+         * @throws {Error} If the payload is not a reader or valid buffer
+         * @throws {$protobuf.util.ProtocolError} If required fields are missing
+         */
+        MachineRegistration.decode = function decode(reader, length, error) {
+            if (!(reader instanceof $Reader))
+                reader = $Reader.create(reader);
+            let end = length === undefined ? reader.len : reader.pos + length, message = new $root.zho.MachineRegistration(), key, value;
+            while (reader.pos < end) {
+                let tag = reader.uint32();
+                if (tag === error)
+                    break;
+                switch (tag >>> 3) {
+                case 1: {
+                        message.entityId = reader.string();
+                        break;
+                    }
+                case 2: {
+                        message.displayName = reader.string();
+                        break;
+                    }
+                case 3: {
+                        message.machineType = reader.int32();
+                        break;
+                    }
+                case 4: {
+                        if (!(message.capabilities && message.capabilities.length))
+                            message.capabilities = [];
+                        message.capabilities.push(reader.string());
+                        break;
+                    }
+                case 5: {
+                        if (!(message.structuredCapabilities && message.structuredCapabilities.length))
+                            message.structuredCapabilities = [];
+                        message.structuredCapabilities.push($root.zho.EntityCapabilityDef.decode(reader, reader.uint32()));
+                        break;
+                    }
+                case 6: {
+                        message.action = reader.int32();
+                        break;
+                    }
+                case 7: {
+                        if (message.metadata === $util.emptyObject)
+                            message.metadata = {};
+                        let end2 = reader.uint32() + reader.pos;
+                        key = "";
+                        value = "";
+                        while (reader.pos < end2) {
+                            let tag2 = reader.uint32();
+                            switch (tag2 >>> 3) {
+                            case 1:
+                                key = reader.string();
+                                break;
+                            case 2:
+                                value = reader.string();
+                                break;
+                            default:
+                                reader.skipType(tag2 & 7);
+                                break;
+                            }
+                        }
+                        message.metadata[key] = value;
+                        break;
+                    }
+                default:
+                    reader.skipType(tag & 7);
+                    break;
+                }
+            }
+            return message;
+        };
+
+        /**
+         * Decodes a MachineRegistration message from the specified reader or buffer, length delimited.
+         * @function decodeDelimited
+         * @memberof zho.MachineRegistration
+         * @static
+         * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+         * @returns {zho.MachineRegistration} MachineRegistration
+         * @throws {Error} If the payload is not a reader or valid buffer
+         * @throws {$protobuf.util.ProtocolError} If required fields are missing
+         */
+        MachineRegistration.decodeDelimited = function decodeDelimited(reader) {
+            if (!(reader instanceof $Reader))
+                reader = new $Reader(reader);
+            return this.decode(reader, reader.uint32());
+        };
+
+        /**
+         * Verifies a MachineRegistration message.
+         * @function verify
+         * @memberof zho.MachineRegistration
+         * @static
+         * @param {Object.<string,*>} message Plain object to verify
+         * @returns {string|null} `null` if valid, otherwise the reason why it is not
+         */
+        MachineRegistration.verify = function verify(message) {
+            if (typeof message !== "object" || message === null)
+                return "object expected";
+            if (message.entityId != null && message.hasOwnProperty("entityId"))
+                if (!$util.isString(message.entityId))
+                    return "entityId: string expected";
+            if (message.displayName != null && message.hasOwnProperty("displayName"))
+                if (!$util.isString(message.displayName))
+                    return "displayName: string expected";
+            if (message.machineType != null && message.hasOwnProperty("machineType"))
+                switch (message.machineType) {
+                default:
+                    return "machineType: enum value expected";
+                case 0:
+                case 1:
+                case 2:
+                case 3:
+                case 4:
+                    break;
+                }
+            if (message.capabilities != null && message.hasOwnProperty("capabilities")) {
+                if (!Array.isArray(message.capabilities))
+                    return "capabilities: array expected";
+                for (let i = 0; i < message.capabilities.length; ++i)
+                    if (!$util.isString(message.capabilities[i]))
+                        return "capabilities: string[] expected";
+            }
+            if (message.structuredCapabilities != null && message.hasOwnProperty("structuredCapabilities")) {
+                if (!Array.isArray(message.structuredCapabilities))
+                    return "structuredCapabilities: array expected";
+                for (let i = 0; i < message.structuredCapabilities.length; ++i) {
+                    let error = $root.zho.EntityCapabilityDef.verify(message.structuredCapabilities[i]);
+                    if (error)
+                        return "structuredCapabilities." + error;
+                }
+            }
+            if (message.action != null && message.hasOwnProperty("action"))
+                switch (message.action) {
+                default:
+                    return "action: enum value expected";
+                case 0:
+                case 1:
+                    break;
+                }
+            if (message.metadata != null && message.hasOwnProperty("metadata")) {
+                if (!$util.isObject(message.metadata))
+                    return "metadata: object expected";
+                let key = Object.keys(message.metadata);
+                for (let i = 0; i < key.length; ++i)
+                    if (!$util.isString(message.metadata[key[i]]))
+                        return "metadata: string{k:string} expected";
+            }
+            return null;
+        };
+
+        /**
+         * Creates a MachineRegistration message from a plain object. Also converts values to their respective internal types.
+         * @function fromObject
+         * @memberof zho.MachineRegistration
+         * @static
+         * @param {Object.<string,*>} object Plain object
+         * @returns {zho.MachineRegistration} MachineRegistration
+         */
+        MachineRegistration.fromObject = function fromObject(object) {
+            if (object instanceof $root.zho.MachineRegistration)
+                return object;
+            let message = new $root.zho.MachineRegistration();
+            if (object.entityId != null)
+                message.entityId = String(object.entityId);
+            if (object.displayName != null)
+                message.displayName = String(object.displayName);
+            switch (object.machineType) {
+            default:
+                if (typeof object.machineType === "number") {
+                    message.machineType = object.machineType;
+                    break;
+                }
+                break;
+            case "MT_ROBOT":
+            case 0:
+                message.machineType = 0;
+                break;
+            case "MT_UAV":
+            case 1:
+                message.machineType = 1;
+                break;
+            case "MT_VEHICLE":
+            case 2:
+                message.machineType = 2;
+                break;
+            case "MT_MECH":
+            case 3:
+                message.machineType = 3;
+                break;
+            case "MT_OTHER":
+            case 4:
+                message.machineType = 4;
+                break;
+            }
+            if (object.capabilities) {
+                if (!Array.isArray(object.capabilities))
+                    throw TypeError(".zho.MachineRegistration.capabilities: array expected");
+                message.capabilities = [];
+                for (let i = 0; i < object.capabilities.length; ++i)
+                    message.capabilities[i] = String(object.capabilities[i]);
+            }
+            if (object.structuredCapabilities) {
+                if (!Array.isArray(object.structuredCapabilities))
+                    throw TypeError(".zho.MachineRegistration.structuredCapabilities: array expected");
+                message.structuredCapabilities = [];
+                for (let i = 0; i < object.structuredCapabilities.length; ++i) {
+                    if (typeof object.structuredCapabilities[i] !== "object")
+                        throw TypeError(".zho.MachineRegistration.structuredCapabilities: object expected");
+                    message.structuredCapabilities[i] = $root.zho.EntityCapabilityDef.fromObject(object.structuredCapabilities[i]);
+                }
+            }
+            switch (object.action) {
+            default:
+                if (typeof object.action === "number") {
+                    message.action = object.action;
+                    break;
+                }
+                break;
+            case "REG_REGISTER":
+            case 0:
+                message.action = 0;
+                break;
+            case "REG_UNREGISTER":
+            case 1:
+                message.action = 1;
+                break;
+            }
+            if (object.metadata) {
+                if (typeof object.metadata !== "object")
+                    throw TypeError(".zho.MachineRegistration.metadata: object expected");
+                message.metadata = {};
+                for (let keys = Object.keys(object.metadata), i = 0; i < keys.length; ++i)
+                    message.metadata[keys[i]] = String(object.metadata[keys[i]]);
+            }
+            return message;
+        };
+
+        /**
+         * Creates a plain object from a MachineRegistration message. Also converts values to other types if specified.
+         * @function toObject
+         * @memberof zho.MachineRegistration
+         * @static
+         * @param {zho.MachineRegistration} message MachineRegistration
+         * @param {$protobuf.IConversionOptions} [options] Conversion options
+         * @returns {Object.<string,*>} Plain object
+         */
+        MachineRegistration.toObject = function toObject(message, options) {
+            if (!options)
+                options = {};
+            let object = {};
+            if (options.arrays || options.defaults) {
+                object.capabilities = [];
+                object.structuredCapabilities = [];
+            }
+            if (options.objects || options.defaults)
+                object.metadata = {};
+            if (options.defaults) {
+                object.entityId = "";
+                object.displayName = "";
+                object.machineType = options.enums === String ? "MT_ROBOT" : 0;
+                object.action = options.enums === String ? "REG_REGISTER" : 0;
+            }
+            if (message.entityId != null && message.hasOwnProperty("entityId"))
+                object.entityId = message.entityId;
+            if (message.displayName != null && message.hasOwnProperty("displayName"))
+                object.displayName = message.displayName;
+            if (message.machineType != null && message.hasOwnProperty("machineType"))
+                object.machineType = options.enums === String ? $root.zho.MachineProfile.MachineType[message.machineType] === undefined ? message.machineType : $root.zho.MachineProfile.MachineType[message.machineType] : message.machineType;
+            if (message.capabilities && message.capabilities.length) {
+                object.capabilities = [];
+                for (let j = 0; j < message.capabilities.length; ++j)
+                    object.capabilities[j] = message.capabilities[j];
+            }
+            if (message.structuredCapabilities && message.structuredCapabilities.length) {
+                object.structuredCapabilities = [];
+                for (let j = 0; j < message.structuredCapabilities.length; ++j)
+                    object.structuredCapabilities[j] = $root.zho.EntityCapabilityDef.toObject(message.structuredCapabilities[j], options);
+            }
+            if (message.action != null && message.hasOwnProperty("action"))
+                object.action = options.enums === String ? $root.zho.MachineRegistration.RegistrationAction[message.action] === undefined ? message.action : $root.zho.MachineRegistration.RegistrationAction[message.action] : message.action;
+            let keys2;
+            if (message.metadata && (keys2 = Object.keys(message.metadata)).length) {
+                object.metadata = {};
+                for (let j = 0; j < keys2.length; ++j)
+                    object.metadata[keys2[j]] = message.metadata[keys2[j]];
+            }
+            return object;
+        };
+
+        /**
+         * Converts this MachineRegistration to JSON.
+         * @function toJSON
+         * @memberof zho.MachineRegistration
+         * @instance
+         * @returns {Object.<string,*>} JSON object
+         */
+        MachineRegistration.prototype.toJSON = function toJSON() {
+            return this.constructor.toObject(this, $protobuf.util.toJSONOptions);
+        };
+
+        /**
+         * Gets the default type url for MachineRegistration
+         * @function getTypeUrl
+         * @memberof zho.MachineRegistration
+         * @static
+         * @param {string} [typeUrlPrefix] your custom typeUrlPrefix(default "type.googleapis.com")
+         * @returns {string} The default type url
+         */
+        MachineRegistration.getTypeUrl = function getTypeUrl(typeUrlPrefix) {
+            if (typeUrlPrefix === undefined) {
+                typeUrlPrefix = "type.googleapis.com";
+            }
+            return typeUrlPrefix + "/zho.MachineRegistration";
+        };
+
+        /**
+         * RegistrationAction enum.
+         * @name zho.MachineRegistration.RegistrationAction
+         * @enum {number}
+         * @property {number} REG_REGISTER=0 REG_REGISTER value
+         * @property {number} REG_UNREGISTER=1 REG_UNREGISTER value
+         */
+        MachineRegistration.RegistrationAction = (function() {
+            const valuesById = {}, values = Object.create(valuesById);
+            values[valuesById[0] = "REG_REGISTER"] = 0;
+            values[valuesById[1] = "REG_UNREGISTER"] = 1;
+            return values;
+        })();
+
+        return MachineRegistration;
+    })();
+
+    zho.MachineStateUpdate = (function() {
+
+        /**
+         * Properties of a MachineStateUpdate.
+         * @memberof zho
+         * @interface IMachineStateUpdate
+         * @property {string|null} [entityId] MachineStateUpdate entityId
+         * @property {zho.IGeoPoint|null} [pose] MachineStateUpdate pose
+         * @property {number|null} [yaw] MachineStateUpdate yaw
+         * @property {zho.EntityLifecycleState|null} [state] MachineStateUpdate state
+         * @property {zho.IEntityVelocityVec|null} [velocity] MachineStateUpdate velocity
+         * @property {number|null} [battery] MachineStateUpdate battery
+         * @property {zho.IEntityConstraints|null} [constraints] MachineStateUpdate constraints
+         * @property {Object.<string,string>|null} [sensorStatus] MachineStateUpdate sensorStatus
+         * @property {number|Long|null} [timestamp] MachineStateUpdate timestamp
+         */
+
+        /**
+         * Constructs a new MachineStateUpdate.
+         * @memberof zho
+         * @classdesc Represents a MachineStateUpdate.
+         * @implements IMachineStateUpdate
+         * @constructor
+         * @param {zho.IMachineStateUpdate=} [properties] Properties to set
+         */
+        function MachineStateUpdate(properties) {
+            this.sensorStatus = {};
+            if (properties)
+                for (let keys = Object.keys(properties), i = 0; i < keys.length; ++i)
+                    if (properties[keys[i]] != null)
+                        this[keys[i]] = properties[keys[i]];
+        }
+
+        /**
+         * MachineStateUpdate entityId.
+         * @member {string} entityId
+         * @memberof zho.MachineStateUpdate
+         * @instance
+         */
+        MachineStateUpdate.prototype.entityId = "";
+
+        /**
+         * MachineStateUpdate pose.
+         * @member {zho.IGeoPoint|null|undefined} pose
+         * @memberof zho.MachineStateUpdate
+         * @instance
+         */
+        MachineStateUpdate.prototype.pose = null;
+
+        /**
+         * MachineStateUpdate yaw.
+         * @member {number} yaw
+         * @memberof zho.MachineStateUpdate
+         * @instance
+         */
+        MachineStateUpdate.prototype.yaw = 0;
+
+        /**
+         * MachineStateUpdate state.
+         * @member {zho.EntityLifecycleState} state
+         * @memberof zho.MachineStateUpdate
+         * @instance
+         */
+        MachineStateUpdate.prototype.state = 0;
+
+        /**
+         * MachineStateUpdate velocity.
+         * @member {zho.IEntityVelocityVec|null|undefined} velocity
+         * @memberof zho.MachineStateUpdate
+         * @instance
+         */
+        MachineStateUpdate.prototype.velocity = null;
+
+        /**
+         * MachineStateUpdate battery.
+         * @member {number} battery
+         * @memberof zho.MachineStateUpdate
+         * @instance
+         */
+        MachineStateUpdate.prototype.battery = 0;
+
+        /**
+         * MachineStateUpdate constraints.
+         * @member {zho.IEntityConstraints|null|undefined} constraints
+         * @memberof zho.MachineStateUpdate
+         * @instance
+         */
+        MachineStateUpdate.prototype.constraints = null;
+
+        /**
+         * MachineStateUpdate sensorStatus.
+         * @member {Object.<string,string>} sensorStatus
+         * @memberof zho.MachineStateUpdate
+         * @instance
+         */
+        MachineStateUpdate.prototype.sensorStatus = $util.emptyObject;
+
+        /**
+         * MachineStateUpdate timestamp.
+         * @member {number|Long} timestamp
+         * @memberof zho.MachineStateUpdate
+         * @instance
+         */
+        MachineStateUpdate.prototype.timestamp = $util.Long ? $util.Long.fromBits(0,0,false) : 0;
+
+        /**
+         * Creates a new MachineStateUpdate instance using the specified properties.
+         * @function create
+         * @memberof zho.MachineStateUpdate
+         * @static
+         * @param {zho.IMachineStateUpdate=} [properties] Properties to set
+         * @returns {zho.MachineStateUpdate} MachineStateUpdate instance
+         */
+        MachineStateUpdate.create = function create(properties) {
+            return new MachineStateUpdate(properties);
+        };
+
+        /**
+         * Encodes the specified MachineStateUpdate message. Does not implicitly {@link zho.MachineStateUpdate.verify|verify} messages.
+         * @function encode
+         * @memberof zho.MachineStateUpdate
+         * @static
+         * @param {zho.IMachineStateUpdate} message MachineStateUpdate message or plain object to encode
+         * @param {$protobuf.Writer} [writer] Writer to encode to
+         * @returns {$protobuf.Writer} Writer
+         */
+        MachineStateUpdate.encode = function encode(message, writer) {
+            if (!writer)
+                writer = $Writer.create();
+            if (message.entityId != null && Object.hasOwnProperty.call(message, "entityId"))
+                writer.uint32(/* id 1, wireType 2 =*/10).string(message.entityId);
+            if (message.pose != null && Object.hasOwnProperty.call(message, "pose"))
+                $root.zho.GeoPoint.encode(message.pose, writer.uint32(/* id 2, wireType 2 =*/18).fork()).ldelim();
+            if (message.yaw != null && Object.hasOwnProperty.call(message, "yaw"))
+                writer.uint32(/* id 3, wireType 5 =*/29).float(message.yaw);
+            if (message.state != null && Object.hasOwnProperty.call(message, "state"))
+                writer.uint32(/* id 4, wireType 0 =*/32).int32(message.state);
+            if (message.velocity != null && Object.hasOwnProperty.call(message, "velocity"))
+                $root.zho.EntityVelocityVec.encode(message.velocity, writer.uint32(/* id 5, wireType 2 =*/42).fork()).ldelim();
+            if (message.battery != null && Object.hasOwnProperty.call(message, "battery"))
+                writer.uint32(/* id 6, wireType 5 =*/53).float(message.battery);
+            if (message.constraints != null && Object.hasOwnProperty.call(message, "constraints"))
+                $root.zho.EntityConstraints.encode(message.constraints, writer.uint32(/* id 7, wireType 2 =*/58).fork()).ldelim();
+            if (message.sensorStatus != null && Object.hasOwnProperty.call(message, "sensorStatus"))
+                for (let keys = Object.keys(message.sensorStatus), i = 0; i < keys.length; ++i)
+                    writer.uint32(/* id 8, wireType 2 =*/66).fork().uint32(/* id 1, wireType 2 =*/10).string(keys[i]).uint32(/* id 2, wireType 2 =*/18).string(message.sensorStatus[keys[i]]).ldelim();
+            if (message.timestamp != null && Object.hasOwnProperty.call(message, "timestamp"))
+                writer.uint32(/* id 9, wireType 0 =*/72).int64(message.timestamp);
+            return writer;
+        };
+
+        /**
+         * Encodes the specified MachineStateUpdate message, length delimited. Does not implicitly {@link zho.MachineStateUpdate.verify|verify} messages.
+         * @function encodeDelimited
+         * @memberof zho.MachineStateUpdate
+         * @static
+         * @param {zho.IMachineStateUpdate} message MachineStateUpdate message or plain object to encode
+         * @param {$protobuf.Writer} [writer] Writer to encode to
+         * @returns {$protobuf.Writer} Writer
+         */
+        MachineStateUpdate.encodeDelimited = function encodeDelimited(message, writer) {
+            return this.encode(message, writer).ldelim();
+        };
+
+        /**
+         * Decodes a MachineStateUpdate message from the specified reader or buffer.
+         * @function decode
+         * @memberof zho.MachineStateUpdate
+         * @static
+         * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+         * @param {number} [length] Message length if known beforehand
+         * @returns {zho.MachineStateUpdate} MachineStateUpdate
+         * @throws {Error} If the payload is not a reader or valid buffer
+         * @throws {$protobuf.util.ProtocolError} If required fields are missing
+         */
+        MachineStateUpdate.decode = function decode(reader, length, error) {
+            if (!(reader instanceof $Reader))
+                reader = $Reader.create(reader);
+            let end = length === undefined ? reader.len : reader.pos + length, message = new $root.zho.MachineStateUpdate(), key, value;
+            while (reader.pos < end) {
+                let tag = reader.uint32();
+                if (tag === error)
+                    break;
+                switch (tag >>> 3) {
+                case 1: {
+                        message.entityId = reader.string();
+                        break;
+                    }
+                case 2: {
+                        message.pose = $root.zho.GeoPoint.decode(reader, reader.uint32());
+                        break;
+                    }
+                case 3: {
+                        message.yaw = reader.float();
+                        break;
+                    }
+                case 4: {
+                        message.state = reader.int32();
+                        break;
+                    }
+                case 5: {
+                        message.velocity = $root.zho.EntityVelocityVec.decode(reader, reader.uint32());
+                        break;
+                    }
+                case 6: {
+                        message.battery = reader.float();
+                        break;
+                    }
+                case 7: {
+                        message.constraints = $root.zho.EntityConstraints.decode(reader, reader.uint32());
+                        break;
+                    }
+                case 8: {
+                        if (message.sensorStatus === $util.emptyObject)
+                            message.sensorStatus = {};
+                        let end2 = reader.uint32() + reader.pos;
+                        key = "";
+                        value = "";
+                        while (reader.pos < end2) {
+                            let tag2 = reader.uint32();
+                            switch (tag2 >>> 3) {
+                            case 1:
+                                key = reader.string();
+                                break;
+                            case 2:
+                                value = reader.string();
+                                break;
+                            default:
+                                reader.skipType(tag2 & 7);
+                                break;
+                            }
+                        }
+                        message.sensorStatus[key] = value;
+                        break;
+                    }
+                case 9: {
+                        message.timestamp = reader.int64();
+                        break;
+                    }
+                default:
+                    reader.skipType(tag & 7);
+                    break;
+                }
+            }
+            return message;
+        };
+
+        /**
+         * Decodes a MachineStateUpdate message from the specified reader or buffer, length delimited.
+         * @function decodeDelimited
+         * @memberof zho.MachineStateUpdate
+         * @static
+         * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+         * @returns {zho.MachineStateUpdate} MachineStateUpdate
+         * @throws {Error} If the payload is not a reader or valid buffer
+         * @throws {$protobuf.util.ProtocolError} If required fields are missing
+         */
+        MachineStateUpdate.decodeDelimited = function decodeDelimited(reader) {
+            if (!(reader instanceof $Reader))
+                reader = new $Reader(reader);
+            return this.decode(reader, reader.uint32());
+        };
+
+        /**
+         * Verifies a MachineStateUpdate message.
+         * @function verify
+         * @memberof zho.MachineStateUpdate
+         * @static
+         * @param {Object.<string,*>} message Plain object to verify
+         * @returns {string|null} `null` if valid, otherwise the reason why it is not
+         */
+        MachineStateUpdate.verify = function verify(message) {
+            if (typeof message !== "object" || message === null)
+                return "object expected";
+            if (message.entityId != null && message.hasOwnProperty("entityId"))
+                if (!$util.isString(message.entityId))
+                    return "entityId: string expected";
+            if (message.pose != null && message.hasOwnProperty("pose")) {
+                let error = $root.zho.GeoPoint.verify(message.pose);
+                if (error)
+                    return "pose." + error;
+            }
+            if (message.yaw != null && message.hasOwnProperty("yaw"))
+                if (typeof message.yaw !== "number")
+                    return "yaw: number expected";
+            if (message.state != null && message.hasOwnProperty("state"))
+                switch (message.state) {
+                default:
+                    return "state: enum value expected";
+                case 0:
+                case 1:
+                case 2:
+                case 3:
+                case 4:
+                case 5:
+                case 6:
+                case 7:
+                case 8:
+                    break;
+                }
+            if (message.velocity != null && message.hasOwnProperty("velocity")) {
+                let error = $root.zho.EntityVelocityVec.verify(message.velocity);
+                if (error)
+                    return "velocity." + error;
+            }
+            if (message.battery != null && message.hasOwnProperty("battery"))
+                if (typeof message.battery !== "number")
+                    return "battery: number expected";
+            if (message.constraints != null && message.hasOwnProperty("constraints")) {
+                let error = $root.zho.EntityConstraints.verify(message.constraints);
+                if (error)
+                    return "constraints." + error;
+            }
+            if (message.sensorStatus != null && message.hasOwnProperty("sensorStatus")) {
+                if (!$util.isObject(message.sensorStatus))
+                    return "sensorStatus: object expected";
+                let key = Object.keys(message.sensorStatus);
+                for (let i = 0; i < key.length; ++i)
+                    if (!$util.isString(message.sensorStatus[key[i]]))
+                        return "sensorStatus: string{k:string} expected";
+            }
+            if (message.timestamp != null && message.hasOwnProperty("timestamp"))
+                if (!$util.isInteger(message.timestamp) && !(message.timestamp && $util.isInteger(message.timestamp.low) && $util.isInteger(message.timestamp.high)))
+                    return "timestamp: integer|Long expected";
+            return null;
+        };
+
+        /**
+         * Creates a MachineStateUpdate message from a plain object. Also converts values to their respective internal types.
+         * @function fromObject
+         * @memberof zho.MachineStateUpdate
+         * @static
+         * @param {Object.<string,*>} object Plain object
+         * @returns {zho.MachineStateUpdate} MachineStateUpdate
+         */
+        MachineStateUpdate.fromObject = function fromObject(object) {
+            if (object instanceof $root.zho.MachineStateUpdate)
+                return object;
+            let message = new $root.zho.MachineStateUpdate();
+            if (object.entityId != null)
+                message.entityId = String(object.entityId);
+            if (object.pose != null) {
+                if (typeof object.pose !== "object")
+                    throw TypeError(".zho.MachineStateUpdate.pose: object expected");
+                message.pose = $root.zho.GeoPoint.fromObject(object.pose);
+            }
+            if (object.yaw != null)
+                message.yaw = Number(object.yaw);
+            switch (object.state) {
+            default:
+                if (typeof object.state === "number") {
+                    message.state = object.state;
+                    break;
+                }
+                break;
+            case "ELS_IDLE":
+            case 0:
+                message.state = 0;
+                break;
+            case "ELS_MOVING":
+            case 1:
+                message.state = 1;
+                break;
+            case "ELS_WORKING":
+            case 2:
+                message.state = 2;
+                break;
+            case "ELS_STUCK":
+            case 3:
+                message.state = 3;
+                break;
+            case "ELS_ERROR":
+            case 4:
+                message.state = 4;
+                break;
+            case "ELS_CHARGING":
+            case 5:
+                message.state = 5;
+                break;
+            case "ELS_DEAD":
+            case 6:
+                message.state = 6;
+                break;
+            case "ELS_DESTROYED":
+            case 7:
+                message.state = 7;
+                break;
+            case "ELS_DISCONNECTED":
+            case 8:
+                message.state = 8;
+                break;
+            }
+            if (object.velocity != null) {
+                if (typeof object.velocity !== "object")
+                    throw TypeError(".zho.MachineStateUpdate.velocity: object expected");
+                message.velocity = $root.zho.EntityVelocityVec.fromObject(object.velocity);
+            }
+            if (object.battery != null)
+                message.battery = Number(object.battery);
+            if (object.constraints != null) {
+                if (typeof object.constraints !== "object")
+                    throw TypeError(".zho.MachineStateUpdate.constraints: object expected");
+                message.constraints = $root.zho.EntityConstraints.fromObject(object.constraints);
+            }
+            if (object.sensorStatus) {
+                if (typeof object.sensorStatus !== "object")
+                    throw TypeError(".zho.MachineStateUpdate.sensorStatus: object expected");
+                message.sensorStatus = {};
+                for (let keys = Object.keys(object.sensorStatus), i = 0; i < keys.length; ++i)
+                    message.sensorStatus[keys[i]] = String(object.sensorStatus[keys[i]]);
+            }
+            if (object.timestamp != null)
+                if ($util.Long)
+                    (message.timestamp = $util.Long.fromValue(object.timestamp)).unsigned = false;
+                else if (typeof object.timestamp === "string")
+                    message.timestamp = parseInt(object.timestamp, 10);
+                else if (typeof object.timestamp === "number")
+                    message.timestamp = object.timestamp;
+                else if (typeof object.timestamp === "object")
+                    message.timestamp = new $util.LongBits(object.timestamp.low >>> 0, object.timestamp.high >>> 0).toNumber();
+            return message;
+        };
+
+        /**
+         * Creates a plain object from a MachineStateUpdate message. Also converts values to other types if specified.
+         * @function toObject
+         * @memberof zho.MachineStateUpdate
+         * @static
+         * @param {zho.MachineStateUpdate} message MachineStateUpdate
+         * @param {$protobuf.IConversionOptions} [options] Conversion options
+         * @returns {Object.<string,*>} Plain object
+         */
+        MachineStateUpdate.toObject = function toObject(message, options) {
+            if (!options)
+                options = {};
+            let object = {};
+            if (options.objects || options.defaults)
+                object.sensorStatus = {};
+            if (options.defaults) {
+                object.entityId = "";
+                object.pose = null;
+                object.yaw = 0;
+                object.state = options.enums === String ? "ELS_IDLE" : 0;
+                object.velocity = null;
+                object.battery = 0;
+                object.constraints = null;
+                if ($util.Long) {
+                    let long = new $util.Long(0, 0, false);
+                    object.timestamp = options.longs === String ? long.toString() : options.longs === Number ? long.toNumber() : long;
+                } else
+                    object.timestamp = options.longs === String ? "0" : 0;
+            }
+            if (message.entityId != null && message.hasOwnProperty("entityId"))
+                object.entityId = message.entityId;
+            if (message.pose != null && message.hasOwnProperty("pose"))
+                object.pose = $root.zho.GeoPoint.toObject(message.pose, options);
+            if (message.yaw != null && message.hasOwnProperty("yaw"))
+                object.yaw = options.json && !isFinite(message.yaw) ? String(message.yaw) : message.yaw;
+            if (message.state != null && message.hasOwnProperty("state"))
+                object.state = options.enums === String ? $root.zho.EntityLifecycleState[message.state] === undefined ? message.state : $root.zho.EntityLifecycleState[message.state] : message.state;
+            if (message.velocity != null && message.hasOwnProperty("velocity"))
+                object.velocity = $root.zho.EntityVelocityVec.toObject(message.velocity, options);
+            if (message.battery != null && message.hasOwnProperty("battery"))
+                object.battery = options.json && !isFinite(message.battery) ? String(message.battery) : message.battery;
+            if (message.constraints != null && message.hasOwnProperty("constraints"))
+                object.constraints = $root.zho.EntityConstraints.toObject(message.constraints, options);
+            let keys2;
+            if (message.sensorStatus && (keys2 = Object.keys(message.sensorStatus)).length) {
+                object.sensorStatus = {};
+                for (let j = 0; j < keys2.length; ++j)
+                    object.sensorStatus[keys2[j]] = message.sensorStatus[keys2[j]];
+            }
+            if (message.timestamp != null && message.hasOwnProperty("timestamp"))
+                if (typeof message.timestamp === "number")
+                    object.timestamp = options.longs === String ? String(message.timestamp) : message.timestamp;
+                else
+                    object.timestamp = options.longs === String ? $util.Long.prototype.toString.call(message.timestamp) : options.longs === Number ? new $util.LongBits(message.timestamp.low >>> 0, message.timestamp.high >>> 0).toNumber() : message.timestamp;
+            return object;
+        };
+
+        /**
+         * Converts this MachineStateUpdate to JSON.
+         * @function toJSON
+         * @memberof zho.MachineStateUpdate
+         * @instance
+         * @returns {Object.<string,*>} JSON object
+         */
+        MachineStateUpdate.prototype.toJSON = function toJSON() {
+            return this.constructor.toObject(this, $protobuf.util.toJSONOptions);
+        };
+
+        /**
+         * Gets the default type url for MachineStateUpdate
+         * @function getTypeUrl
+         * @memberof zho.MachineStateUpdate
+         * @static
+         * @param {string} [typeUrlPrefix] your custom typeUrlPrefix(default "type.googleapis.com")
+         * @returns {string} The default type url
+         */
+        MachineStateUpdate.getTypeUrl = function getTypeUrl(typeUrlPrefix) {
+            if (typeUrlPrefix === undefined) {
+                typeUrlPrefix = "type.googleapis.com";
+            }
+            return typeUrlPrefix + "/zho.MachineStateUpdate";
+        };
+
+        return MachineStateUpdate;
+    })();
+
+    zho.MachineEvent = (function() {
+
+        /**
+         * Properties of a MachineEvent.
+         * @memberof zho
+         * @interface IMachineEvent
+         * @property {string|null} [entityId] MachineEvent entityId
+         * @property {string|null} [eventType] MachineEvent eventType
+         * @property {Object.<string,string>|null} [data] MachineEvent data
+         * @property {number|Long|null} [timestamp] MachineEvent timestamp
+         */
+
+        /**
+         * Constructs a new MachineEvent.
+         * @memberof zho
+         * @classdesc Represents a MachineEvent.
+         * @implements IMachineEvent
+         * @constructor
+         * @param {zho.IMachineEvent=} [properties] Properties to set
+         */
+        function MachineEvent(properties) {
+            this.data = {};
+            if (properties)
+                for (let keys = Object.keys(properties), i = 0; i < keys.length; ++i)
+                    if (properties[keys[i]] != null)
+                        this[keys[i]] = properties[keys[i]];
+        }
+
+        /**
+         * MachineEvent entityId.
+         * @member {string} entityId
+         * @memberof zho.MachineEvent
+         * @instance
+         */
+        MachineEvent.prototype.entityId = "";
+
+        /**
+         * MachineEvent eventType.
+         * @member {string} eventType
+         * @memberof zho.MachineEvent
+         * @instance
+         */
+        MachineEvent.prototype.eventType = "";
+
+        /**
+         * MachineEvent data.
+         * @member {Object.<string,string>} data
+         * @memberof zho.MachineEvent
+         * @instance
+         */
+        MachineEvent.prototype.data = $util.emptyObject;
+
+        /**
+         * MachineEvent timestamp.
+         * @member {number|Long} timestamp
+         * @memberof zho.MachineEvent
+         * @instance
+         */
+        MachineEvent.prototype.timestamp = $util.Long ? $util.Long.fromBits(0,0,false) : 0;
+
+        /**
+         * Creates a new MachineEvent instance using the specified properties.
+         * @function create
+         * @memberof zho.MachineEvent
+         * @static
+         * @param {zho.IMachineEvent=} [properties] Properties to set
+         * @returns {zho.MachineEvent} MachineEvent instance
+         */
+        MachineEvent.create = function create(properties) {
+            return new MachineEvent(properties);
+        };
+
+        /**
+         * Encodes the specified MachineEvent message. Does not implicitly {@link zho.MachineEvent.verify|verify} messages.
+         * @function encode
+         * @memberof zho.MachineEvent
+         * @static
+         * @param {zho.IMachineEvent} message MachineEvent message or plain object to encode
+         * @param {$protobuf.Writer} [writer] Writer to encode to
+         * @returns {$protobuf.Writer} Writer
+         */
+        MachineEvent.encode = function encode(message, writer) {
+            if (!writer)
+                writer = $Writer.create();
+            if (message.entityId != null && Object.hasOwnProperty.call(message, "entityId"))
+                writer.uint32(/* id 1, wireType 2 =*/10).string(message.entityId);
+            if (message.eventType != null && Object.hasOwnProperty.call(message, "eventType"))
+                writer.uint32(/* id 2, wireType 2 =*/18).string(message.eventType);
+            if (message.data != null && Object.hasOwnProperty.call(message, "data"))
+                for (let keys = Object.keys(message.data), i = 0; i < keys.length; ++i)
+                    writer.uint32(/* id 3, wireType 2 =*/26).fork().uint32(/* id 1, wireType 2 =*/10).string(keys[i]).uint32(/* id 2, wireType 2 =*/18).string(message.data[keys[i]]).ldelim();
+            if (message.timestamp != null && Object.hasOwnProperty.call(message, "timestamp"))
+                writer.uint32(/* id 4, wireType 0 =*/32).int64(message.timestamp);
+            return writer;
+        };
+
+        /**
+         * Encodes the specified MachineEvent message, length delimited. Does not implicitly {@link zho.MachineEvent.verify|verify} messages.
+         * @function encodeDelimited
+         * @memberof zho.MachineEvent
+         * @static
+         * @param {zho.IMachineEvent} message MachineEvent message or plain object to encode
+         * @param {$protobuf.Writer} [writer] Writer to encode to
+         * @returns {$protobuf.Writer} Writer
+         */
+        MachineEvent.encodeDelimited = function encodeDelimited(message, writer) {
+            return this.encode(message, writer).ldelim();
+        };
+
+        /**
+         * Decodes a MachineEvent message from the specified reader or buffer.
+         * @function decode
+         * @memberof zho.MachineEvent
+         * @static
+         * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+         * @param {number} [length] Message length if known beforehand
+         * @returns {zho.MachineEvent} MachineEvent
+         * @throws {Error} If the payload is not a reader or valid buffer
+         * @throws {$protobuf.util.ProtocolError} If required fields are missing
+         */
+        MachineEvent.decode = function decode(reader, length, error) {
+            if (!(reader instanceof $Reader))
+                reader = $Reader.create(reader);
+            let end = length === undefined ? reader.len : reader.pos + length, message = new $root.zho.MachineEvent(), key, value;
+            while (reader.pos < end) {
+                let tag = reader.uint32();
+                if (tag === error)
+                    break;
+                switch (tag >>> 3) {
+                case 1: {
+                        message.entityId = reader.string();
+                        break;
+                    }
+                case 2: {
+                        message.eventType = reader.string();
+                        break;
+                    }
+                case 3: {
+                        if (message.data === $util.emptyObject)
+                            message.data = {};
+                        let end2 = reader.uint32() + reader.pos;
+                        key = "";
+                        value = "";
+                        while (reader.pos < end2) {
+                            let tag2 = reader.uint32();
+                            switch (tag2 >>> 3) {
+                            case 1:
+                                key = reader.string();
+                                break;
+                            case 2:
+                                value = reader.string();
+                                break;
+                            default:
+                                reader.skipType(tag2 & 7);
+                                break;
+                            }
+                        }
+                        message.data[key] = value;
+                        break;
+                    }
+                case 4: {
+                        message.timestamp = reader.int64();
+                        break;
+                    }
+                default:
+                    reader.skipType(tag & 7);
+                    break;
+                }
+            }
+            return message;
+        };
+
+        /**
+         * Decodes a MachineEvent message from the specified reader or buffer, length delimited.
+         * @function decodeDelimited
+         * @memberof zho.MachineEvent
+         * @static
+         * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+         * @returns {zho.MachineEvent} MachineEvent
+         * @throws {Error} If the payload is not a reader or valid buffer
+         * @throws {$protobuf.util.ProtocolError} If required fields are missing
+         */
+        MachineEvent.decodeDelimited = function decodeDelimited(reader) {
+            if (!(reader instanceof $Reader))
+                reader = new $Reader(reader);
+            return this.decode(reader, reader.uint32());
+        };
+
+        /**
+         * Verifies a MachineEvent message.
+         * @function verify
+         * @memberof zho.MachineEvent
+         * @static
+         * @param {Object.<string,*>} message Plain object to verify
+         * @returns {string|null} `null` if valid, otherwise the reason why it is not
+         */
+        MachineEvent.verify = function verify(message) {
+            if (typeof message !== "object" || message === null)
+                return "object expected";
+            if (message.entityId != null && message.hasOwnProperty("entityId"))
+                if (!$util.isString(message.entityId))
+                    return "entityId: string expected";
+            if (message.eventType != null && message.hasOwnProperty("eventType"))
+                if (!$util.isString(message.eventType))
+                    return "eventType: string expected";
+            if (message.data != null && message.hasOwnProperty("data")) {
+                if (!$util.isObject(message.data))
+                    return "data: object expected";
+                let key = Object.keys(message.data);
+                for (let i = 0; i < key.length; ++i)
+                    if (!$util.isString(message.data[key[i]]))
+                        return "data: string{k:string} expected";
+            }
+            if (message.timestamp != null && message.hasOwnProperty("timestamp"))
+                if (!$util.isInteger(message.timestamp) && !(message.timestamp && $util.isInteger(message.timestamp.low) && $util.isInteger(message.timestamp.high)))
+                    return "timestamp: integer|Long expected";
+            return null;
+        };
+
+        /**
+         * Creates a MachineEvent message from a plain object. Also converts values to their respective internal types.
+         * @function fromObject
+         * @memberof zho.MachineEvent
+         * @static
+         * @param {Object.<string,*>} object Plain object
+         * @returns {zho.MachineEvent} MachineEvent
+         */
+        MachineEvent.fromObject = function fromObject(object) {
+            if (object instanceof $root.zho.MachineEvent)
+                return object;
+            let message = new $root.zho.MachineEvent();
+            if (object.entityId != null)
+                message.entityId = String(object.entityId);
+            if (object.eventType != null)
+                message.eventType = String(object.eventType);
+            if (object.data) {
+                if (typeof object.data !== "object")
+                    throw TypeError(".zho.MachineEvent.data: object expected");
+                message.data = {};
+                for (let keys = Object.keys(object.data), i = 0; i < keys.length; ++i)
+                    message.data[keys[i]] = String(object.data[keys[i]]);
+            }
+            if (object.timestamp != null)
+                if ($util.Long)
+                    (message.timestamp = $util.Long.fromValue(object.timestamp)).unsigned = false;
+                else if (typeof object.timestamp === "string")
+                    message.timestamp = parseInt(object.timestamp, 10);
+                else if (typeof object.timestamp === "number")
+                    message.timestamp = object.timestamp;
+                else if (typeof object.timestamp === "object")
+                    message.timestamp = new $util.LongBits(object.timestamp.low >>> 0, object.timestamp.high >>> 0).toNumber();
+            return message;
+        };
+
+        /**
+         * Creates a plain object from a MachineEvent message. Also converts values to other types if specified.
+         * @function toObject
+         * @memberof zho.MachineEvent
+         * @static
+         * @param {zho.MachineEvent} message MachineEvent
+         * @param {$protobuf.IConversionOptions} [options] Conversion options
+         * @returns {Object.<string,*>} Plain object
+         */
+        MachineEvent.toObject = function toObject(message, options) {
+            if (!options)
+                options = {};
+            let object = {};
+            if (options.objects || options.defaults)
+                object.data = {};
+            if (options.defaults) {
+                object.entityId = "";
+                object.eventType = "";
+                if ($util.Long) {
+                    let long = new $util.Long(0, 0, false);
+                    object.timestamp = options.longs === String ? long.toString() : options.longs === Number ? long.toNumber() : long;
+                } else
+                    object.timestamp = options.longs === String ? "0" : 0;
+            }
+            if (message.entityId != null && message.hasOwnProperty("entityId"))
+                object.entityId = message.entityId;
+            if (message.eventType != null && message.hasOwnProperty("eventType"))
+                object.eventType = message.eventType;
+            let keys2;
+            if (message.data && (keys2 = Object.keys(message.data)).length) {
+                object.data = {};
+                for (let j = 0; j < keys2.length; ++j)
+                    object.data[keys2[j]] = message.data[keys2[j]];
+            }
+            if (message.timestamp != null && message.hasOwnProperty("timestamp"))
+                if (typeof message.timestamp === "number")
+                    object.timestamp = options.longs === String ? String(message.timestamp) : message.timestamp;
+                else
+                    object.timestamp = options.longs === String ? $util.Long.prototype.toString.call(message.timestamp) : options.longs === Number ? new $util.LongBits(message.timestamp.low >>> 0, message.timestamp.high >>> 0).toNumber() : message.timestamp;
+            return object;
+        };
+
+        /**
+         * Converts this MachineEvent to JSON.
+         * @function toJSON
+         * @memberof zho.MachineEvent
+         * @instance
+         * @returns {Object.<string,*>} JSON object
+         */
+        MachineEvent.prototype.toJSON = function toJSON() {
+            return this.constructor.toObject(this, $protobuf.util.toJSONOptions);
+        };
+
+        /**
+         * Gets the default type url for MachineEvent
+         * @function getTypeUrl
+         * @memberof zho.MachineEvent
+         * @static
+         * @param {string} [typeUrlPrefix] your custom typeUrlPrefix(default "type.googleapis.com")
+         * @returns {string} The default type url
+         */
+        MachineEvent.getTypeUrl = function getTypeUrl(typeUrlPrefix) {
+            if (typeUrlPrefix === undefined) {
+                typeUrlPrefix = "type.googleapis.com";
+            }
+            return typeUrlPrefix + "/zho.MachineEvent";
+        };
+
+        return MachineEvent;
+    })();
+
+    zho.TeleportCommand = (function() {
+
+        /**
+         * Properties of a TeleportCommand.
+         * @memberof zho
+         * @interface ITeleportCommand
+         * @property {string|null} [entityId] TeleportCommand entityId
+         * @property {zho.IGeoPoint|null} [pose] TeleportCommand pose
+         * @property {number|null} [yaw] TeleportCommand yaw
+         * @property {number|Long|null} [timestamp] TeleportCommand timestamp
+         */
+
+        /**
+         * Constructs a new TeleportCommand.
+         * @memberof zho
+         * @classdesc Represents a TeleportCommand.
+         * @implements ITeleportCommand
+         * @constructor
+         * @param {zho.ITeleportCommand=} [properties] Properties to set
+         */
+        function TeleportCommand(properties) {
+            if (properties)
+                for (let keys = Object.keys(properties), i = 0; i < keys.length; ++i)
+                    if (properties[keys[i]] != null)
+                        this[keys[i]] = properties[keys[i]];
+        }
+
+        /**
+         * TeleportCommand entityId.
+         * @member {string} entityId
+         * @memberof zho.TeleportCommand
+         * @instance
+         */
+        TeleportCommand.prototype.entityId = "";
+
+        /**
+         * TeleportCommand pose.
+         * @member {zho.IGeoPoint|null|undefined} pose
+         * @memberof zho.TeleportCommand
+         * @instance
+         */
+        TeleportCommand.prototype.pose = null;
+
+        /**
+         * TeleportCommand yaw.
+         * @member {number} yaw
+         * @memberof zho.TeleportCommand
+         * @instance
+         */
+        TeleportCommand.prototype.yaw = 0;
+
+        /**
+         * TeleportCommand timestamp.
+         * @member {number|Long} timestamp
+         * @memberof zho.TeleportCommand
+         * @instance
+         */
+        TeleportCommand.prototype.timestamp = $util.Long ? $util.Long.fromBits(0,0,false) : 0;
+
+        /**
+         * Creates a new TeleportCommand instance using the specified properties.
+         * @function create
+         * @memberof zho.TeleportCommand
+         * @static
+         * @param {zho.ITeleportCommand=} [properties] Properties to set
+         * @returns {zho.TeleportCommand} TeleportCommand instance
+         */
+        TeleportCommand.create = function create(properties) {
+            return new TeleportCommand(properties);
+        };
+
+        /**
+         * Encodes the specified TeleportCommand message. Does not implicitly {@link zho.TeleportCommand.verify|verify} messages.
+         * @function encode
+         * @memberof zho.TeleportCommand
+         * @static
+         * @param {zho.ITeleportCommand} message TeleportCommand message or plain object to encode
+         * @param {$protobuf.Writer} [writer] Writer to encode to
+         * @returns {$protobuf.Writer} Writer
+         */
+        TeleportCommand.encode = function encode(message, writer) {
+            if (!writer)
+                writer = $Writer.create();
+            if (message.entityId != null && Object.hasOwnProperty.call(message, "entityId"))
+                writer.uint32(/* id 1, wireType 2 =*/10).string(message.entityId);
+            if (message.pose != null && Object.hasOwnProperty.call(message, "pose"))
+                $root.zho.GeoPoint.encode(message.pose, writer.uint32(/* id 2, wireType 2 =*/18).fork()).ldelim();
+            if (message.yaw != null && Object.hasOwnProperty.call(message, "yaw"))
+                writer.uint32(/* id 3, wireType 5 =*/29).float(message.yaw);
+            if (message.timestamp != null && Object.hasOwnProperty.call(message, "timestamp"))
+                writer.uint32(/* id 4, wireType 0 =*/32).int64(message.timestamp);
+            return writer;
+        };
+
+        /**
+         * Encodes the specified TeleportCommand message, length delimited. Does not implicitly {@link zho.TeleportCommand.verify|verify} messages.
+         * @function encodeDelimited
+         * @memberof zho.TeleportCommand
+         * @static
+         * @param {zho.ITeleportCommand} message TeleportCommand message or plain object to encode
+         * @param {$protobuf.Writer} [writer] Writer to encode to
+         * @returns {$protobuf.Writer} Writer
+         */
+        TeleportCommand.encodeDelimited = function encodeDelimited(message, writer) {
+            return this.encode(message, writer).ldelim();
+        };
+
+        /**
+         * Decodes a TeleportCommand message from the specified reader or buffer.
+         * @function decode
+         * @memberof zho.TeleportCommand
+         * @static
+         * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+         * @param {number} [length] Message length if known beforehand
+         * @returns {zho.TeleportCommand} TeleportCommand
+         * @throws {Error} If the payload is not a reader or valid buffer
+         * @throws {$protobuf.util.ProtocolError} If required fields are missing
+         */
+        TeleportCommand.decode = function decode(reader, length, error) {
+            if (!(reader instanceof $Reader))
+                reader = $Reader.create(reader);
+            let end = length === undefined ? reader.len : reader.pos + length, message = new $root.zho.TeleportCommand();
+            while (reader.pos < end) {
+                let tag = reader.uint32();
+                if (tag === error)
+                    break;
+                switch (tag >>> 3) {
+                case 1: {
+                        message.entityId = reader.string();
+                        break;
+                    }
+                case 2: {
+                        message.pose = $root.zho.GeoPoint.decode(reader, reader.uint32());
+                        break;
+                    }
+                case 3: {
+                        message.yaw = reader.float();
+                        break;
+                    }
+                case 4: {
+                        message.timestamp = reader.int64();
+                        break;
+                    }
+                default:
+                    reader.skipType(tag & 7);
+                    break;
+                }
+            }
+            return message;
+        };
+
+        /**
+         * Decodes a TeleportCommand message from the specified reader or buffer, length delimited.
+         * @function decodeDelimited
+         * @memberof zho.TeleportCommand
+         * @static
+         * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+         * @returns {zho.TeleportCommand} TeleportCommand
+         * @throws {Error} If the payload is not a reader or valid buffer
+         * @throws {$protobuf.util.ProtocolError} If required fields are missing
+         */
+        TeleportCommand.decodeDelimited = function decodeDelimited(reader) {
+            if (!(reader instanceof $Reader))
+                reader = new $Reader(reader);
+            return this.decode(reader, reader.uint32());
+        };
+
+        /**
+         * Verifies a TeleportCommand message.
+         * @function verify
+         * @memberof zho.TeleportCommand
+         * @static
+         * @param {Object.<string,*>} message Plain object to verify
+         * @returns {string|null} `null` if valid, otherwise the reason why it is not
+         */
+        TeleportCommand.verify = function verify(message) {
+            if (typeof message !== "object" || message === null)
+                return "object expected";
+            if (message.entityId != null && message.hasOwnProperty("entityId"))
+                if (!$util.isString(message.entityId))
+                    return "entityId: string expected";
+            if (message.pose != null && message.hasOwnProperty("pose")) {
+                let error = $root.zho.GeoPoint.verify(message.pose);
+                if (error)
+                    return "pose." + error;
+            }
+            if (message.yaw != null && message.hasOwnProperty("yaw"))
+                if (typeof message.yaw !== "number")
+                    return "yaw: number expected";
+            if (message.timestamp != null && message.hasOwnProperty("timestamp"))
+                if (!$util.isInteger(message.timestamp) && !(message.timestamp && $util.isInteger(message.timestamp.low) && $util.isInteger(message.timestamp.high)))
+                    return "timestamp: integer|Long expected";
+            return null;
+        };
+
+        /**
+         * Creates a TeleportCommand message from a plain object. Also converts values to their respective internal types.
+         * @function fromObject
+         * @memberof zho.TeleportCommand
+         * @static
+         * @param {Object.<string,*>} object Plain object
+         * @returns {zho.TeleportCommand} TeleportCommand
+         */
+        TeleportCommand.fromObject = function fromObject(object) {
+            if (object instanceof $root.zho.TeleportCommand)
+                return object;
+            let message = new $root.zho.TeleportCommand();
+            if (object.entityId != null)
+                message.entityId = String(object.entityId);
+            if (object.pose != null) {
+                if (typeof object.pose !== "object")
+                    throw TypeError(".zho.TeleportCommand.pose: object expected");
+                message.pose = $root.zho.GeoPoint.fromObject(object.pose);
+            }
+            if (object.yaw != null)
+                message.yaw = Number(object.yaw);
+            if (object.timestamp != null)
+                if ($util.Long)
+                    (message.timestamp = $util.Long.fromValue(object.timestamp)).unsigned = false;
+                else if (typeof object.timestamp === "string")
+                    message.timestamp = parseInt(object.timestamp, 10);
+                else if (typeof object.timestamp === "number")
+                    message.timestamp = object.timestamp;
+                else if (typeof object.timestamp === "object")
+                    message.timestamp = new $util.LongBits(object.timestamp.low >>> 0, object.timestamp.high >>> 0).toNumber();
+            return message;
+        };
+
+        /**
+         * Creates a plain object from a TeleportCommand message. Also converts values to other types if specified.
+         * @function toObject
+         * @memberof zho.TeleportCommand
+         * @static
+         * @param {zho.TeleportCommand} message TeleportCommand
+         * @param {$protobuf.IConversionOptions} [options] Conversion options
+         * @returns {Object.<string,*>} Plain object
+         */
+        TeleportCommand.toObject = function toObject(message, options) {
+            if (!options)
+                options = {};
+            let object = {};
+            if (options.defaults) {
+                object.entityId = "";
+                object.pose = null;
+                object.yaw = 0;
+                if ($util.Long) {
+                    let long = new $util.Long(0, 0, false);
+                    object.timestamp = options.longs === String ? long.toString() : options.longs === Number ? long.toNumber() : long;
+                } else
+                    object.timestamp = options.longs === String ? "0" : 0;
+            }
+            if (message.entityId != null && message.hasOwnProperty("entityId"))
+                object.entityId = message.entityId;
+            if (message.pose != null && message.hasOwnProperty("pose"))
+                object.pose = $root.zho.GeoPoint.toObject(message.pose, options);
+            if (message.yaw != null && message.hasOwnProperty("yaw"))
+                object.yaw = options.json && !isFinite(message.yaw) ? String(message.yaw) : message.yaw;
+            if (message.timestamp != null && message.hasOwnProperty("timestamp"))
+                if (typeof message.timestamp === "number")
+                    object.timestamp = options.longs === String ? String(message.timestamp) : message.timestamp;
+                else
+                    object.timestamp = options.longs === String ? $util.Long.prototype.toString.call(message.timestamp) : options.longs === Number ? new $util.LongBits(message.timestamp.low >>> 0, message.timestamp.high >>> 0).toNumber() : message.timestamp;
+            return object;
+        };
+
+        /**
+         * Converts this TeleportCommand to JSON.
+         * @function toJSON
+         * @memberof zho.TeleportCommand
+         * @instance
+         * @returns {Object.<string,*>} JSON object
+         */
+        TeleportCommand.prototype.toJSON = function toJSON() {
+            return this.constructor.toObject(this, $protobuf.util.toJSONOptions);
+        };
+
+        /**
+         * Gets the default type url for TeleportCommand
+         * @function getTypeUrl
+         * @memberof zho.TeleportCommand
+         * @static
+         * @param {string} [typeUrlPrefix] your custom typeUrlPrefix(default "type.googleapis.com")
+         * @returns {string} The default type url
+         */
+        TeleportCommand.getTypeUrl = function getTypeUrl(typeUrlPrefix) {
+            if (typeUrlPrefix === undefined) {
+                typeUrlPrefix = "type.googleapis.com";
+            }
+            return typeUrlPrefix + "/zho.TeleportCommand";
+        };
+
+        return TeleportCommand;
+    })();
+
+    zho.PathCommand = (function() {
+
+        /**
+         * Properties of a PathCommand.
+         * @memberof zho
+         * @interface IPathCommand
+         * @property {string|null} [entityId] PathCommand entityId
+         * @property {Array.<zho.IGeoPoint>|null} [waypoints] PathCommand waypoints
+         * @property {number|null} [mode] PathCommand mode
+         * @property {number|null} [speed] PathCommand speed
+         * @property {number|null} [tolerance] PathCommand tolerance
+         * @property {boolean|null} [replace] PathCommand replace
+         * @property {number|Long|null} [timestamp] PathCommand timestamp
+         */
+
+        /**
+         * Constructs a new PathCommand.
+         * @memberof zho
+         * @classdesc Represents a PathCommand.
+         * @implements IPathCommand
+         * @constructor
+         * @param {zho.IPathCommand=} [properties] Properties to set
+         */
+        function PathCommand(properties) {
+            this.waypoints = [];
+            if (properties)
+                for (let keys = Object.keys(properties), i = 0; i < keys.length; ++i)
+                    if (properties[keys[i]] != null)
+                        this[keys[i]] = properties[keys[i]];
+        }
+
+        /**
+         * PathCommand entityId.
+         * @member {string} entityId
+         * @memberof zho.PathCommand
+         * @instance
+         */
+        PathCommand.prototype.entityId = "";
+
+        /**
+         * PathCommand waypoints.
+         * @member {Array.<zho.IGeoPoint>} waypoints
+         * @memberof zho.PathCommand
+         * @instance
+         */
+        PathCommand.prototype.waypoints = $util.emptyArray;
+
+        /**
+         * PathCommand mode.
+         * @member {number} mode
+         * @memberof zho.PathCommand
+         * @instance
+         */
+        PathCommand.prototype.mode = 0;
+
+        /**
+         * PathCommand speed.
+         * @member {number} speed
+         * @memberof zho.PathCommand
+         * @instance
+         */
+        PathCommand.prototype.speed = 0;
+
+        /**
+         * PathCommand tolerance.
+         * @member {number} tolerance
+         * @memberof zho.PathCommand
+         * @instance
+         */
+        PathCommand.prototype.tolerance = 0;
+
+        /**
+         * PathCommand replace.
+         * @member {boolean} replace
+         * @memberof zho.PathCommand
+         * @instance
+         */
+        PathCommand.prototype.replace = false;
+
+        /**
+         * PathCommand timestamp.
+         * @member {number|Long} timestamp
+         * @memberof zho.PathCommand
+         * @instance
+         */
+        PathCommand.prototype.timestamp = $util.Long ? $util.Long.fromBits(0,0,false) : 0;
+
+        /**
+         * Creates a new PathCommand instance using the specified properties.
+         * @function create
+         * @memberof zho.PathCommand
+         * @static
+         * @param {zho.IPathCommand=} [properties] Properties to set
+         * @returns {zho.PathCommand} PathCommand instance
+         */
+        PathCommand.create = function create(properties) {
+            return new PathCommand(properties);
+        };
+
+        /**
+         * Encodes the specified PathCommand message. Does not implicitly {@link zho.PathCommand.verify|verify} messages.
+         * @function encode
+         * @memberof zho.PathCommand
+         * @static
+         * @param {zho.IPathCommand} message PathCommand message or plain object to encode
+         * @param {$protobuf.Writer} [writer] Writer to encode to
+         * @returns {$protobuf.Writer} Writer
+         */
+        PathCommand.encode = function encode(message, writer) {
+            if (!writer)
+                writer = $Writer.create();
+            if (message.entityId != null && Object.hasOwnProperty.call(message, "entityId"))
+                writer.uint32(/* id 1, wireType 2 =*/10).string(message.entityId);
+            if (message.waypoints != null && message.waypoints.length)
+                for (let i = 0; i < message.waypoints.length; ++i)
+                    $root.zho.GeoPoint.encode(message.waypoints[i], writer.uint32(/* id 2, wireType 2 =*/18).fork()).ldelim();
+            if (message.mode != null && Object.hasOwnProperty.call(message, "mode"))
+                writer.uint32(/* id 3, wireType 0 =*/24).int32(message.mode);
+            if (message.speed != null && Object.hasOwnProperty.call(message, "speed"))
+                writer.uint32(/* id 4, wireType 5 =*/37).float(message.speed);
+            if (message.tolerance != null && Object.hasOwnProperty.call(message, "tolerance"))
+                writer.uint32(/* id 5, wireType 5 =*/45).float(message.tolerance);
+            if (message.replace != null && Object.hasOwnProperty.call(message, "replace"))
+                writer.uint32(/* id 6, wireType 0 =*/48).bool(message.replace);
+            if (message.timestamp != null && Object.hasOwnProperty.call(message, "timestamp"))
+                writer.uint32(/* id 7, wireType 0 =*/56).int64(message.timestamp);
+            return writer;
+        };
+
+        /**
+         * Encodes the specified PathCommand message, length delimited. Does not implicitly {@link zho.PathCommand.verify|verify} messages.
+         * @function encodeDelimited
+         * @memberof zho.PathCommand
+         * @static
+         * @param {zho.IPathCommand} message PathCommand message or plain object to encode
+         * @param {$protobuf.Writer} [writer] Writer to encode to
+         * @returns {$protobuf.Writer} Writer
+         */
+        PathCommand.encodeDelimited = function encodeDelimited(message, writer) {
+            return this.encode(message, writer).ldelim();
+        };
+
+        /**
+         * Decodes a PathCommand message from the specified reader or buffer.
+         * @function decode
+         * @memberof zho.PathCommand
+         * @static
+         * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+         * @param {number} [length] Message length if known beforehand
+         * @returns {zho.PathCommand} PathCommand
+         * @throws {Error} If the payload is not a reader or valid buffer
+         * @throws {$protobuf.util.ProtocolError} If required fields are missing
+         */
+        PathCommand.decode = function decode(reader, length, error) {
+            if (!(reader instanceof $Reader))
+                reader = $Reader.create(reader);
+            let end = length === undefined ? reader.len : reader.pos + length, message = new $root.zho.PathCommand();
+            while (reader.pos < end) {
+                let tag = reader.uint32();
+                if (tag === error)
+                    break;
+                switch (tag >>> 3) {
+                case 1: {
+                        message.entityId = reader.string();
+                        break;
+                    }
+                case 2: {
+                        if (!(message.waypoints && message.waypoints.length))
+                            message.waypoints = [];
+                        message.waypoints.push($root.zho.GeoPoint.decode(reader, reader.uint32()));
+                        break;
+                    }
+                case 3: {
+                        message.mode = reader.int32();
+                        break;
+                    }
+                case 4: {
+                        message.speed = reader.float();
+                        break;
+                    }
+                case 5: {
+                        message.tolerance = reader.float();
+                        break;
+                    }
+                case 6: {
+                        message.replace = reader.bool();
+                        break;
+                    }
+                case 7: {
+                        message.timestamp = reader.int64();
+                        break;
+                    }
+                default:
+                    reader.skipType(tag & 7);
+                    break;
+                }
+            }
+            return message;
+        };
+
+        /**
+         * Decodes a PathCommand message from the specified reader or buffer, length delimited.
+         * @function decodeDelimited
+         * @memberof zho.PathCommand
+         * @static
+         * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+         * @returns {zho.PathCommand} PathCommand
+         * @throws {Error} If the payload is not a reader or valid buffer
+         * @throws {$protobuf.util.ProtocolError} If required fields are missing
+         */
+        PathCommand.decodeDelimited = function decodeDelimited(reader) {
+            if (!(reader instanceof $Reader))
+                reader = new $Reader(reader);
+            return this.decode(reader, reader.uint32());
+        };
+
+        /**
+         * Verifies a PathCommand message.
+         * @function verify
+         * @memberof zho.PathCommand
+         * @static
+         * @param {Object.<string,*>} message Plain object to verify
+         * @returns {string|null} `null` if valid, otherwise the reason why it is not
+         */
+        PathCommand.verify = function verify(message) {
+            if (typeof message !== "object" || message === null)
+                return "object expected";
+            if (message.entityId != null && message.hasOwnProperty("entityId"))
+                if (!$util.isString(message.entityId))
+                    return "entityId: string expected";
+            if (message.waypoints != null && message.hasOwnProperty("waypoints")) {
+                if (!Array.isArray(message.waypoints))
+                    return "waypoints: array expected";
+                for (let i = 0; i < message.waypoints.length; ++i) {
+                    let error = $root.zho.GeoPoint.verify(message.waypoints[i]);
+                    if (error)
+                        return "waypoints." + error;
+                }
+            }
+            if (message.mode != null && message.hasOwnProperty("mode"))
+                if (!$util.isInteger(message.mode))
+                    return "mode: integer expected";
+            if (message.speed != null && message.hasOwnProperty("speed"))
+                if (typeof message.speed !== "number")
+                    return "speed: number expected";
+            if (message.tolerance != null && message.hasOwnProperty("tolerance"))
+                if (typeof message.tolerance !== "number")
+                    return "tolerance: number expected";
+            if (message.replace != null && message.hasOwnProperty("replace"))
+                if (typeof message.replace !== "boolean")
+                    return "replace: boolean expected";
+            if (message.timestamp != null && message.hasOwnProperty("timestamp"))
+                if (!$util.isInteger(message.timestamp) && !(message.timestamp && $util.isInteger(message.timestamp.low) && $util.isInteger(message.timestamp.high)))
+                    return "timestamp: integer|Long expected";
+            return null;
+        };
+
+        /**
+         * Creates a PathCommand message from a plain object. Also converts values to their respective internal types.
+         * @function fromObject
+         * @memberof zho.PathCommand
+         * @static
+         * @param {Object.<string,*>} object Plain object
+         * @returns {zho.PathCommand} PathCommand
+         */
+        PathCommand.fromObject = function fromObject(object) {
+            if (object instanceof $root.zho.PathCommand)
+                return object;
+            let message = new $root.zho.PathCommand();
+            if (object.entityId != null)
+                message.entityId = String(object.entityId);
+            if (object.waypoints) {
+                if (!Array.isArray(object.waypoints))
+                    throw TypeError(".zho.PathCommand.waypoints: array expected");
+                message.waypoints = [];
+                for (let i = 0; i < object.waypoints.length; ++i) {
+                    if (typeof object.waypoints[i] !== "object")
+                        throw TypeError(".zho.PathCommand.waypoints: object expected");
+                    message.waypoints[i] = $root.zho.GeoPoint.fromObject(object.waypoints[i]);
+                }
+            }
+            if (object.mode != null)
+                message.mode = object.mode | 0;
+            if (object.speed != null)
+                message.speed = Number(object.speed);
+            if (object.tolerance != null)
+                message.tolerance = Number(object.tolerance);
+            if (object.replace != null)
+                message.replace = Boolean(object.replace);
+            if (object.timestamp != null)
+                if ($util.Long)
+                    (message.timestamp = $util.Long.fromValue(object.timestamp)).unsigned = false;
+                else if (typeof object.timestamp === "string")
+                    message.timestamp = parseInt(object.timestamp, 10);
+                else if (typeof object.timestamp === "number")
+                    message.timestamp = object.timestamp;
+                else if (typeof object.timestamp === "object")
+                    message.timestamp = new $util.LongBits(object.timestamp.low >>> 0, object.timestamp.high >>> 0).toNumber();
+            return message;
+        };
+
+        /**
+         * Creates a plain object from a PathCommand message. Also converts values to other types if specified.
+         * @function toObject
+         * @memberof zho.PathCommand
+         * @static
+         * @param {zho.PathCommand} message PathCommand
+         * @param {$protobuf.IConversionOptions} [options] Conversion options
+         * @returns {Object.<string,*>} Plain object
+         */
+        PathCommand.toObject = function toObject(message, options) {
+            if (!options)
+                options = {};
+            let object = {};
+            if (options.arrays || options.defaults)
+                object.waypoints = [];
+            if (options.defaults) {
+                object.entityId = "";
+                object.mode = 0;
+                object.speed = 0;
+                object.tolerance = 0;
+                object.replace = false;
+                if ($util.Long) {
+                    let long = new $util.Long(0, 0, false);
+                    object.timestamp = options.longs === String ? long.toString() : options.longs === Number ? long.toNumber() : long;
+                } else
+                    object.timestamp = options.longs === String ? "0" : 0;
+            }
+            if (message.entityId != null && message.hasOwnProperty("entityId"))
+                object.entityId = message.entityId;
+            if (message.waypoints && message.waypoints.length) {
+                object.waypoints = [];
+                for (let j = 0; j < message.waypoints.length; ++j)
+                    object.waypoints[j] = $root.zho.GeoPoint.toObject(message.waypoints[j], options);
+            }
+            if (message.mode != null && message.hasOwnProperty("mode"))
+                object.mode = message.mode;
+            if (message.speed != null && message.hasOwnProperty("speed"))
+                object.speed = options.json && !isFinite(message.speed) ? String(message.speed) : message.speed;
+            if (message.tolerance != null && message.hasOwnProperty("tolerance"))
+                object.tolerance = options.json && !isFinite(message.tolerance) ? String(message.tolerance) : message.tolerance;
+            if (message.replace != null && message.hasOwnProperty("replace"))
+                object.replace = message.replace;
+            if (message.timestamp != null && message.hasOwnProperty("timestamp"))
+                if (typeof message.timestamp === "number")
+                    object.timestamp = options.longs === String ? String(message.timestamp) : message.timestamp;
+                else
+                    object.timestamp = options.longs === String ? $util.Long.prototype.toString.call(message.timestamp) : options.longs === Number ? new $util.LongBits(message.timestamp.low >>> 0, message.timestamp.high >>> 0).toNumber() : message.timestamp;
+            return object;
+        };
+
+        /**
+         * Converts this PathCommand to JSON.
+         * @function toJSON
+         * @memberof zho.PathCommand
+         * @instance
+         * @returns {Object.<string,*>} JSON object
+         */
+        PathCommand.prototype.toJSON = function toJSON() {
+            return this.constructor.toObject(this, $protobuf.util.toJSONOptions);
+        };
+
+        /**
+         * Gets the default type url for PathCommand
+         * @function getTypeUrl
+         * @memberof zho.PathCommand
+         * @static
+         * @param {string} [typeUrlPrefix] your custom typeUrlPrefix(default "type.googleapis.com")
+         * @returns {string} The default type url
+         */
+        PathCommand.getTypeUrl = function getTypeUrl(typeUrlPrefix) {
+            if (typeUrlPrefix === undefined) {
+                typeUrlPrefix = "type.googleapis.com";
+            }
+            return typeUrlPrefix + "/zho.PathCommand";
+        };
+
+        return PathCommand;
+    })();
+
+    zho.ActionSignal = (function() {
+
+        /**
+         * Properties of an ActionSignal.
+         * @memberof zho
+         * @interface IActionSignal
+         * @property {string|null} [planId] ActionSignal planId
+         * @property {number|null} [stepSeq] ActionSignal stepSeq
+         * @property {string|null} [targetEntity] ActionSignal targetEntity
+         * @property {string|null} [actionType] ActionSignal actionType
+         * @property {Object.<string,string>|null} [params] ActionSignal params
+         * @property {number|Long|null} [timestamp] ActionSignal timestamp
+         */
+
+        /**
+         * Constructs a new ActionSignal.
+         * @memberof zho
+         * @classdesc Represents an ActionSignal.
+         * @implements IActionSignal
+         * @constructor
+         * @param {zho.IActionSignal=} [properties] Properties to set
+         */
+        function ActionSignal(properties) {
+            this.params = {};
+            if (properties)
+                for (let keys = Object.keys(properties), i = 0; i < keys.length; ++i)
+                    if (properties[keys[i]] != null)
+                        this[keys[i]] = properties[keys[i]];
+        }
+
+        /**
+         * ActionSignal planId.
+         * @member {string} planId
+         * @memberof zho.ActionSignal
+         * @instance
+         */
+        ActionSignal.prototype.planId = "";
+
+        /**
+         * ActionSignal stepSeq.
+         * @member {number} stepSeq
+         * @memberof zho.ActionSignal
+         * @instance
+         */
+        ActionSignal.prototype.stepSeq = 0;
+
+        /**
+         * ActionSignal targetEntity.
+         * @member {string} targetEntity
+         * @memberof zho.ActionSignal
+         * @instance
+         */
+        ActionSignal.prototype.targetEntity = "";
+
+        /**
+         * ActionSignal actionType.
+         * @member {string} actionType
+         * @memberof zho.ActionSignal
+         * @instance
+         */
+        ActionSignal.prototype.actionType = "";
+
+        /**
+         * ActionSignal params.
+         * @member {Object.<string,string>} params
+         * @memberof zho.ActionSignal
+         * @instance
+         */
+        ActionSignal.prototype.params = $util.emptyObject;
+
+        /**
+         * ActionSignal timestamp.
+         * @member {number|Long} timestamp
+         * @memberof zho.ActionSignal
+         * @instance
+         */
+        ActionSignal.prototype.timestamp = $util.Long ? $util.Long.fromBits(0,0,false) : 0;
+
+        /**
+         * Creates a new ActionSignal instance using the specified properties.
+         * @function create
+         * @memberof zho.ActionSignal
+         * @static
+         * @param {zho.IActionSignal=} [properties] Properties to set
+         * @returns {zho.ActionSignal} ActionSignal instance
+         */
+        ActionSignal.create = function create(properties) {
+            return new ActionSignal(properties);
+        };
+
+        /**
+         * Encodes the specified ActionSignal message. Does not implicitly {@link zho.ActionSignal.verify|verify} messages.
+         * @function encode
+         * @memberof zho.ActionSignal
+         * @static
+         * @param {zho.IActionSignal} message ActionSignal message or plain object to encode
+         * @param {$protobuf.Writer} [writer] Writer to encode to
+         * @returns {$protobuf.Writer} Writer
+         */
+        ActionSignal.encode = function encode(message, writer) {
+            if (!writer)
+                writer = $Writer.create();
+            if (message.planId != null && Object.hasOwnProperty.call(message, "planId"))
+                writer.uint32(/* id 1, wireType 2 =*/10).string(message.planId);
+            if (message.stepSeq != null && Object.hasOwnProperty.call(message, "stepSeq"))
+                writer.uint32(/* id 2, wireType 0 =*/16).int32(message.stepSeq);
+            if (message.targetEntity != null && Object.hasOwnProperty.call(message, "targetEntity"))
+                writer.uint32(/* id 3, wireType 2 =*/26).string(message.targetEntity);
+            if (message.actionType != null && Object.hasOwnProperty.call(message, "actionType"))
+                writer.uint32(/* id 4, wireType 2 =*/34).string(message.actionType);
+            if (message.params != null && Object.hasOwnProperty.call(message, "params"))
+                for (let keys = Object.keys(message.params), i = 0; i < keys.length; ++i)
+                    writer.uint32(/* id 5, wireType 2 =*/42).fork().uint32(/* id 1, wireType 2 =*/10).string(keys[i]).uint32(/* id 2, wireType 2 =*/18).string(message.params[keys[i]]).ldelim();
+            if (message.timestamp != null && Object.hasOwnProperty.call(message, "timestamp"))
+                writer.uint32(/* id 6, wireType 0 =*/48).int64(message.timestamp);
+            return writer;
+        };
+
+        /**
+         * Encodes the specified ActionSignal message, length delimited. Does not implicitly {@link zho.ActionSignal.verify|verify} messages.
+         * @function encodeDelimited
+         * @memberof zho.ActionSignal
+         * @static
+         * @param {zho.IActionSignal} message ActionSignal message or plain object to encode
+         * @param {$protobuf.Writer} [writer] Writer to encode to
+         * @returns {$protobuf.Writer} Writer
+         */
+        ActionSignal.encodeDelimited = function encodeDelimited(message, writer) {
+            return this.encode(message, writer).ldelim();
+        };
+
+        /**
+         * Decodes an ActionSignal message from the specified reader or buffer.
+         * @function decode
+         * @memberof zho.ActionSignal
+         * @static
+         * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+         * @param {number} [length] Message length if known beforehand
+         * @returns {zho.ActionSignal} ActionSignal
+         * @throws {Error} If the payload is not a reader or valid buffer
+         * @throws {$protobuf.util.ProtocolError} If required fields are missing
+         */
+        ActionSignal.decode = function decode(reader, length, error) {
+            if (!(reader instanceof $Reader))
+                reader = $Reader.create(reader);
+            let end = length === undefined ? reader.len : reader.pos + length, message = new $root.zho.ActionSignal(), key, value;
+            while (reader.pos < end) {
+                let tag = reader.uint32();
+                if (tag === error)
+                    break;
+                switch (tag >>> 3) {
+                case 1: {
+                        message.planId = reader.string();
+                        break;
+                    }
+                case 2: {
+                        message.stepSeq = reader.int32();
+                        break;
+                    }
+                case 3: {
+                        message.targetEntity = reader.string();
+                        break;
+                    }
+                case 4: {
+                        message.actionType = reader.string();
+                        break;
+                    }
+                case 5: {
+                        if (message.params === $util.emptyObject)
+                            message.params = {};
+                        let end2 = reader.uint32() + reader.pos;
+                        key = "";
+                        value = "";
+                        while (reader.pos < end2) {
+                            let tag2 = reader.uint32();
+                            switch (tag2 >>> 3) {
+                            case 1:
+                                key = reader.string();
+                                break;
+                            case 2:
+                                value = reader.string();
+                                break;
+                            default:
+                                reader.skipType(tag2 & 7);
+                                break;
+                            }
+                        }
+                        message.params[key] = value;
+                        break;
+                    }
+                case 6: {
+                        message.timestamp = reader.int64();
+                        break;
+                    }
+                default:
+                    reader.skipType(tag & 7);
+                    break;
+                }
+            }
+            return message;
+        };
+
+        /**
+         * Decodes an ActionSignal message from the specified reader or buffer, length delimited.
+         * @function decodeDelimited
+         * @memberof zho.ActionSignal
+         * @static
+         * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+         * @returns {zho.ActionSignal} ActionSignal
+         * @throws {Error} If the payload is not a reader or valid buffer
+         * @throws {$protobuf.util.ProtocolError} If required fields are missing
+         */
+        ActionSignal.decodeDelimited = function decodeDelimited(reader) {
+            if (!(reader instanceof $Reader))
+                reader = new $Reader(reader);
+            return this.decode(reader, reader.uint32());
+        };
+
+        /**
+         * Verifies an ActionSignal message.
+         * @function verify
+         * @memberof zho.ActionSignal
+         * @static
+         * @param {Object.<string,*>} message Plain object to verify
+         * @returns {string|null} `null` if valid, otherwise the reason why it is not
+         */
+        ActionSignal.verify = function verify(message) {
+            if (typeof message !== "object" || message === null)
+                return "object expected";
+            if (message.planId != null && message.hasOwnProperty("planId"))
+                if (!$util.isString(message.planId))
+                    return "planId: string expected";
+            if (message.stepSeq != null && message.hasOwnProperty("stepSeq"))
+                if (!$util.isInteger(message.stepSeq))
+                    return "stepSeq: integer expected";
+            if (message.targetEntity != null && message.hasOwnProperty("targetEntity"))
+                if (!$util.isString(message.targetEntity))
+                    return "targetEntity: string expected";
+            if (message.actionType != null && message.hasOwnProperty("actionType"))
+                if (!$util.isString(message.actionType))
+                    return "actionType: string expected";
+            if (message.params != null && message.hasOwnProperty("params")) {
+                if (!$util.isObject(message.params))
+                    return "params: object expected";
+                let key = Object.keys(message.params);
+                for (let i = 0; i < key.length; ++i)
+                    if (!$util.isString(message.params[key[i]]))
+                        return "params: string{k:string} expected";
+            }
+            if (message.timestamp != null && message.hasOwnProperty("timestamp"))
+                if (!$util.isInteger(message.timestamp) && !(message.timestamp && $util.isInteger(message.timestamp.low) && $util.isInteger(message.timestamp.high)))
+                    return "timestamp: integer|Long expected";
+            return null;
+        };
+
+        /**
+         * Creates an ActionSignal message from a plain object. Also converts values to their respective internal types.
+         * @function fromObject
+         * @memberof zho.ActionSignal
+         * @static
+         * @param {Object.<string,*>} object Plain object
+         * @returns {zho.ActionSignal} ActionSignal
+         */
+        ActionSignal.fromObject = function fromObject(object) {
+            if (object instanceof $root.zho.ActionSignal)
+                return object;
+            let message = new $root.zho.ActionSignal();
+            if (object.planId != null)
+                message.planId = String(object.planId);
+            if (object.stepSeq != null)
+                message.stepSeq = object.stepSeq | 0;
+            if (object.targetEntity != null)
+                message.targetEntity = String(object.targetEntity);
+            if (object.actionType != null)
+                message.actionType = String(object.actionType);
+            if (object.params) {
+                if (typeof object.params !== "object")
+                    throw TypeError(".zho.ActionSignal.params: object expected");
+                message.params = {};
+                for (let keys = Object.keys(object.params), i = 0; i < keys.length; ++i)
+                    message.params[keys[i]] = String(object.params[keys[i]]);
+            }
+            if (object.timestamp != null)
+                if ($util.Long)
+                    (message.timestamp = $util.Long.fromValue(object.timestamp)).unsigned = false;
+                else if (typeof object.timestamp === "string")
+                    message.timestamp = parseInt(object.timestamp, 10);
+                else if (typeof object.timestamp === "number")
+                    message.timestamp = object.timestamp;
+                else if (typeof object.timestamp === "object")
+                    message.timestamp = new $util.LongBits(object.timestamp.low >>> 0, object.timestamp.high >>> 0).toNumber();
+            return message;
+        };
+
+        /**
+         * Creates a plain object from an ActionSignal message. Also converts values to other types if specified.
+         * @function toObject
+         * @memberof zho.ActionSignal
+         * @static
+         * @param {zho.ActionSignal} message ActionSignal
+         * @param {$protobuf.IConversionOptions} [options] Conversion options
+         * @returns {Object.<string,*>} Plain object
+         */
+        ActionSignal.toObject = function toObject(message, options) {
+            if (!options)
+                options = {};
+            let object = {};
+            if (options.objects || options.defaults)
+                object.params = {};
+            if (options.defaults) {
+                object.planId = "";
+                object.stepSeq = 0;
+                object.targetEntity = "";
+                object.actionType = "";
+                if ($util.Long) {
+                    let long = new $util.Long(0, 0, false);
+                    object.timestamp = options.longs === String ? long.toString() : options.longs === Number ? long.toNumber() : long;
+                } else
+                    object.timestamp = options.longs === String ? "0" : 0;
+            }
+            if (message.planId != null && message.hasOwnProperty("planId"))
+                object.planId = message.planId;
+            if (message.stepSeq != null && message.hasOwnProperty("stepSeq"))
+                object.stepSeq = message.stepSeq;
+            if (message.targetEntity != null && message.hasOwnProperty("targetEntity"))
+                object.targetEntity = message.targetEntity;
+            if (message.actionType != null && message.hasOwnProperty("actionType"))
+                object.actionType = message.actionType;
+            let keys2;
+            if (message.params && (keys2 = Object.keys(message.params)).length) {
+                object.params = {};
+                for (let j = 0; j < keys2.length; ++j)
+                    object.params[keys2[j]] = message.params[keys2[j]];
+            }
+            if (message.timestamp != null && message.hasOwnProperty("timestamp"))
+                if (typeof message.timestamp === "number")
+                    object.timestamp = options.longs === String ? String(message.timestamp) : message.timestamp;
+                else
+                    object.timestamp = options.longs === String ? $util.Long.prototype.toString.call(message.timestamp) : options.longs === Number ? new $util.LongBits(message.timestamp.low >>> 0, message.timestamp.high >>> 0).toNumber() : message.timestamp;
+            return object;
+        };
+
+        /**
+         * Converts this ActionSignal to JSON.
+         * @function toJSON
+         * @memberof zho.ActionSignal
+         * @instance
+         * @returns {Object.<string,*>} JSON object
+         */
+        ActionSignal.prototype.toJSON = function toJSON() {
+            return this.constructor.toObject(this, $protobuf.util.toJSONOptions);
+        };
+
+        /**
+         * Gets the default type url for ActionSignal
+         * @function getTypeUrl
+         * @memberof zho.ActionSignal
+         * @static
+         * @param {string} [typeUrlPrefix] your custom typeUrlPrefix(default "type.googleapis.com")
+         * @returns {string} The default type url
+         */
+        ActionSignal.getTypeUrl = function getTypeUrl(typeUrlPrefix) {
+            if (typeUrlPrefix === undefined) {
+                typeUrlPrefix = "type.googleapis.com";
+            }
+            return typeUrlPrefix + "/zho.ActionSignal";
+        };
+
+        return ActionSignal;
+    })();
+
+    zho.FeedbackReport = (function() {
+
+        /**
+         * Properties of a FeedbackReport.
+         * @memberof zho
+         * @interface IFeedbackReport
+         * @property {string|null} [planId] FeedbackReport planId
+         * @property {number|null} [stepSeq] FeedbackReport stepSeq
+         * @property {string|null} [entityId] FeedbackReport entityId
+         * @property {zho.IGeoPoint|null} [actualPose] FeedbackReport actualPose
+         * @property {zho.IGeoPoint|null} [expectedPose] FeedbackReport expectedPose
+         * @property {number|null} [deviation] FeedbackReport deviation
+         * @property {number|Long|null} [timeDeviation] FeedbackReport timeDeviation
+         * @property {zho.FeedbackReport.FeedbackStatus|null} [status] FeedbackReport status
+         * @property {number|Long|null} [timestamp] FeedbackReport timestamp
+         */
+
+        /**
+         * Constructs a new FeedbackReport.
+         * @memberof zho
+         * @classdesc Represents a FeedbackReport.
+         * @implements IFeedbackReport
+         * @constructor
+         * @param {zho.IFeedbackReport=} [properties] Properties to set
+         */
+        function FeedbackReport(properties) {
+            if (properties)
+                for (let keys = Object.keys(properties), i = 0; i < keys.length; ++i)
+                    if (properties[keys[i]] != null)
+                        this[keys[i]] = properties[keys[i]];
+        }
+
+        /**
+         * FeedbackReport planId.
+         * @member {string} planId
+         * @memberof zho.FeedbackReport
+         * @instance
+         */
+        FeedbackReport.prototype.planId = "";
+
+        /**
+         * FeedbackReport stepSeq.
+         * @member {number} stepSeq
+         * @memberof zho.FeedbackReport
+         * @instance
+         */
+        FeedbackReport.prototype.stepSeq = 0;
+
+        /**
+         * FeedbackReport entityId.
+         * @member {string} entityId
+         * @memberof zho.FeedbackReport
+         * @instance
+         */
+        FeedbackReport.prototype.entityId = "";
+
+        /**
+         * FeedbackReport actualPose.
+         * @member {zho.IGeoPoint|null|undefined} actualPose
+         * @memberof zho.FeedbackReport
+         * @instance
+         */
+        FeedbackReport.prototype.actualPose = null;
+
+        /**
+         * FeedbackReport expectedPose.
+         * @member {zho.IGeoPoint|null|undefined} expectedPose
+         * @memberof zho.FeedbackReport
+         * @instance
+         */
+        FeedbackReport.prototype.expectedPose = null;
+
+        /**
+         * FeedbackReport deviation.
+         * @member {number} deviation
+         * @memberof zho.FeedbackReport
+         * @instance
+         */
+        FeedbackReport.prototype.deviation = 0;
+
+        /**
+         * FeedbackReport timeDeviation.
+         * @member {number|Long} timeDeviation
+         * @memberof zho.FeedbackReport
+         * @instance
+         */
+        FeedbackReport.prototype.timeDeviation = $util.Long ? $util.Long.fromBits(0,0,false) : 0;
+
+        /**
+         * FeedbackReport status.
+         * @member {zho.FeedbackReport.FeedbackStatus} status
+         * @memberof zho.FeedbackReport
+         * @instance
+         */
+        FeedbackReport.prototype.status = 0;
+
+        /**
+         * FeedbackReport timestamp.
+         * @member {number|Long} timestamp
+         * @memberof zho.FeedbackReport
+         * @instance
+         */
+        FeedbackReport.prototype.timestamp = $util.Long ? $util.Long.fromBits(0,0,false) : 0;
+
+        /**
+         * Creates a new FeedbackReport instance using the specified properties.
+         * @function create
+         * @memberof zho.FeedbackReport
+         * @static
+         * @param {zho.IFeedbackReport=} [properties] Properties to set
+         * @returns {zho.FeedbackReport} FeedbackReport instance
+         */
+        FeedbackReport.create = function create(properties) {
+            return new FeedbackReport(properties);
+        };
+
+        /**
+         * Encodes the specified FeedbackReport message. Does not implicitly {@link zho.FeedbackReport.verify|verify} messages.
+         * @function encode
+         * @memberof zho.FeedbackReport
+         * @static
+         * @param {zho.IFeedbackReport} message FeedbackReport message or plain object to encode
+         * @param {$protobuf.Writer} [writer] Writer to encode to
+         * @returns {$protobuf.Writer} Writer
+         */
+        FeedbackReport.encode = function encode(message, writer) {
+            if (!writer)
+                writer = $Writer.create();
+            if (message.planId != null && Object.hasOwnProperty.call(message, "planId"))
+                writer.uint32(/* id 1, wireType 2 =*/10).string(message.planId);
+            if (message.stepSeq != null && Object.hasOwnProperty.call(message, "stepSeq"))
+                writer.uint32(/* id 2, wireType 0 =*/16).int32(message.stepSeq);
+            if (message.entityId != null && Object.hasOwnProperty.call(message, "entityId"))
+                writer.uint32(/* id 3, wireType 2 =*/26).string(message.entityId);
+            if (message.actualPose != null && Object.hasOwnProperty.call(message, "actualPose"))
+                $root.zho.GeoPoint.encode(message.actualPose, writer.uint32(/* id 4, wireType 2 =*/34).fork()).ldelim();
+            if (message.expectedPose != null && Object.hasOwnProperty.call(message, "expectedPose"))
+                $root.zho.GeoPoint.encode(message.expectedPose, writer.uint32(/* id 5, wireType 2 =*/42).fork()).ldelim();
+            if (message.deviation != null && Object.hasOwnProperty.call(message, "deviation"))
+                writer.uint32(/* id 6, wireType 5 =*/53).float(message.deviation);
+            if (message.timeDeviation != null && Object.hasOwnProperty.call(message, "timeDeviation"))
+                writer.uint32(/* id 7, wireType 0 =*/56).int64(message.timeDeviation);
+            if (message.status != null && Object.hasOwnProperty.call(message, "status"))
+                writer.uint32(/* id 8, wireType 0 =*/64).int32(message.status);
+            if (message.timestamp != null && Object.hasOwnProperty.call(message, "timestamp"))
+                writer.uint32(/* id 9, wireType 0 =*/72).int64(message.timestamp);
+            return writer;
+        };
+
+        /**
+         * Encodes the specified FeedbackReport message, length delimited. Does not implicitly {@link zho.FeedbackReport.verify|verify} messages.
+         * @function encodeDelimited
+         * @memberof zho.FeedbackReport
+         * @static
+         * @param {zho.IFeedbackReport} message FeedbackReport message or plain object to encode
+         * @param {$protobuf.Writer} [writer] Writer to encode to
+         * @returns {$protobuf.Writer} Writer
+         */
+        FeedbackReport.encodeDelimited = function encodeDelimited(message, writer) {
+            return this.encode(message, writer).ldelim();
+        };
+
+        /**
+         * Decodes a FeedbackReport message from the specified reader or buffer.
+         * @function decode
+         * @memberof zho.FeedbackReport
+         * @static
+         * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+         * @param {number} [length] Message length if known beforehand
+         * @returns {zho.FeedbackReport} FeedbackReport
+         * @throws {Error} If the payload is not a reader or valid buffer
+         * @throws {$protobuf.util.ProtocolError} If required fields are missing
+         */
+        FeedbackReport.decode = function decode(reader, length, error) {
+            if (!(reader instanceof $Reader))
+                reader = $Reader.create(reader);
+            let end = length === undefined ? reader.len : reader.pos + length, message = new $root.zho.FeedbackReport();
+            while (reader.pos < end) {
+                let tag = reader.uint32();
+                if (tag === error)
+                    break;
+                switch (tag >>> 3) {
+                case 1: {
+                        message.planId = reader.string();
+                        break;
+                    }
+                case 2: {
+                        message.stepSeq = reader.int32();
+                        break;
+                    }
+                case 3: {
+                        message.entityId = reader.string();
+                        break;
+                    }
+                case 4: {
+                        message.actualPose = $root.zho.GeoPoint.decode(reader, reader.uint32());
+                        break;
+                    }
+                case 5: {
+                        message.expectedPose = $root.zho.GeoPoint.decode(reader, reader.uint32());
+                        break;
+                    }
+                case 6: {
+                        message.deviation = reader.float();
+                        break;
+                    }
+                case 7: {
+                        message.timeDeviation = reader.int64();
+                        break;
+                    }
+                case 8: {
+                        message.status = reader.int32();
+                        break;
+                    }
+                case 9: {
+                        message.timestamp = reader.int64();
+                        break;
+                    }
+                default:
+                    reader.skipType(tag & 7);
+                    break;
+                }
+            }
+            return message;
+        };
+
+        /**
+         * Decodes a FeedbackReport message from the specified reader or buffer, length delimited.
+         * @function decodeDelimited
+         * @memberof zho.FeedbackReport
+         * @static
+         * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+         * @returns {zho.FeedbackReport} FeedbackReport
+         * @throws {Error} If the payload is not a reader or valid buffer
+         * @throws {$protobuf.util.ProtocolError} If required fields are missing
+         */
+        FeedbackReport.decodeDelimited = function decodeDelimited(reader) {
+            if (!(reader instanceof $Reader))
+                reader = new $Reader(reader);
+            return this.decode(reader, reader.uint32());
+        };
+
+        /**
+         * Verifies a FeedbackReport message.
+         * @function verify
+         * @memberof zho.FeedbackReport
+         * @static
+         * @param {Object.<string,*>} message Plain object to verify
+         * @returns {string|null} `null` if valid, otherwise the reason why it is not
+         */
+        FeedbackReport.verify = function verify(message) {
+            if (typeof message !== "object" || message === null)
+                return "object expected";
+            if (message.planId != null && message.hasOwnProperty("planId"))
+                if (!$util.isString(message.planId))
+                    return "planId: string expected";
+            if (message.stepSeq != null && message.hasOwnProperty("stepSeq"))
+                if (!$util.isInteger(message.stepSeq))
+                    return "stepSeq: integer expected";
+            if (message.entityId != null && message.hasOwnProperty("entityId"))
+                if (!$util.isString(message.entityId))
+                    return "entityId: string expected";
+            if (message.actualPose != null && message.hasOwnProperty("actualPose")) {
+                let error = $root.zho.GeoPoint.verify(message.actualPose);
+                if (error)
+                    return "actualPose." + error;
+            }
+            if (message.expectedPose != null && message.hasOwnProperty("expectedPose")) {
+                let error = $root.zho.GeoPoint.verify(message.expectedPose);
+                if (error)
+                    return "expectedPose." + error;
+            }
+            if (message.deviation != null && message.hasOwnProperty("deviation"))
+                if (typeof message.deviation !== "number")
+                    return "deviation: number expected";
+            if (message.timeDeviation != null && message.hasOwnProperty("timeDeviation"))
+                if (!$util.isInteger(message.timeDeviation) && !(message.timeDeviation && $util.isInteger(message.timeDeviation.low) && $util.isInteger(message.timeDeviation.high)))
+                    return "timeDeviation: integer|Long expected";
+            if (message.status != null && message.hasOwnProperty("status"))
+                switch (message.status) {
+                default:
+                    return "status: enum value expected";
+                case 0:
+                case 1:
+                case 2:
+                case 3:
+                    break;
+                }
+            if (message.timestamp != null && message.hasOwnProperty("timestamp"))
+                if (!$util.isInteger(message.timestamp) && !(message.timestamp && $util.isInteger(message.timestamp.low) && $util.isInteger(message.timestamp.high)))
+                    return "timestamp: integer|Long expected";
+            return null;
+        };
+
+        /**
+         * Creates a FeedbackReport message from a plain object. Also converts values to their respective internal types.
+         * @function fromObject
+         * @memberof zho.FeedbackReport
+         * @static
+         * @param {Object.<string,*>} object Plain object
+         * @returns {zho.FeedbackReport} FeedbackReport
+         */
+        FeedbackReport.fromObject = function fromObject(object) {
+            if (object instanceof $root.zho.FeedbackReport)
+                return object;
+            let message = new $root.zho.FeedbackReport();
+            if (object.planId != null)
+                message.planId = String(object.planId);
+            if (object.stepSeq != null)
+                message.stepSeq = object.stepSeq | 0;
+            if (object.entityId != null)
+                message.entityId = String(object.entityId);
+            if (object.actualPose != null) {
+                if (typeof object.actualPose !== "object")
+                    throw TypeError(".zho.FeedbackReport.actualPose: object expected");
+                message.actualPose = $root.zho.GeoPoint.fromObject(object.actualPose);
+            }
+            if (object.expectedPose != null) {
+                if (typeof object.expectedPose !== "object")
+                    throw TypeError(".zho.FeedbackReport.expectedPose: object expected");
+                message.expectedPose = $root.zho.GeoPoint.fromObject(object.expectedPose);
+            }
+            if (object.deviation != null)
+                message.deviation = Number(object.deviation);
+            if (object.timeDeviation != null)
+                if ($util.Long)
+                    (message.timeDeviation = $util.Long.fromValue(object.timeDeviation)).unsigned = false;
+                else if (typeof object.timeDeviation === "string")
+                    message.timeDeviation = parseInt(object.timeDeviation, 10);
+                else if (typeof object.timeDeviation === "number")
+                    message.timeDeviation = object.timeDeviation;
+                else if (typeof object.timeDeviation === "object")
+                    message.timeDeviation = new $util.LongBits(object.timeDeviation.low >>> 0, object.timeDeviation.high >>> 0).toNumber();
+            switch (object.status) {
+            default:
+                if (typeof object.status === "number") {
+                    message.status = object.status;
+                    break;
+                }
+                break;
+            case "ON_TRACK":
+            case 0:
+                message.status = 0;
+                break;
+            case "MINOR_DEVIATION":
+            case 1:
+                message.status = 1;
+                break;
+            case "MAJOR_DEVIATION":
+            case 2:
+                message.status = 2;
+                break;
+            case "ANOMALY":
+            case 3:
+                message.status = 3;
+                break;
+            }
+            if (object.timestamp != null)
+                if ($util.Long)
+                    (message.timestamp = $util.Long.fromValue(object.timestamp)).unsigned = false;
+                else if (typeof object.timestamp === "string")
+                    message.timestamp = parseInt(object.timestamp, 10);
+                else if (typeof object.timestamp === "number")
+                    message.timestamp = object.timestamp;
+                else if (typeof object.timestamp === "object")
+                    message.timestamp = new $util.LongBits(object.timestamp.low >>> 0, object.timestamp.high >>> 0).toNumber();
+            return message;
+        };
+
+        /**
+         * Creates a plain object from a FeedbackReport message. Also converts values to other types if specified.
+         * @function toObject
+         * @memberof zho.FeedbackReport
+         * @static
+         * @param {zho.FeedbackReport} message FeedbackReport
+         * @param {$protobuf.IConversionOptions} [options] Conversion options
+         * @returns {Object.<string,*>} Plain object
+         */
+        FeedbackReport.toObject = function toObject(message, options) {
+            if (!options)
+                options = {};
+            let object = {};
+            if (options.defaults) {
+                object.planId = "";
+                object.stepSeq = 0;
+                object.entityId = "";
+                object.actualPose = null;
+                object.expectedPose = null;
+                object.deviation = 0;
+                if ($util.Long) {
+                    let long = new $util.Long(0, 0, false);
+                    object.timeDeviation = options.longs === String ? long.toString() : options.longs === Number ? long.toNumber() : long;
+                } else
+                    object.timeDeviation = options.longs === String ? "0" : 0;
+                object.status = options.enums === String ? "ON_TRACK" : 0;
+                if ($util.Long) {
+                    let long = new $util.Long(0, 0, false);
+                    object.timestamp = options.longs === String ? long.toString() : options.longs === Number ? long.toNumber() : long;
+                } else
+                    object.timestamp = options.longs === String ? "0" : 0;
+            }
+            if (message.planId != null && message.hasOwnProperty("planId"))
+                object.planId = message.planId;
+            if (message.stepSeq != null && message.hasOwnProperty("stepSeq"))
+                object.stepSeq = message.stepSeq;
+            if (message.entityId != null && message.hasOwnProperty("entityId"))
+                object.entityId = message.entityId;
+            if (message.actualPose != null && message.hasOwnProperty("actualPose"))
+                object.actualPose = $root.zho.GeoPoint.toObject(message.actualPose, options);
+            if (message.expectedPose != null && message.hasOwnProperty("expectedPose"))
+                object.expectedPose = $root.zho.GeoPoint.toObject(message.expectedPose, options);
+            if (message.deviation != null && message.hasOwnProperty("deviation"))
+                object.deviation = options.json && !isFinite(message.deviation) ? String(message.deviation) : message.deviation;
+            if (message.timeDeviation != null && message.hasOwnProperty("timeDeviation"))
+                if (typeof message.timeDeviation === "number")
+                    object.timeDeviation = options.longs === String ? String(message.timeDeviation) : message.timeDeviation;
+                else
+                    object.timeDeviation = options.longs === String ? $util.Long.prototype.toString.call(message.timeDeviation) : options.longs === Number ? new $util.LongBits(message.timeDeviation.low >>> 0, message.timeDeviation.high >>> 0).toNumber() : message.timeDeviation;
+            if (message.status != null && message.hasOwnProperty("status"))
+                object.status = options.enums === String ? $root.zho.FeedbackReport.FeedbackStatus[message.status] === undefined ? message.status : $root.zho.FeedbackReport.FeedbackStatus[message.status] : message.status;
+            if (message.timestamp != null && message.hasOwnProperty("timestamp"))
+                if (typeof message.timestamp === "number")
+                    object.timestamp = options.longs === String ? String(message.timestamp) : message.timestamp;
+                else
+                    object.timestamp = options.longs === String ? $util.Long.prototype.toString.call(message.timestamp) : options.longs === Number ? new $util.LongBits(message.timestamp.low >>> 0, message.timestamp.high >>> 0).toNumber() : message.timestamp;
+            return object;
+        };
+
+        /**
+         * Converts this FeedbackReport to JSON.
+         * @function toJSON
+         * @memberof zho.FeedbackReport
+         * @instance
+         * @returns {Object.<string,*>} JSON object
+         */
+        FeedbackReport.prototype.toJSON = function toJSON() {
+            return this.constructor.toObject(this, $protobuf.util.toJSONOptions);
+        };
+
+        /**
+         * Gets the default type url for FeedbackReport
+         * @function getTypeUrl
+         * @memberof zho.FeedbackReport
+         * @static
+         * @param {string} [typeUrlPrefix] your custom typeUrlPrefix(default "type.googleapis.com")
+         * @returns {string} The default type url
+         */
+        FeedbackReport.getTypeUrl = function getTypeUrl(typeUrlPrefix) {
+            if (typeUrlPrefix === undefined) {
+                typeUrlPrefix = "type.googleapis.com";
+            }
+            return typeUrlPrefix + "/zho.FeedbackReport";
+        };
+
+        /**
+         * FeedbackStatus enum.
+         * @name zho.FeedbackReport.FeedbackStatus
+         * @enum {number}
+         * @property {number} ON_TRACK=0 ON_TRACK value
+         * @property {number} MINOR_DEVIATION=1 MINOR_DEVIATION value
+         * @property {number} MAJOR_DEVIATION=2 MAJOR_DEVIATION value
+         * @property {number} ANOMALY=3 ANOMALY value
+         */
+        FeedbackReport.FeedbackStatus = (function() {
+            const valuesById = {}, values = Object.create(valuesById);
+            values[valuesById[0] = "ON_TRACK"] = 0;
+            values[valuesById[1] = "MINOR_DEVIATION"] = 1;
+            values[valuesById[2] = "MAJOR_DEVIATION"] = 2;
+            values[valuesById[3] = "ANOMALY"] = 3;
+            return values;
+        })();
+
+        return FeedbackReport;
+    })();
+
+    zho.ReplanRequest = (function() {
+
+        /**
+         * Properties of a ReplanRequest.
+         * @memberof zho
+         * @interface IReplanRequest
+         * @property {string|null} [planId] ReplanRequest planId
+         * @property {string|null} [reason] ReplanRequest reason
+         * @property {number|null} [failedStepSeq] ReplanRequest failedStepSeq
+         * @property {zho.IFeedbackReport|null} [triggerFeedback] ReplanRequest triggerFeedback
+         * @property {number|Long|null} [timestamp] ReplanRequest timestamp
+         */
+
+        /**
+         * Constructs a new ReplanRequest.
+         * @memberof zho
+         * @classdesc Represents a ReplanRequest.
+         * @implements IReplanRequest
+         * @constructor
+         * @param {zho.IReplanRequest=} [properties] Properties to set
+         */
+        function ReplanRequest(properties) {
+            if (properties)
+                for (let keys = Object.keys(properties), i = 0; i < keys.length; ++i)
+                    if (properties[keys[i]] != null)
+                        this[keys[i]] = properties[keys[i]];
+        }
+
+        /**
+         * ReplanRequest planId.
+         * @member {string} planId
+         * @memberof zho.ReplanRequest
+         * @instance
+         */
+        ReplanRequest.prototype.planId = "";
+
+        /**
+         * ReplanRequest reason.
+         * @member {string} reason
+         * @memberof zho.ReplanRequest
+         * @instance
+         */
+        ReplanRequest.prototype.reason = "";
+
+        /**
+         * ReplanRequest failedStepSeq.
+         * @member {number} failedStepSeq
+         * @memberof zho.ReplanRequest
+         * @instance
+         */
+        ReplanRequest.prototype.failedStepSeq = 0;
+
+        /**
+         * ReplanRequest triggerFeedback.
+         * @member {zho.IFeedbackReport|null|undefined} triggerFeedback
+         * @memberof zho.ReplanRequest
+         * @instance
+         */
+        ReplanRequest.prototype.triggerFeedback = null;
+
+        /**
+         * ReplanRequest timestamp.
+         * @member {number|Long} timestamp
+         * @memberof zho.ReplanRequest
+         * @instance
+         */
+        ReplanRequest.prototype.timestamp = $util.Long ? $util.Long.fromBits(0,0,false) : 0;
+
+        /**
+         * Creates a new ReplanRequest instance using the specified properties.
+         * @function create
+         * @memberof zho.ReplanRequest
+         * @static
+         * @param {zho.IReplanRequest=} [properties] Properties to set
+         * @returns {zho.ReplanRequest} ReplanRequest instance
+         */
+        ReplanRequest.create = function create(properties) {
+            return new ReplanRequest(properties);
+        };
+
+        /**
+         * Encodes the specified ReplanRequest message. Does not implicitly {@link zho.ReplanRequest.verify|verify} messages.
+         * @function encode
+         * @memberof zho.ReplanRequest
+         * @static
+         * @param {zho.IReplanRequest} message ReplanRequest message or plain object to encode
+         * @param {$protobuf.Writer} [writer] Writer to encode to
+         * @returns {$protobuf.Writer} Writer
+         */
+        ReplanRequest.encode = function encode(message, writer) {
+            if (!writer)
+                writer = $Writer.create();
+            if (message.planId != null && Object.hasOwnProperty.call(message, "planId"))
+                writer.uint32(/* id 1, wireType 2 =*/10).string(message.planId);
+            if (message.reason != null && Object.hasOwnProperty.call(message, "reason"))
+                writer.uint32(/* id 2, wireType 2 =*/18).string(message.reason);
+            if (message.failedStepSeq != null && Object.hasOwnProperty.call(message, "failedStepSeq"))
+                writer.uint32(/* id 3, wireType 0 =*/24).int32(message.failedStepSeq);
+            if (message.triggerFeedback != null && Object.hasOwnProperty.call(message, "triggerFeedback"))
+                $root.zho.FeedbackReport.encode(message.triggerFeedback, writer.uint32(/* id 4, wireType 2 =*/34).fork()).ldelim();
+            if (message.timestamp != null && Object.hasOwnProperty.call(message, "timestamp"))
+                writer.uint32(/* id 5, wireType 0 =*/40).int64(message.timestamp);
+            return writer;
+        };
+
+        /**
+         * Encodes the specified ReplanRequest message, length delimited. Does not implicitly {@link zho.ReplanRequest.verify|verify} messages.
+         * @function encodeDelimited
+         * @memberof zho.ReplanRequest
+         * @static
+         * @param {zho.IReplanRequest} message ReplanRequest message or plain object to encode
+         * @param {$protobuf.Writer} [writer] Writer to encode to
+         * @returns {$protobuf.Writer} Writer
+         */
+        ReplanRequest.encodeDelimited = function encodeDelimited(message, writer) {
+            return this.encode(message, writer).ldelim();
+        };
+
+        /**
+         * Decodes a ReplanRequest message from the specified reader or buffer.
+         * @function decode
+         * @memberof zho.ReplanRequest
+         * @static
+         * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+         * @param {number} [length] Message length if known beforehand
+         * @returns {zho.ReplanRequest} ReplanRequest
+         * @throws {Error} If the payload is not a reader or valid buffer
+         * @throws {$protobuf.util.ProtocolError} If required fields are missing
+         */
+        ReplanRequest.decode = function decode(reader, length, error) {
+            if (!(reader instanceof $Reader))
+                reader = $Reader.create(reader);
+            let end = length === undefined ? reader.len : reader.pos + length, message = new $root.zho.ReplanRequest();
+            while (reader.pos < end) {
+                let tag = reader.uint32();
+                if (tag === error)
+                    break;
+                switch (tag >>> 3) {
+                case 1: {
+                        message.planId = reader.string();
+                        break;
+                    }
+                case 2: {
+                        message.reason = reader.string();
+                        break;
+                    }
+                case 3: {
+                        message.failedStepSeq = reader.int32();
+                        break;
+                    }
+                case 4: {
+                        message.triggerFeedback = $root.zho.FeedbackReport.decode(reader, reader.uint32());
+                        break;
+                    }
+                case 5: {
+                        message.timestamp = reader.int64();
+                        break;
+                    }
+                default:
+                    reader.skipType(tag & 7);
+                    break;
+                }
+            }
+            return message;
+        };
+
+        /**
+         * Decodes a ReplanRequest message from the specified reader or buffer, length delimited.
+         * @function decodeDelimited
+         * @memberof zho.ReplanRequest
+         * @static
+         * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+         * @returns {zho.ReplanRequest} ReplanRequest
+         * @throws {Error} If the payload is not a reader or valid buffer
+         * @throws {$protobuf.util.ProtocolError} If required fields are missing
+         */
+        ReplanRequest.decodeDelimited = function decodeDelimited(reader) {
+            if (!(reader instanceof $Reader))
+                reader = new $Reader(reader);
+            return this.decode(reader, reader.uint32());
+        };
+
+        /**
+         * Verifies a ReplanRequest message.
+         * @function verify
+         * @memberof zho.ReplanRequest
+         * @static
+         * @param {Object.<string,*>} message Plain object to verify
+         * @returns {string|null} `null` if valid, otherwise the reason why it is not
+         */
+        ReplanRequest.verify = function verify(message) {
+            if (typeof message !== "object" || message === null)
+                return "object expected";
+            if (message.planId != null && message.hasOwnProperty("planId"))
+                if (!$util.isString(message.planId))
+                    return "planId: string expected";
+            if (message.reason != null && message.hasOwnProperty("reason"))
+                if (!$util.isString(message.reason))
+                    return "reason: string expected";
+            if (message.failedStepSeq != null && message.hasOwnProperty("failedStepSeq"))
+                if (!$util.isInteger(message.failedStepSeq))
+                    return "failedStepSeq: integer expected";
+            if (message.triggerFeedback != null && message.hasOwnProperty("triggerFeedback")) {
+                let error = $root.zho.FeedbackReport.verify(message.triggerFeedback);
+                if (error)
+                    return "triggerFeedback." + error;
+            }
+            if (message.timestamp != null && message.hasOwnProperty("timestamp"))
+                if (!$util.isInteger(message.timestamp) && !(message.timestamp && $util.isInteger(message.timestamp.low) && $util.isInteger(message.timestamp.high)))
+                    return "timestamp: integer|Long expected";
+            return null;
+        };
+
+        /**
+         * Creates a ReplanRequest message from a plain object. Also converts values to their respective internal types.
+         * @function fromObject
+         * @memberof zho.ReplanRequest
+         * @static
+         * @param {Object.<string,*>} object Plain object
+         * @returns {zho.ReplanRequest} ReplanRequest
+         */
+        ReplanRequest.fromObject = function fromObject(object) {
+            if (object instanceof $root.zho.ReplanRequest)
+                return object;
+            let message = new $root.zho.ReplanRequest();
+            if (object.planId != null)
+                message.planId = String(object.planId);
+            if (object.reason != null)
+                message.reason = String(object.reason);
+            if (object.failedStepSeq != null)
+                message.failedStepSeq = object.failedStepSeq | 0;
+            if (object.triggerFeedback != null) {
+                if (typeof object.triggerFeedback !== "object")
+                    throw TypeError(".zho.ReplanRequest.triggerFeedback: object expected");
+                message.triggerFeedback = $root.zho.FeedbackReport.fromObject(object.triggerFeedback);
+            }
+            if (object.timestamp != null)
+                if ($util.Long)
+                    (message.timestamp = $util.Long.fromValue(object.timestamp)).unsigned = false;
+                else if (typeof object.timestamp === "string")
+                    message.timestamp = parseInt(object.timestamp, 10);
+                else if (typeof object.timestamp === "number")
+                    message.timestamp = object.timestamp;
+                else if (typeof object.timestamp === "object")
+                    message.timestamp = new $util.LongBits(object.timestamp.low >>> 0, object.timestamp.high >>> 0).toNumber();
+            return message;
+        };
+
+        /**
+         * Creates a plain object from a ReplanRequest message. Also converts values to other types if specified.
+         * @function toObject
+         * @memberof zho.ReplanRequest
+         * @static
+         * @param {zho.ReplanRequest} message ReplanRequest
+         * @param {$protobuf.IConversionOptions} [options] Conversion options
+         * @returns {Object.<string,*>} Plain object
+         */
+        ReplanRequest.toObject = function toObject(message, options) {
+            if (!options)
+                options = {};
+            let object = {};
+            if (options.defaults) {
+                object.planId = "";
+                object.reason = "";
+                object.failedStepSeq = 0;
+                object.triggerFeedback = null;
+                if ($util.Long) {
+                    let long = new $util.Long(0, 0, false);
+                    object.timestamp = options.longs === String ? long.toString() : options.longs === Number ? long.toNumber() : long;
+                } else
+                    object.timestamp = options.longs === String ? "0" : 0;
+            }
+            if (message.planId != null && message.hasOwnProperty("planId"))
+                object.planId = message.planId;
+            if (message.reason != null && message.hasOwnProperty("reason"))
+                object.reason = message.reason;
+            if (message.failedStepSeq != null && message.hasOwnProperty("failedStepSeq"))
+                object.failedStepSeq = message.failedStepSeq;
+            if (message.triggerFeedback != null && message.hasOwnProperty("triggerFeedback"))
+                object.triggerFeedback = $root.zho.FeedbackReport.toObject(message.triggerFeedback, options);
+            if (message.timestamp != null && message.hasOwnProperty("timestamp"))
+                if (typeof message.timestamp === "number")
+                    object.timestamp = options.longs === String ? String(message.timestamp) : message.timestamp;
+                else
+                    object.timestamp = options.longs === String ? $util.Long.prototype.toString.call(message.timestamp) : options.longs === Number ? new $util.LongBits(message.timestamp.low >>> 0, message.timestamp.high >>> 0).toNumber() : message.timestamp;
+            return object;
+        };
+
+        /**
+         * Converts this ReplanRequest to JSON.
+         * @function toJSON
+         * @memberof zho.ReplanRequest
+         * @instance
+         * @returns {Object.<string,*>} JSON object
+         */
+        ReplanRequest.prototype.toJSON = function toJSON() {
+            return this.constructor.toObject(this, $protobuf.util.toJSONOptions);
+        };
+
+        /**
+         * Gets the default type url for ReplanRequest
+         * @function getTypeUrl
+         * @memberof zho.ReplanRequest
+         * @static
+         * @param {string} [typeUrlPrefix] your custom typeUrlPrefix(default "type.googleapis.com")
+         * @returns {string} The default type url
+         */
+        ReplanRequest.getTypeUrl = function getTypeUrl(typeUrlPrefix) {
+            if (typeUrlPrefix === undefined) {
+                typeUrlPrefix = "type.googleapis.com";
+            }
+            return typeUrlPrefix + "/zho.ReplanRequest";
+        };
+
+        return ReplanRequest;
+    })();
+
+    zho.ObjectMeta = (function() {
+
+        /**
+         * Properties of an ObjectMeta.
+         * @memberof zho
+         * @interface IObjectMeta
+         * @property {string|null} [objectType] ObjectMeta objectType
+         * @property {zho.IGeoPoint|null} [extent] ObjectMeta extent
+         * @property {Array.<zho.IVertex2D>|null} [vertices] ObjectMeta vertices
+         * @property {boolean|null} [isStatic] ObjectMeta isStatic
+         * @property {boolean|null} [traversable] ObjectMeta traversable
+         * @property {string|null} [material] ObjectMeta material
+         * @property {string|null} [ueClass] ObjectMeta ueClass
+         * @property {Object.<string,string>|null} [properties] ObjectMeta properties
+         */
+
+        /**
+         * Constructs a new ObjectMeta.
+         * @memberof zho
+         * @classdesc Represents an ObjectMeta.
+         * @implements IObjectMeta
+         * @constructor
+         * @param {zho.IObjectMeta=} [properties] Properties to set
+         */
+        function ObjectMeta(properties) {
+            this.vertices = [];
+            this.properties = {};
+            if (properties)
+                for (let keys = Object.keys(properties), i = 0; i < keys.length; ++i)
+                    if (properties[keys[i]] != null)
+                        this[keys[i]] = properties[keys[i]];
+        }
+
+        /**
+         * ObjectMeta objectType.
+         * @member {string} objectType
+         * @memberof zho.ObjectMeta
+         * @instance
+         */
+        ObjectMeta.prototype.objectType = "";
+
+        /**
+         * ObjectMeta extent.
+         * @member {zho.IGeoPoint|null|undefined} extent
+         * @memberof zho.ObjectMeta
+         * @instance
+         */
+        ObjectMeta.prototype.extent = null;
+
+        /**
+         * ObjectMeta vertices.
+         * @member {Array.<zho.IVertex2D>} vertices
+         * @memberof zho.ObjectMeta
+         * @instance
+         */
+        ObjectMeta.prototype.vertices = $util.emptyArray;
+
+        /**
+         * ObjectMeta isStatic.
+         * @member {boolean} isStatic
+         * @memberof zho.ObjectMeta
+         * @instance
+         */
+        ObjectMeta.prototype.isStatic = false;
+
+        /**
+         * ObjectMeta traversable.
+         * @member {boolean} traversable
+         * @memberof zho.ObjectMeta
+         * @instance
+         */
+        ObjectMeta.prototype.traversable = false;
+
+        /**
+         * ObjectMeta material.
+         * @member {string} material
+         * @memberof zho.ObjectMeta
+         * @instance
+         */
+        ObjectMeta.prototype.material = "";
+
+        /**
+         * ObjectMeta ueClass.
+         * @member {string} ueClass
+         * @memberof zho.ObjectMeta
+         * @instance
+         */
+        ObjectMeta.prototype.ueClass = "";
+
+        /**
+         * ObjectMeta properties.
+         * @member {Object.<string,string>} properties
+         * @memberof zho.ObjectMeta
+         * @instance
+         */
+        ObjectMeta.prototype.properties = $util.emptyObject;
+
+        /**
+         * Creates a new ObjectMeta instance using the specified properties.
+         * @function create
+         * @memberof zho.ObjectMeta
+         * @static
+         * @param {zho.IObjectMeta=} [properties] Properties to set
+         * @returns {zho.ObjectMeta} ObjectMeta instance
+         */
+        ObjectMeta.create = function create(properties) {
+            return new ObjectMeta(properties);
+        };
+
+        /**
+         * Encodes the specified ObjectMeta message. Does not implicitly {@link zho.ObjectMeta.verify|verify} messages.
+         * @function encode
+         * @memberof zho.ObjectMeta
+         * @static
+         * @param {zho.IObjectMeta} message ObjectMeta message or plain object to encode
+         * @param {$protobuf.Writer} [writer] Writer to encode to
+         * @returns {$protobuf.Writer} Writer
+         */
+        ObjectMeta.encode = function encode(message, writer) {
+            if (!writer)
+                writer = $Writer.create();
+            if (message.objectType != null && Object.hasOwnProperty.call(message, "objectType"))
+                writer.uint32(/* id 1, wireType 2 =*/10).string(message.objectType);
+            if (message.extent != null && Object.hasOwnProperty.call(message, "extent"))
+                $root.zho.GeoPoint.encode(message.extent, writer.uint32(/* id 2, wireType 2 =*/18).fork()).ldelim();
+            if (message.vertices != null && message.vertices.length)
+                for (let i = 0; i < message.vertices.length; ++i)
+                    $root.zho.Vertex2D.encode(message.vertices[i], writer.uint32(/* id 3, wireType 2 =*/26).fork()).ldelim();
+            if (message.isStatic != null && Object.hasOwnProperty.call(message, "isStatic"))
+                writer.uint32(/* id 4, wireType 0 =*/32).bool(message.isStatic);
+            if (message.traversable != null && Object.hasOwnProperty.call(message, "traversable"))
+                writer.uint32(/* id 5, wireType 0 =*/40).bool(message.traversable);
+            if (message.material != null && Object.hasOwnProperty.call(message, "material"))
+                writer.uint32(/* id 6, wireType 2 =*/50).string(message.material);
+            if (message.ueClass != null && Object.hasOwnProperty.call(message, "ueClass"))
+                writer.uint32(/* id 7, wireType 2 =*/58).string(message.ueClass);
+            if (message.properties != null && Object.hasOwnProperty.call(message, "properties"))
+                for (let keys = Object.keys(message.properties), i = 0; i < keys.length; ++i)
+                    writer.uint32(/* id 8, wireType 2 =*/66).fork().uint32(/* id 1, wireType 2 =*/10).string(keys[i]).uint32(/* id 2, wireType 2 =*/18).string(message.properties[keys[i]]).ldelim();
+            return writer;
+        };
+
+        /**
+         * Encodes the specified ObjectMeta message, length delimited. Does not implicitly {@link zho.ObjectMeta.verify|verify} messages.
+         * @function encodeDelimited
+         * @memberof zho.ObjectMeta
+         * @static
+         * @param {zho.IObjectMeta} message ObjectMeta message or plain object to encode
+         * @param {$protobuf.Writer} [writer] Writer to encode to
+         * @returns {$protobuf.Writer} Writer
+         */
+        ObjectMeta.encodeDelimited = function encodeDelimited(message, writer) {
+            return this.encode(message, writer).ldelim();
+        };
+
+        /**
+         * Decodes an ObjectMeta message from the specified reader or buffer.
+         * @function decode
+         * @memberof zho.ObjectMeta
+         * @static
+         * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+         * @param {number} [length] Message length if known beforehand
+         * @returns {zho.ObjectMeta} ObjectMeta
+         * @throws {Error} If the payload is not a reader or valid buffer
+         * @throws {$protobuf.util.ProtocolError} If required fields are missing
+         */
+        ObjectMeta.decode = function decode(reader, length, error) {
+            if (!(reader instanceof $Reader))
+                reader = $Reader.create(reader);
+            let end = length === undefined ? reader.len : reader.pos + length, message = new $root.zho.ObjectMeta(), key, value;
+            while (reader.pos < end) {
+                let tag = reader.uint32();
+                if (tag === error)
+                    break;
+                switch (tag >>> 3) {
+                case 1: {
+                        message.objectType = reader.string();
+                        break;
+                    }
+                case 2: {
+                        message.extent = $root.zho.GeoPoint.decode(reader, reader.uint32());
+                        break;
+                    }
+                case 3: {
+                        if (!(message.vertices && message.vertices.length))
+                            message.vertices = [];
+                        message.vertices.push($root.zho.Vertex2D.decode(reader, reader.uint32()));
+                        break;
+                    }
+                case 4: {
+                        message.isStatic = reader.bool();
+                        break;
+                    }
+                case 5: {
+                        message.traversable = reader.bool();
+                        break;
+                    }
+                case 6: {
+                        message.material = reader.string();
+                        break;
+                    }
+                case 7: {
+                        message.ueClass = reader.string();
+                        break;
+                    }
+                case 8: {
+                        if (message.properties === $util.emptyObject)
+                            message.properties = {};
+                        let end2 = reader.uint32() + reader.pos;
+                        key = "";
+                        value = "";
+                        while (reader.pos < end2) {
+                            let tag2 = reader.uint32();
+                            switch (tag2 >>> 3) {
+                            case 1:
+                                key = reader.string();
+                                break;
+                            case 2:
+                                value = reader.string();
+                                break;
+                            default:
+                                reader.skipType(tag2 & 7);
+                                break;
+                            }
+                        }
+                        message.properties[key] = value;
+                        break;
+                    }
+                default:
+                    reader.skipType(tag & 7);
+                    break;
+                }
+            }
+            return message;
+        };
+
+        /**
+         * Decodes an ObjectMeta message from the specified reader or buffer, length delimited.
+         * @function decodeDelimited
+         * @memberof zho.ObjectMeta
+         * @static
+         * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+         * @returns {zho.ObjectMeta} ObjectMeta
+         * @throws {Error} If the payload is not a reader or valid buffer
+         * @throws {$protobuf.util.ProtocolError} If required fields are missing
+         */
+        ObjectMeta.decodeDelimited = function decodeDelimited(reader) {
+            if (!(reader instanceof $Reader))
+                reader = new $Reader(reader);
+            return this.decode(reader, reader.uint32());
+        };
+
+        /**
+         * Verifies an ObjectMeta message.
+         * @function verify
+         * @memberof zho.ObjectMeta
+         * @static
+         * @param {Object.<string,*>} message Plain object to verify
+         * @returns {string|null} `null` if valid, otherwise the reason why it is not
+         */
+        ObjectMeta.verify = function verify(message) {
+            if (typeof message !== "object" || message === null)
+                return "object expected";
+            if (message.objectType != null && message.hasOwnProperty("objectType"))
+                if (!$util.isString(message.objectType))
+                    return "objectType: string expected";
+            if (message.extent != null && message.hasOwnProperty("extent")) {
+                let error = $root.zho.GeoPoint.verify(message.extent);
+                if (error)
+                    return "extent." + error;
+            }
+            if (message.vertices != null && message.hasOwnProperty("vertices")) {
+                if (!Array.isArray(message.vertices))
+                    return "vertices: array expected";
+                for (let i = 0; i < message.vertices.length; ++i) {
+                    let error = $root.zho.Vertex2D.verify(message.vertices[i]);
+                    if (error)
+                        return "vertices." + error;
+                }
+            }
+            if (message.isStatic != null && message.hasOwnProperty("isStatic"))
+                if (typeof message.isStatic !== "boolean")
+                    return "isStatic: boolean expected";
+            if (message.traversable != null && message.hasOwnProperty("traversable"))
+                if (typeof message.traversable !== "boolean")
+                    return "traversable: boolean expected";
+            if (message.material != null && message.hasOwnProperty("material"))
+                if (!$util.isString(message.material))
+                    return "material: string expected";
+            if (message.ueClass != null && message.hasOwnProperty("ueClass"))
+                if (!$util.isString(message.ueClass))
+                    return "ueClass: string expected";
+            if (message.properties != null && message.hasOwnProperty("properties")) {
+                if (!$util.isObject(message.properties))
+                    return "properties: object expected";
+                let key = Object.keys(message.properties);
+                for (let i = 0; i < key.length; ++i)
+                    if (!$util.isString(message.properties[key[i]]))
+                        return "properties: string{k:string} expected";
+            }
+            return null;
+        };
+
+        /**
+         * Creates an ObjectMeta message from a plain object. Also converts values to their respective internal types.
+         * @function fromObject
+         * @memberof zho.ObjectMeta
+         * @static
+         * @param {Object.<string,*>} object Plain object
+         * @returns {zho.ObjectMeta} ObjectMeta
+         */
+        ObjectMeta.fromObject = function fromObject(object) {
+            if (object instanceof $root.zho.ObjectMeta)
+                return object;
+            let message = new $root.zho.ObjectMeta();
+            if (object.objectType != null)
+                message.objectType = String(object.objectType);
+            if (object.extent != null) {
+                if (typeof object.extent !== "object")
+                    throw TypeError(".zho.ObjectMeta.extent: object expected");
+                message.extent = $root.zho.GeoPoint.fromObject(object.extent);
+            }
+            if (object.vertices) {
+                if (!Array.isArray(object.vertices))
+                    throw TypeError(".zho.ObjectMeta.vertices: array expected");
+                message.vertices = [];
+                for (let i = 0; i < object.vertices.length; ++i) {
+                    if (typeof object.vertices[i] !== "object")
+                        throw TypeError(".zho.ObjectMeta.vertices: object expected");
+                    message.vertices[i] = $root.zho.Vertex2D.fromObject(object.vertices[i]);
+                }
+            }
+            if (object.isStatic != null)
+                message.isStatic = Boolean(object.isStatic);
+            if (object.traversable != null)
+                message.traversable = Boolean(object.traversable);
+            if (object.material != null)
+                message.material = String(object.material);
+            if (object.ueClass != null)
+                message.ueClass = String(object.ueClass);
+            if (object.properties) {
+                if (typeof object.properties !== "object")
+                    throw TypeError(".zho.ObjectMeta.properties: object expected");
+                message.properties = {};
+                for (let keys = Object.keys(object.properties), i = 0; i < keys.length; ++i)
+                    message.properties[keys[i]] = String(object.properties[keys[i]]);
+            }
+            return message;
+        };
+
+        /**
+         * Creates a plain object from an ObjectMeta message. Also converts values to other types if specified.
+         * @function toObject
+         * @memberof zho.ObjectMeta
+         * @static
+         * @param {zho.ObjectMeta} message ObjectMeta
+         * @param {$protobuf.IConversionOptions} [options] Conversion options
+         * @returns {Object.<string,*>} Plain object
+         */
+        ObjectMeta.toObject = function toObject(message, options) {
+            if (!options)
+                options = {};
+            let object = {};
+            if (options.arrays || options.defaults)
+                object.vertices = [];
+            if (options.objects || options.defaults)
+                object.properties = {};
+            if (options.defaults) {
+                object.objectType = "";
+                object.extent = null;
+                object.isStatic = false;
+                object.traversable = false;
+                object.material = "";
+                object.ueClass = "";
+            }
+            if (message.objectType != null && message.hasOwnProperty("objectType"))
+                object.objectType = message.objectType;
+            if (message.extent != null && message.hasOwnProperty("extent"))
+                object.extent = $root.zho.GeoPoint.toObject(message.extent, options);
+            if (message.vertices && message.vertices.length) {
+                object.vertices = [];
+                for (let j = 0; j < message.vertices.length; ++j)
+                    object.vertices[j] = $root.zho.Vertex2D.toObject(message.vertices[j], options);
+            }
+            if (message.isStatic != null && message.hasOwnProperty("isStatic"))
+                object.isStatic = message.isStatic;
+            if (message.traversable != null && message.hasOwnProperty("traversable"))
+                object.traversable = message.traversable;
+            if (message.material != null && message.hasOwnProperty("material"))
+                object.material = message.material;
+            if (message.ueClass != null && message.hasOwnProperty("ueClass"))
+                object.ueClass = message.ueClass;
+            let keys2;
+            if (message.properties && (keys2 = Object.keys(message.properties)).length) {
+                object.properties = {};
+                for (let j = 0; j < keys2.length; ++j)
+                    object.properties[keys2[j]] = message.properties[keys2[j]];
+            }
+            return object;
+        };
+
+        /**
+         * Converts this ObjectMeta to JSON.
+         * @function toJSON
+         * @memberof zho.ObjectMeta
+         * @instance
+         * @returns {Object.<string,*>} JSON object
+         */
+        ObjectMeta.prototype.toJSON = function toJSON() {
+            return this.constructor.toObject(this, $protobuf.util.toJSONOptions);
+        };
+
+        /**
+         * Gets the default type url for ObjectMeta
+         * @function getTypeUrl
+         * @memberof zho.ObjectMeta
+         * @static
+         * @param {string} [typeUrlPrefix] your custom typeUrlPrefix(default "type.googleapis.com")
+         * @returns {string} The default type url
+         */
+        ObjectMeta.getTypeUrl = function getTypeUrl(typeUrlPrefix) {
+            if (typeUrlPrefix === undefined) {
+                typeUrlPrefix = "type.googleapis.com";
+            }
+            return typeUrlPrefix + "/zho.ObjectMeta";
+        };
+
+        return ObjectMeta;
+    })();
+
+    zho.Vertex2D = (function() {
+
+        /**
+         * Properties of a Vertex2D.
+         * @memberof zho
+         * @interface IVertex2D
+         * @property {number|null} [x] Vertex2D x
+         * @property {number|null} [y] Vertex2D y
+         */
+
+        /**
+         * Constructs a new Vertex2D.
+         * @memberof zho
+         * @classdesc Represents a Vertex2D.
+         * @implements IVertex2D
+         * @constructor
+         * @param {zho.IVertex2D=} [properties] Properties to set
+         */
+        function Vertex2D(properties) {
+            if (properties)
+                for (let keys = Object.keys(properties), i = 0; i < keys.length; ++i)
+                    if (properties[keys[i]] != null)
+                        this[keys[i]] = properties[keys[i]];
+        }
+
+        /**
+         * Vertex2D x.
+         * @member {number} x
+         * @memberof zho.Vertex2D
+         * @instance
+         */
+        Vertex2D.prototype.x = 0;
+
+        /**
+         * Vertex2D y.
+         * @member {number} y
+         * @memberof zho.Vertex2D
+         * @instance
+         */
+        Vertex2D.prototype.y = 0;
+
+        /**
+         * Creates a new Vertex2D instance using the specified properties.
+         * @function create
+         * @memberof zho.Vertex2D
+         * @static
+         * @param {zho.IVertex2D=} [properties] Properties to set
+         * @returns {zho.Vertex2D} Vertex2D instance
+         */
+        Vertex2D.create = function create(properties) {
+            return new Vertex2D(properties);
+        };
+
+        /**
+         * Encodes the specified Vertex2D message. Does not implicitly {@link zho.Vertex2D.verify|verify} messages.
+         * @function encode
+         * @memberof zho.Vertex2D
+         * @static
+         * @param {zho.IVertex2D} message Vertex2D message or plain object to encode
+         * @param {$protobuf.Writer} [writer] Writer to encode to
+         * @returns {$protobuf.Writer} Writer
+         */
+        Vertex2D.encode = function encode(message, writer) {
+            if (!writer)
+                writer = $Writer.create();
+            if (message.x != null && Object.hasOwnProperty.call(message, "x"))
+                writer.uint32(/* id 1, wireType 1 =*/9).double(message.x);
+            if (message.y != null && Object.hasOwnProperty.call(message, "y"))
+                writer.uint32(/* id 2, wireType 1 =*/17).double(message.y);
+            return writer;
+        };
+
+        /**
+         * Encodes the specified Vertex2D message, length delimited. Does not implicitly {@link zho.Vertex2D.verify|verify} messages.
+         * @function encodeDelimited
+         * @memberof zho.Vertex2D
+         * @static
+         * @param {zho.IVertex2D} message Vertex2D message or plain object to encode
+         * @param {$protobuf.Writer} [writer] Writer to encode to
+         * @returns {$protobuf.Writer} Writer
+         */
+        Vertex2D.encodeDelimited = function encodeDelimited(message, writer) {
+            return this.encode(message, writer).ldelim();
+        };
+
+        /**
+         * Decodes a Vertex2D message from the specified reader or buffer.
+         * @function decode
+         * @memberof zho.Vertex2D
+         * @static
+         * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+         * @param {number} [length] Message length if known beforehand
+         * @returns {zho.Vertex2D} Vertex2D
+         * @throws {Error} If the payload is not a reader or valid buffer
+         * @throws {$protobuf.util.ProtocolError} If required fields are missing
+         */
+        Vertex2D.decode = function decode(reader, length, error) {
+            if (!(reader instanceof $Reader))
+                reader = $Reader.create(reader);
+            let end = length === undefined ? reader.len : reader.pos + length, message = new $root.zho.Vertex2D();
+            while (reader.pos < end) {
+                let tag = reader.uint32();
+                if (tag === error)
+                    break;
+                switch (tag >>> 3) {
+                case 1: {
+                        message.x = reader.double();
+                        break;
+                    }
+                case 2: {
+                        message.y = reader.double();
+                        break;
+                    }
+                default:
+                    reader.skipType(tag & 7);
+                    break;
+                }
+            }
+            return message;
+        };
+
+        /**
+         * Decodes a Vertex2D message from the specified reader or buffer, length delimited.
+         * @function decodeDelimited
+         * @memberof zho.Vertex2D
+         * @static
+         * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+         * @returns {zho.Vertex2D} Vertex2D
+         * @throws {Error} If the payload is not a reader or valid buffer
+         * @throws {$protobuf.util.ProtocolError} If required fields are missing
+         */
+        Vertex2D.decodeDelimited = function decodeDelimited(reader) {
+            if (!(reader instanceof $Reader))
+                reader = new $Reader(reader);
+            return this.decode(reader, reader.uint32());
+        };
+
+        /**
+         * Verifies a Vertex2D message.
+         * @function verify
+         * @memberof zho.Vertex2D
+         * @static
+         * @param {Object.<string,*>} message Plain object to verify
+         * @returns {string|null} `null` if valid, otherwise the reason why it is not
+         */
+        Vertex2D.verify = function verify(message) {
+            if (typeof message !== "object" || message === null)
+                return "object expected";
+            if (message.x != null && message.hasOwnProperty("x"))
+                if (typeof message.x !== "number")
+                    return "x: number expected";
+            if (message.y != null && message.hasOwnProperty("y"))
+                if (typeof message.y !== "number")
+                    return "y: number expected";
+            return null;
+        };
+
+        /**
+         * Creates a Vertex2D message from a plain object. Also converts values to their respective internal types.
+         * @function fromObject
+         * @memberof zho.Vertex2D
+         * @static
+         * @param {Object.<string,*>} object Plain object
+         * @returns {zho.Vertex2D} Vertex2D
+         */
+        Vertex2D.fromObject = function fromObject(object) {
+            if (object instanceof $root.zho.Vertex2D)
+                return object;
+            let message = new $root.zho.Vertex2D();
+            if (object.x != null)
+                message.x = Number(object.x);
+            if (object.y != null)
+                message.y = Number(object.y);
+            return message;
+        };
+
+        /**
+         * Creates a plain object from a Vertex2D message. Also converts values to other types if specified.
+         * @function toObject
+         * @memberof zho.Vertex2D
+         * @static
+         * @param {zho.Vertex2D} message Vertex2D
+         * @param {$protobuf.IConversionOptions} [options] Conversion options
+         * @returns {Object.<string,*>} Plain object
+         */
+        Vertex2D.toObject = function toObject(message, options) {
+            if (!options)
+                options = {};
+            let object = {};
+            if (options.defaults) {
+                object.x = 0;
+                object.y = 0;
+            }
+            if (message.x != null && message.hasOwnProperty("x"))
+                object.x = options.json && !isFinite(message.x) ? String(message.x) : message.x;
+            if (message.y != null && message.hasOwnProperty("y"))
+                object.y = options.json && !isFinite(message.y) ? String(message.y) : message.y;
+            return object;
+        };
+
+        /**
+         * Converts this Vertex2D to JSON.
+         * @function toJSON
+         * @memberof zho.Vertex2D
+         * @instance
+         * @returns {Object.<string,*>} JSON object
+         */
+        Vertex2D.prototype.toJSON = function toJSON() {
+            return this.constructor.toObject(this, $protobuf.util.toJSONOptions);
+        };
+
+        /**
+         * Gets the default type url for Vertex2D
+         * @function getTypeUrl
+         * @memberof zho.Vertex2D
+         * @static
+         * @param {string} [typeUrlPrefix] your custom typeUrlPrefix(default "type.googleapis.com")
+         * @returns {string} The default type url
+         */
+        Vertex2D.getTypeUrl = function getTypeUrl(typeUrlPrefix) {
+            if (typeUrlPrefix === undefined) {
+                typeUrlPrefix = "type.googleapis.com";
+            }
+            return typeUrlPrefix + "/zho.Vertex2D";
+        };
+
+        return Vertex2D;
+    })();
+
+    zho.ObjectProfile = (function() {
+
+        /**
+         * Properties of an ObjectProfile.
+         * @memberof zho
+         * @interface IObjectProfile
+         * @property {string|null} [entityId] ObjectProfile entityId
+         * @property {string|null} [displayName] ObjectProfile displayName
+         * @property {zho.IObjectMeta|null} [meta] ObjectProfile meta
+         * @property {zho.IGeoPoint|null} [position] ObjectProfile position
+         */
+
+        /**
+         * Constructs a new ObjectProfile.
+         * @memberof zho
+         * @classdesc Represents an ObjectProfile.
+         * @implements IObjectProfile
+         * @constructor
+         * @param {zho.IObjectProfile=} [properties] Properties to set
+         */
+        function ObjectProfile(properties) {
+            if (properties)
+                for (let keys = Object.keys(properties), i = 0; i < keys.length; ++i)
+                    if (properties[keys[i]] != null)
+                        this[keys[i]] = properties[keys[i]];
+        }
+
+        /**
+         * ObjectProfile entityId.
+         * @member {string} entityId
+         * @memberof zho.ObjectProfile
+         * @instance
+         */
+        ObjectProfile.prototype.entityId = "";
+
+        /**
+         * ObjectProfile displayName.
+         * @member {string} displayName
+         * @memberof zho.ObjectProfile
+         * @instance
+         */
+        ObjectProfile.prototype.displayName = "";
+
+        /**
+         * ObjectProfile meta.
+         * @member {zho.IObjectMeta|null|undefined} meta
+         * @memberof zho.ObjectProfile
+         * @instance
+         */
+        ObjectProfile.prototype.meta = null;
+
+        /**
+         * ObjectProfile position.
+         * @member {zho.IGeoPoint|null|undefined} position
+         * @memberof zho.ObjectProfile
+         * @instance
+         */
+        ObjectProfile.prototype.position = null;
+
+        /**
+         * Creates a new ObjectProfile instance using the specified properties.
+         * @function create
+         * @memberof zho.ObjectProfile
+         * @static
+         * @param {zho.IObjectProfile=} [properties] Properties to set
+         * @returns {zho.ObjectProfile} ObjectProfile instance
+         */
+        ObjectProfile.create = function create(properties) {
+            return new ObjectProfile(properties);
+        };
+
+        /**
+         * Encodes the specified ObjectProfile message. Does not implicitly {@link zho.ObjectProfile.verify|verify} messages.
+         * @function encode
+         * @memberof zho.ObjectProfile
+         * @static
+         * @param {zho.IObjectProfile} message ObjectProfile message or plain object to encode
+         * @param {$protobuf.Writer} [writer] Writer to encode to
+         * @returns {$protobuf.Writer} Writer
+         */
+        ObjectProfile.encode = function encode(message, writer) {
+            if (!writer)
+                writer = $Writer.create();
+            if (message.entityId != null && Object.hasOwnProperty.call(message, "entityId"))
+                writer.uint32(/* id 1, wireType 2 =*/10).string(message.entityId);
+            if (message.displayName != null && Object.hasOwnProperty.call(message, "displayName"))
+                writer.uint32(/* id 2, wireType 2 =*/18).string(message.displayName);
+            if (message.meta != null && Object.hasOwnProperty.call(message, "meta"))
+                $root.zho.ObjectMeta.encode(message.meta, writer.uint32(/* id 3, wireType 2 =*/26).fork()).ldelim();
+            if (message.position != null && Object.hasOwnProperty.call(message, "position"))
+                $root.zho.GeoPoint.encode(message.position, writer.uint32(/* id 4, wireType 2 =*/34).fork()).ldelim();
+            return writer;
+        };
+
+        /**
+         * Encodes the specified ObjectProfile message, length delimited. Does not implicitly {@link zho.ObjectProfile.verify|verify} messages.
+         * @function encodeDelimited
+         * @memberof zho.ObjectProfile
+         * @static
+         * @param {zho.IObjectProfile} message ObjectProfile message or plain object to encode
+         * @param {$protobuf.Writer} [writer] Writer to encode to
+         * @returns {$protobuf.Writer} Writer
+         */
+        ObjectProfile.encodeDelimited = function encodeDelimited(message, writer) {
+            return this.encode(message, writer).ldelim();
+        };
+
+        /**
+         * Decodes an ObjectProfile message from the specified reader or buffer.
+         * @function decode
+         * @memberof zho.ObjectProfile
+         * @static
+         * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+         * @param {number} [length] Message length if known beforehand
+         * @returns {zho.ObjectProfile} ObjectProfile
+         * @throws {Error} If the payload is not a reader or valid buffer
+         * @throws {$protobuf.util.ProtocolError} If required fields are missing
+         */
+        ObjectProfile.decode = function decode(reader, length, error) {
+            if (!(reader instanceof $Reader))
+                reader = $Reader.create(reader);
+            let end = length === undefined ? reader.len : reader.pos + length, message = new $root.zho.ObjectProfile();
+            while (reader.pos < end) {
+                let tag = reader.uint32();
+                if (tag === error)
+                    break;
+                switch (tag >>> 3) {
+                case 1: {
+                        message.entityId = reader.string();
+                        break;
+                    }
+                case 2: {
+                        message.displayName = reader.string();
+                        break;
+                    }
+                case 3: {
+                        message.meta = $root.zho.ObjectMeta.decode(reader, reader.uint32());
+                        break;
+                    }
+                case 4: {
+                        message.position = $root.zho.GeoPoint.decode(reader, reader.uint32());
+                        break;
+                    }
+                default:
+                    reader.skipType(tag & 7);
+                    break;
+                }
+            }
+            return message;
+        };
+
+        /**
+         * Decodes an ObjectProfile message from the specified reader or buffer, length delimited.
+         * @function decodeDelimited
+         * @memberof zho.ObjectProfile
+         * @static
+         * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+         * @returns {zho.ObjectProfile} ObjectProfile
+         * @throws {Error} If the payload is not a reader or valid buffer
+         * @throws {$protobuf.util.ProtocolError} If required fields are missing
+         */
+        ObjectProfile.decodeDelimited = function decodeDelimited(reader) {
+            if (!(reader instanceof $Reader))
+                reader = new $Reader(reader);
+            return this.decode(reader, reader.uint32());
+        };
+
+        /**
+         * Verifies an ObjectProfile message.
+         * @function verify
+         * @memberof zho.ObjectProfile
+         * @static
+         * @param {Object.<string,*>} message Plain object to verify
+         * @returns {string|null} `null` if valid, otherwise the reason why it is not
+         */
+        ObjectProfile.verify = function verify(message) {
+            if (typeof message !== "object" || message === null)
+                return "object expected";
+            if (message.entityId != null && message.hasOwnProperty("entityId"))
+                if (!$util.isString(message.entityId))
+                    return "entityId: string expected";
+            if (message.displayName != null && message.hasOwnProperty("displayName"))
+                if (!$util.isString(message.displayName))
+                    return "displayName: string expected";
+            if (message.meta != null && message.hasOwnProperty("meta")) {
+                let error = $root.zho.ObjectMeta.verify(message.meta);
+                if (error)
+                    return "meta." + error;
+            }
+            if (message.position != null && message.hasOwnProperty("position")) {
+                let error = $root.zho.GeoPoint.verify(message.position);
+                if (error)
+                    return "position." + error;
+            }
+            return null;
+        };
+
+        /**
+         * Creates an ObjectProfile message from a plain object. Also converts values to their respective internal types.
+         * @function fromObject
+         * @memberof zho.ObjectProfile
+         * @static
+         * @param {Object.<string,*>} object Plain object
+         * @returns {zho.ObjectProfile} ObjectProfile
+         */
+        ObjectProfile.fromObject = function fromObject(object) {
+            if (object instanceof $root.zho.ObjectProfile)
+                return object;
+            let message = new $root.zho.ObjectProfile();
+            if (object.entityId != null)
+                message.entityId = String(object.entityId);
+            if (object.displayName != null)
+                message.displayName = String(object.displayName);
+            if (object.meta != null) {
+                if (typeof object.meta !== "object")
+                    throw TypeError(".zho.ObjectProfile.meta: object expected");
+                message.meta = $root.zho.ObjectMeta.fromObject(object.meta);
+            }
+            if (object.position != null) {
+                if (typeof object.position !== "object")
+                    throw TypeError(".zho.ObjectProfile.position: object expected");
+                message.position = $root.zho.GeoPoint.fromObject(object.position);
+            }
+            return message;
+        };
+
+        /**
+         * Creates a plain object from an ObjectProfile message. Also converts values to other types if specified.
+         * @function toObject
+         * @memberof zho.ObjectProfile
+         * @static
+         * @param {zho.ObjectProfile} message ObjectProfile
+         * @param {$protobuf.IConversionOptions} [options] Conversion options
+         * @returns {Object.<string,*>} Plain object
+         */
+        ObjectProfile.toObject = function toObject(message, options) {
+            if (!options)
+                options = {};
+            let object = {};
+            if (options.defaults) {
+                object.entityId = "";
+                object.displayName = "";
+                object.meta = null;
+                object.position = null;
+            }
+            if (message.entityId != null && message.hasOwnProperty("entityId"))
+                object.entityId = message.entityId;
+            if (message.displayName != null && message.hasOwnProperty("displayName"))
+                object.displayName = message.displayName;
+            if (message.meta != null && message.hasOwnProperty("meta"))
+                object.meta = $root.zho.ObjectMeta.toObject(message.meta, options);
+            if (message.position != null && message.hasOwnProperty("position"))
+                object.position = $root.zho.GeoPoint.toObject(message.position, options);
+            return object;
+        };
+
+        /**
+         * Converts this ObjectProfile to JSON.
+         * @function toJSON
+         * @memberof zho.ObjectProfile
+         * @instance
+         * @returns {Object.<string,*>} JSON object
+         */
+        ObjectProfile.prototype.toJSON = function toJSON() {
+            return this.constructor.toObject(this, $protobuf.util.toJSONOptions);
+        };
+
+        /**
+         * Gets the default type url for ObjectProfile
+         * @function getTypeUrl
+         * @memberof zho.ObjectProfile
+         * @static
+         * @param {string} [typeUrlPrefix] your custom typeUrlPrefix(default "type.googleapis.com")
+         * @returns {string} The default type url
+         */
+        ObjectProfile.getTypeUrl = function getTypeUrl(typeUrlPrefix) {
+            if (typeUrlPrefix === undefined) {
+                typeUrlPrefix = "type.googleapis.com";
+            }
+            return typeUrlPrefix + "/zho.ObjectProfile";
+        };
+
+        return ObjectProfile;
+    })();
+
+    zho.ObjectRegistration = (function() {
+
+        /**
+         * Properties of an ObjectRegistration.
+         * @memberof zho
+         * @interface IObjectRegistration
+         * @property {string|null} [entityId] ObjectRegistration entityId
+         * @property {string|null} [displayName] ObjectRegistration displayName
+         * @property {zho.ObjectRegistration.RegistrationAction|null} [action] ObjectRegistration action
+         * @property {zho.IObjectMeta|null} [meta] ObjectRegistration meta
+         * @property {zho.IGeoPoint|null} [position] ObjectRegistration position
+         */
+
+        /**
+         * Constructs a new ObjectRegistration.
+         * @memberof zho
+         * @classdesc Represents an ObjectRegistration.
+         * @implements IObjectRegistration
+         * @constructor
+         * @param {zho.IObjectRegistration=} [properties] Properties to set
+         */
+        function ObjectRegistration(properties) {
+            if (properties)
+                for (let keys = Object.keys(properties), i = 0; i < keys.length; ++i)
+                    if (properties[keys[i]] != null)
+                        this[keys[i]] = properties[keys[i]];
+        }
+
+        /**
+         * ObjectRegistration entityId.
+         * @member {string} entityId
+         * @memberof zho.ObjectRegistration
+         * @instance
+         */
+        ObjectRegistration.prototype.entityId = "";
+
+        /**
+         * ObjectRegistration displayName.
+         * @member {string} displayName
+         * @memberof zho.ObjectRegistration
+         * @instance
+         */
+        ObjectRegistration.prototype.displayName = "";
+
+        /**
+         * ObjectRegistration action.
+         * @member {zho.ObjectRegistration.RegistrationAction} action
+         * @memberof zho.ObjectRegistration
+         * @instance
+         */
+        ObjectRegistration.prototype.action = 0;
+
+        /**
+         * ObjectRegistration meta.
+         * @member {zho.IObjectMeta|null|undefined} meta
+         * @memberof zho.ObjectRegistration
+         * @instance
+         */
+        ObjectRegistration.prototype.meta = null;
+
+        /**
+         * ObjectRegistration position.
+         * @member {zho.IGeoPoint|null|undefined} position
+         * @memberof zho.ObjectRegistration
+         * @instance
+         */
+        ObjectRegistration.prototype.position = null;
+
+        /**
+         * Creates a new ObjectRegistration instance using the specified properties.
+         * @function create
+         * @memberof zho.ObjectRegistration
+         * @static
+         * @param {zho.IObjectRegistration=} [properties] Properties to set
+         * @returns {zho.ObjectRegistration} ObjectRegistration instance
+         */
+        ObjectRegistration.create = function create(properties) {
+            return new ObjectRegistration(properties);
+        };
+
+        /**
+         * Encodes the specified ObjectRegistration message. Does not implicitly {@link zho.ObjectRegistration.verify|verify} messages.
+         * @function encode
+         * @memberof zho.ObjectRegistration
+         * @static
+         * @param {zho.IObjectRegistration} message ObjectRegistration message or plain object to encode
+         * @param {$protobuf.Writer} [writer] Writer to encode to
+         * @returns {$protobuf.Writer} Writer
+         */
+        ObjectRegistration.encode = function encode(message, writer) {
+            if (!writer)
+                writer = $Writer.create();
+            if (message.entityId != null && Object.hasOwnProperty.call(message, "entityId"))
+                writer.uint32(/* id 1, wireType 2 =*/10).string(message.entityId);
+            if (message.displayName != null && Object.hasOwnProperty.call(message, "displayName"))
+                writer.uint32(/* id 2, wireType 2 =*/18).string(message.displayName);
+            if (message.action != null && Object.hasOwnProperty.call(message, "action"))
+                writer.uint32(/* id 3, wireType 0 =*/24).int32(message.action);
+            if (message.meta != null && Object.hasOwnProperty.call(message, "meta"))
+                $root.zho.ObjectMeta.encode(message.meta, writer.uint32(/* id 4, wireType 2 =*/34).fork()).ldelim();
+            if (message.position != null && Object.hasOwnProperty.call(message, "position"))
+                $root.zho.GeoPoint.encode(message.position, writer.uint32(/* id 5, wireType 2 =*/42).fork()).ldelim();
+            return writer;
+        };
+
+        /**
+         * Encodes the specified ObjectRegistration message, length delimited. Does not implicitly {@link zho.ObjectRegistration.verify|verify} messages.
+         * @function encodeDelimited
+         * @memberof zho.ObjectRegistration
+         * @static
+         * @param {zho.IObjectRegistration} message ObjectRegistration message or plain object to encode
+         * @param {$protobuf.Writer} [writer] Writer to encode to
+         * @returns {$protobuf.Writer} Writer
+         */
+        ObjectRegistration.encodeDelimited = function encodeDelimited(message, writer) {
+            return this.encode(message, writer).ldelim();
+        };
+
+        /**
+         * Decodes an ObjectRegistration message from the specified reader or buffer.
+         * @function decode
+         * @memberof zho.ObjectRegistration
+         * @static
+         * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+         * @param {number} [length] Message length if known beforehand
+         * @returns {zho.ObjectRegistration} ObjectRegistration
+         * @throws {Error} If the payload is not a reader or valid buffer
+         * @throws {$protobuf.util.ProtocolError} If required fields are missing
+         */
+        ObjectRegistration.decode = function decode(reader, length, error) {
+            if (!(reader instanceof $Reader))
+                reader = $Reader.create(reader);
+            let end = length === undefined ? reader.len : reader.pos + length, message = new $root.zho.ObjectRegistration();
+            while (reader.pos < end) {
+                let tag = reader.uint32();
+                if (tag === error)
+                    break;
+                switch (tag >>> 3) {
+                case 1: {
+                        message.entityId = reader.string();
+                        break;
+                    }
+                case 2: {
+                        message.displayName = reader.string();
+                        break;
+                    }
+                case 3: {
+                        message.action = reader.int32();
+                        break;
+                    }
+                case 4: {
+                        message.meta = $root.zho.ObjectMeta.decode(reader, reader.uint32());
+                        break;
+                    }
+                case 5: {
+                        message.position = $root.zho.GeoPoint.decode(reader, reader.uint32());
+                        break;
+                    }
+                default:
+                    reader.skipType(tag & 7);
+                    break;
+                }
+            }
+            return message;
+        };
+
+        /**
+         * Decodes an ObjectRegistration message from the specified reader or buffer, length delimited.
+         * @function decodeDelimited
+         * @memberof zho.ObjectRegistration
+         * @static
+         * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+         * @returns {zho.ObjectRegistration} ObjectRegistration
+         * @throws {Error} If the payload is not a reader or valid buffer
+         * @throws {$protobuf.util.ProtocolError} If required fields are missing
+         */
+        ObjectRegistration.decodeDelimited = function decodeDelimited(reader) {
+            if (!(reader instanceof $Reader))
+                reader = new $Reader(reader);
+            return this.decode(reader, reader.uint32());
+        };
+
+        /**
+         * Verifies an ObjectRegistration message.
+         * @function verify
+         * @memberof zho.ObjectRegistration
+         * @static
+         * @param {Object.<string,*>} message Plain object to verify
+         * @returns {string|null} `null` if valid, otherwise the reason why it is not
+         */
+        ObjectRegistration.verify = function verify(message) {
+            if (typeof message !== "object" || message === null)
+                return "object expected";
+            if (message.entityId != null && message.hasOwnProperty("entityId"))
+                if (!$util.isString(message.entityId))
+                    return "entityId: string expected";
+            if (message.displayName != null && message.hasOwnProperty("displayName"))
+                if (!$util.isString(message.displayName))
+                    return "displayName: string expected";
+            if (message.action != null && message.hasOwnProperty("action"))
+                switch (message.action) {
+                default:
+                    return "action: enum value expected";
+                case 0:
+                case 1:
+                    break;
+                }
+            if (message.meta != null && message.hasOwnProperty("meta")) {
+                let error = $root.zho.ObjectMeta.verify(message.meta);
+                if (error)
+                    return "meta." + error;
+            }
+            if (message.position != null && message.hasOwnProperty("position")) {
+                let error = $root.zho.GeoPoint.verify(message.position);
+                if (error)
+                    return "position." + error;
+            }
+            return null;
+        };
+
+        /**
+         * Creates an ObjectRegistration message from a plain object. Also converts values to their respective internal types.
+         * @function fromObject
+         * @memberof zho.ObjectRegistration
+         * @static
+         * @param {Object.<string,*>} object Plain object
+         * @returns {zho.ObjectRegistration} ObjectRegistration
+         */
+        ObjectRegistration.fromObject = function fromObject(object) {
+            if (object instanceof $root.zho.ObjectRegistration)
+                return object;
+            let message = new $root.zho.ObjectRegistration();
+            if (object.entityId != null)
+                message.entityId = String(object.entityId);
+            if (object.displayName != null)
+                message.displayName = String(object.displayName);
+            switch (object.action) {
+            default:
+                if (typeof object.action === "number") {
+                    message.action = object.action;
+                    break;
+                }
+                break;
+            case "REG_REGISTER":
+            case 0:
+                message.action = 0;
+                break;
+            case "REG_UNREGISTER":
+            case 1:
+                message.action = 1;
+                break;
+            }
+            if (object.meta != null) {
+                if (typeof object.meta !== "object")
+                    throw TypeError(".zho.ObjectRegistration.meta: object expected");
+                message.meta = $root.zho.ObjectMeta.fromObject(object.meta);
+            }
+            if (object.position != null) {
+                if (typeof object.position !== "object")
+                    throw TypeError(".zho.ObjectRegistration.position: object expected");
+                message.position = $root.zho.GeoPoint.fromObject(object.position);
+            }
+            return message;
+        };
+
+        /**
+         * Creates a plain object from an ObjectRegistration message. Also converts values to other types if specified.
+         * @function toObject
+         * @memberof zho.ObjectRegistration
+         * @static
+         * @param {zho.ObjectRegistration} message ObjectRegistration
+         * @param {$protobuf.IConversionOptions} [options] Conversion options
+         * @returns {Object.<string,*>} Plain object
+         */
+        ObjectRegistration.toObject = function toObject(message, options) {
+            if (!options)
+                options = {};
+            let object = {};
+            if (options.defaults) {
+                object.entityId = "";
+                object.displayName = "";
+                object.action = options.enums === String ? "REG_REGISTER" : 0;
+                object.meta = null;
+                object.position = null;
+            }
+            if (message.entityId != null && message.hasOwnProperty("entityId"))
+                object.entityId = message.entityId;
+            if (message.displayName != null && message.hasOwnProperty("displayName"))
+                object.displayName = message.displayName;
+            if (message.action != null && message.hasOwnProperty("action"))
+                object.action = options.enums === String ? $root.zho.ObjectRegistration.RegistrationAction[message.action] === undefined ? message.action : $root.zho.ObjectRegistration.RegistrationAction[message.action] : message.action;
+            if (message.meta != null && message.hasOwnProperty("meta"))
+                object.meta = $root.zho.ObjectMeta.toObject(message.meta, options);
+            if (message.position != null && message.hasOwnProperty("position"))
+                object.position = $root.zho.GeoPoint.toObject(message.position, options);
+            return object;
+        };
+
+        /**
+         * Converts this ObjectRegistration to JSON.
+         * @function toJSON
+         * @memberof zho.ObjectRegistration
+         * @instance
+         * @returns {Object.<string,*>} JSON object
+         */
+        ObjectRegistration.prototype.toJSON = function toJSON() {
+            return this.constructor.toObject(this, $protobuf.util.toJSONOptions);
+        };
+
+        /**
+         * Gets the default type url for ObjectRegistration
+         * @function getTypeUrl
+         * @memberof zho.ObjectRegistration
+         * @static
+         * @param {string} [typeUrlPrefix] your custom typeUrlPrefix(default "type.googleapis.com")
+         * @returns {string} The default type url
+         */
+        ObjectRegistration.getTypeUrl = function getTypeUrl(typeUrlPrefix) {
+            if (typeUrlPrefix === undefined) {
+                typeUrlPrefix = "type.googleapis.com";
+            }
+            return typeUrlPrefix + "/zho.ObjectRegistration";
+        };
+
+        /**
+         * RegistrationAction enum.
+         * @name zho.ObjectRegistration.RegistrationAction
+         * @enum {number}
+         * @property {number} REG_REGISTER=0 REG_REGISTER value
+         * @property {number} REG_UNREGISTER=1 REG_UNREGISTER value
+         */
+        ObjectRegistration.RegistrationAction = (function() {
+            const valuesById = {}, values = Object.create(valuesById);
+            values[valuesById[0] = "REG_REGISTER"] = 0;
+            values[valuesById[1] = "REG_UNREGISTER"] = 1;
+            return values;
+        })();
+
+        return ObjectRegistration;
+    })();
+
+    zho.ObjectStateUpdate = (function() {
+
+        /**
+         * Properties of an ObjectStateUpdate.
+         * @memberof zho
+         * @interface IObjectStateUpdate
+         * @property {string|null} [entityId] ObjectStateUpdate entityId
+         * @property {zho.IGeoPoint|null} [pose] ObjectStateUpdate pose
+         * @property {zho.EntityLifecycleState|null} [state] ObjectStateUpdate state
+         * @property {number|Long|null} [timestamp] ObjectStateUpdate timestamp
+         */
+
+        /**
+         * Constructs a new ObjectStateUpdate.
+         * @memberof zho
+         * @classdesc Represents an ObjectStateUpdate.
+         * @implements IObjectStateUpdate
+         * @constructor
+         * @param {zho.IObjectStateUpdate=} [properties] Properties to set
+         */
+        function ObjectStateUpdate(properties) {
+            if (properties)
+                for (let keys = Object.keys(properties), i = 0; i < keys.length; ++i)
+                    if (properties[keys[i]] != null)
+                        this[keys[i]] = properties[keys[i]];
+        }
+
+        /**
+         * ObjectStateUpdate entityId.
+         * @member {string} entityId
+         * @memberof zho.ObjectStateUpdate
+         * @instance
+         */
+        ObjectStateUpdate.prototype.entityId = "";
+
+        /**
+         * ObjectStateUpdate pose.
+         * @member {zho.IGeoPoint|null|undefined} pose
+         * @memberof zho.ObjectStateUpdate
+         * @instance
+         */
+        ObjectStateUpdate.prototype.pose = null;
+
+        /**
+         * ObjectStateUpdate state.
+         * @member {zho.EntityLifecycleState} state
+         * @memberof zho.ObjectStateUpdate
+         * @instance
+         */
+        ObjectStateUpdate.prototype.state = 0;
+
+        /**
+         * ObjectStateUpdate timestamp.
+         * @member {number|Long} timestamp
+         * @memberof zho.ObjectStateUpdate
+         * @instance
+         */
+        ObjectStateUpdate.prototype.timestamp = $util.Long ? $util.Long.fromBits(0,0,false) : 0;
+
+        /**
+         * Creates a new ObjectStateUpdate instance using the specified properties.
+         * @function create
+         * @memberof zho.ObjectStateUpdate
+         * @static
+         * @param {zho.IObjectStateUpdate=} [properties] Properties to set
+         * @returns {zho.ObjectStateUpdate} ObjectStateUpdate instance
+         */
+        ObjectStateUpdate.create = function create(properties) {
+            return new ObjectStateUpdate(properties);
+        };
+
+        /**
+         * Encodes the specified ObjectStateUpdate message. Does not implicitly {@link zho.ObjectStateUpdate.verify|verify} messages.
+         * @function encode
+         * @memberof zho.ObjectStateUpdate
+         * @static
+         * @param {zho.IObjectStateUpdate} message ObjectStateUpdate message or plain object to encode
+         * @param {$protobuf.Writer} [writer] Writer to encode to
+         * @returns {$protobuf.Writer} Writer
+         */
+        ObjectStateUpdate.encode = function encode(message, writer) {
+            if (!writer)
+                writer = $Writer.create();
+            if (message.entityId != null && Object.hasOwnProperty.call(message, "entityId"))
+                writer.uint32(/* id 1, wireType 2 =*/10).string(message.entityId);
+            if (message.pose != null && Object.hasOwnProperty.call(message, "pose"))
+                $root.zho.GeoPoint.encode(message.pose, writer.uint32(/* id 2, wireType 2 =*/18).fork()).ldelim();
+            if (message.state != null && Object.hasOwnProperty.call(message, "state"))
+                writer.uint32(/* id 3, wireType 0 =*/24).int32(message.state);
+            if (message.timestamp != null && Object.hasOwnProperty.call(message, "timestamp"))
+                writer.uint32(/* id 4, wireType 0 =*/32).int64(message.timestamp);
+            return writer;
+        };
+
+        /**
+         * Encodes the specified ObjectStateUpdate message, length delimited. Does not implicitly {@link zho.ObjectStateUpdate.verify|verify} messages.
+         * @function encodeDelimited
+         * @memberof zho.ObjectStateUpdate
+         * @static
+         * @param {zho.IObjectStateUpdate} message ObjectStateUpdate message or plain object to encode
+         * @param {$protobuf.Writer} [writer] Writer to encode to
+         * @returns {$protobuf.Writer} Writer
+         */
+        ObjectStateUpdate.encodeDelimited = function encodeDelimited(message, writer) {
+            return this.encode(message, writer).ldelim();
+        };
+
+        /**
+         * Decodes an ObjectStateUpdate message from the specified reader or buffer.
+         * @function decode
+         * @memberof zho.ObjectStateUpdate
+         * @static
+         * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+         * @param {number} [length] Message length if known beforehand
+         * @returns {zho.ObjectStateUpdate} ObjectStateUpdate
+         * @throws {Error} If the payload is not a reader or valid buffer
+         * @throws {$protobuf.util.ProtocolError} If required fields are missing
+         */
+        ObjectStateUpdate.decode = function decode(reader, length, error) {
+            if (!(reader instanceof $Reader))
+                reader = $Reader.create(reader);
+            let end = length === undefined ? reader.len : reader.pos + length, message = new $root.zho.ObjectStateUpdate();
+            while (reader.pos < end) {
+                let tag = reader.uint32();
+                if (tag === error)
+                    break;
+                switch (tag >>> 3) {
+                case 1: {
+                        message.entityId = reader.string();
+                        break;
+                    }
+                case 2: {
+                        message.pose = $root.zho.GeoPoint.decode(reader, reader.uint32());
+                        break;
+                    }
+                case 3: {
+                        message.state = reader.int32();
+                        break;
+                    }
+                case 4: {
+                        message.timestamp = reader.int64();
+                        break;
+                    }
+                default:
+                    reader.skipType(tag & 7);
+                    break;
+                }
+            }
+            return message;
+        };
+
+        /**
+         * Decodes an ObjectStateUpdate message from the specified reader or buffer, length delimited.
+         * @function decodeDelimited
+         * @memberof zho.ObjectStateUpdate
+         * @static
+         * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+         * @returns {zho.ObjectStateUpdate} ObjectStateUpdate
+         * @throws {Error} If the payload is not a reader or valid buffer
+         * @throws {$protobuf.util.ProtocolError} If required fields are missing
+         */
+        ObjectStateUpdate.decodeDelimited = function decodeDelimited(reader) {
+            if (!(reader instanceof $Reader))
+                reader = new $Reader(reader);
+            return this.decode(reader, reader.uint32());
+        };
+
+        /**
+         * Verifies an ObjectStateUpdate message.
+         * @function verify
+         * @memberof zho.ObjectStateUpdate
+         * @static
+         * @param {Object.<string,*>} message Plain object to verify
+         * @returns {string|null} `null` if valid, otherwise the reason why it is not
+         */
+        ObjectStateUpdate.verify = function verify(message) {
+            if (typeof message !== "object" || message === null)
+                return "object expected";
+            if (message.entityId != null && message.hasOwnProperty("entityId"))
+                if (!$util.isString(message.entityId))
+                    return "entityId: string expected";
+            if (message.pose != null && message.hasOwnProperty("pose")) {
+                let error = $root.zho.GeoPoint.verify(message.pose);
+                if (error)
+                    return "pose." + error;
+            }
+            if (message.state != null && message.hasOwnProperty("state"))
+                switch (message.state) {
+                default:
+                    return "state: enum value expected";
+                case 0:
+                case 1:
+                case 2:
+                case 3:
+                case 4:
+                case 5:
+                case 6:
+                case 7:
+                case 8:
+                    break;
+                }
+            if (message.timestamp != null && message.hasOwnProperty("timestamp"))
+                if (!$util.isInteger(message.timestamp) && !(message.timestamp && $util.isInteger(message.timestamp.low) && $util.isInteger(message.timestamp.high)))
+                    return "timestamp: integer|Long expected";
+            return null;
+        };
+
+        /**
+         * Creates an ObjectStateUpdate message from a plain object. Also converts values to their respective internal types.
+         * @function fromObject
+         * @memberof zho.ObjectStateUpdate
+         * @static
+         * @param {Object.<string,*>} object Plain object
+         * @returns {zho.ObjectStateUpdate} ObjectStateUpdate
+         */
+        ObjectStateUpdate.fromObject = function fromObject(object) {
+            if (object instanceof $root.zho.ObjectStateUpdate)
+                return object;
+            let message = new $root.zho.ObjectStateUpdate();
+            if (object.entityId != null)
+                message.entityId = String(object.entityId);
+            if (object.pose != null) {
+                if (typeof object.pose !== "object")
+                    throw TypeError(".zho.ObjectStateUpdate.pose: object expected");
+                message.pose = $root.zho.GeoPoint.fromObject(object.pose);
+            }
+            switch (object.state) {
+            default:
+                if (typeof object.state === "number") {
+                    message.state = object.state;
+                    break;
+                }
+                break;
+            case "ELS_IDLE":
+            case 0:
+                message.state = 0;
+                break;
+            case "ELS_MOVING":
+            case 1:
+                message.state = 1;
+                break;
+            case "ELS_WORKING":
+            case 2:
+                message.state = 2;
+                break;
+            case "ELS_STUCK":
+            case 3:
+                message.state = 3;
+                break;
+            case "ELS_ERROR":
+            case 4:
+                message.state = 4;
+                break;
+            case "ELS_CHARGING":
+            case 5:
+                message.state = 5;
+                break;
+            case "ELS_DEAD":
+            case 6:
+                message.state = 6;
+                break;
+            case "ELS_DESTROYED":
+            case 7:
+                message.state = 7;
+                break;
+            case "ELS_DISCONNECTED":
+            case 8:
+                message.state = 8;
+                break;
+            }
+            if (object.timestamp != null)
+                if ($util.Long)
+                    (message.timestamp = $util.Long.fromValue(object.timestamp)).unsigned = false;
+                else if (typeof object.timestamp === "string")
+                    message.timestamp = parseInt(object.timestamp, 10);
+                else if (typeof object.timestamp === "number")
+                    message.timestamp = object.timestamp;
+                else if (typeof object.timestamp === "object")
+                    message.timestamp = new $util.LongBits(object.timestamp.low >>> 0, object.timestamp.high >>> 0).toNumber();
+            return message;
+        };
+
+        /**
+         * Creates a plain object from an ObjectStateUpdate message. Also converts values to other types if specified.
+         * @function toObject
+         * @memberof zho.ObjectStateUpdate
+         * @static
+         * @param {zho.ObjectStateUpdate} message ObjectStateUpdate
+         * @param {$protobuf.IConversionOptions} [options] Conversion options
+         * @returns {Object.<string,*>} Plain object
+         */
+        ObjectStateUpdate.toObject = function toObject(message, options) {
+            if (!options)
+                options = {};
+            let object = {};
+            if (options.defaults) {
+                object.entityId = "";
+                object.pose = null;
+                object.state = options.enums === String ? "ELS_IDLE" : 0;
+                if ($util.Long) {
+                    let long = new $util.Long(0, 0, false);
+                    object.timestamp = options.longs === String ? long.toString() : options.longs === Number ? long.toNumber() : long;
+                } else
+                    object.timestamp = options.longs === String ? "0" : 0;
+            }
+            if (message.entityId != null && message.hasOwnProperty("entityId"))
+                object.entityId = message.entityId;
+            if (message.pose != null && message.hasOwnProperty("pose"))
+                object.pose = $root.zho.GeoPoint.toObject(message.pose, options);
+            if (message.state != null && message.hasOwnProperty("state"))
+                object.state = options.enums === String ? $root.zho.EntityLifecycleState[message.state] === undefined ? message.state : $root.zho.EntityLifecycleState[message.state] : message.state;
+            if (message.timestamp != null && message.hasOwnProperty("timestamp"))
+                if (typeof message.timestamp === "number")
+                    object.timestamp = options.longs === String ? String(message.timestamp) : message.timestamp;
+                else
+                    object.timestamp = options.longs === String ? $util.Long.prototype.toString.call(message.timestamp) : options.longs === Number ? new $util.LongBits(message.timestamp.low >>> 0, message.timestamp.high >>> 0).toNumber() : message.timestamp;
+            return object;
+        };
+
+        /**
+         * Converts this ObjectStateUpdate to JSON.
+         * @function toJSON
+         * @memberof zho.ObjectStateUpdate
+         * @instance
+         * @returns {Object.<string,*>} JSON object
+         */
+        ObjectStateUpdate.prototype.toJSON = function toJSON() {
+            return this.constructor.toObject(this, $protobuf.util.toJSONOptions);
+        };
+
+        /**
+         * Gets the default type url for ObjectStateUpdate
+         * @function getTypeUrl
+         * @memberof zho.ObjectStateUpdate
+         * @static
+         * @param {string} [typeUrlPrefix] your custom typeUrlPrefix(default "type.googleapis.com")
+         * @returns {string} The default type url
+         */
+        ObjectStateUpdate.getTypeUrl = function getTypeUrl(typeUrlPrefix) {
+            if (typeUrlPrefix === undefined) {
+                typeUrlPrefix = "type.googleapis.com";
+            }
+            return typeUrlPrefix + "/zho.ObjectStateUpdate";
+        };
+
+        return ObjectStateUpdate;
+    })();
+
+    zho.NavMeshData = (function() {
+
+        /**
+         * Properties of a NavMeshData.
+         * @memberof zho
+         * @interface INavMeshData
+         * @property {zho.NavMeshData.IBounds|null} [bounds] NavMeshData bounds
+         * @property {Array.<zho.IVertex2D>|null} [vertices] NavMeshData vertices
+         * @property {Array.<zho.NavMeshData.ITriangle>|null} [triangles] NavMeshData triangles
+         * @property {Array.<zho.INavMeshObstacle>|null} [obstacles] NavMeshData obstacles
+         */
+
+        /**
+         * Constructs a new NavMeshData.
+         * @memberof zho
+         * @classdesc Represents a NavMeshData.
+         * @implements INavMeshData
+         * @constructor
+         * @param {zho.INavMeshData=} [properties] Properties to set
+         */
+        function NavMeshData(properties) {
+            this.vertices = [];
+            this.triangles = [];
+            this.obstacles = [];
+            if (properties)
+                for (let keys = Object.keys(properties), i = 0; i < keys.length; ++i)
+                    if (properties[keys[i]] != null)
+                        this[keys[i]] = properties[keys[i]];
+        }
+
+        /**
+         * NavMeshData bounds.
+         * @member {zho.NavMeshData.IBounds|null|undefined} bounds
+         * @memberof zho.NavMeshData
+         * @instance
+         */
+        NavMeshData.prototype.bounds = null;
+
+        /**
+         * NavMeshData vertices.
+         * @member {Array.<zho.IVertex2D>} vertices
+         * @memberof zho.NavMeshData
+         * @instance
+         */
+        NavMeshData.prototype.vertices = $util.emptyArray;
+
+        /**
+         * NavMeshData triangles.
+         * @member {Array.<zho.NavMeshData.ITriangle>} triangles
+         * @memberof zho.NavMeshData
+         * @instance
+         */
+        NavMeshData.prototype.triangles = $util.emptyArray;
+
+        /**
+         * NavMeshData obstacles.
+         * @member {Array.<zho.INavMeshObstacle>} obstacles
+         * @memberof zho.NavMeshData
+         * @instance
+         */
+        NavMeshData.prototype.obstacles = $util.emptyArray;
+
+        /**
+         * Creates a new NavMeshData instance using the specified properties.
+         * @function create
+         * @memberof zho.NavMeshData
+         * @static
+         * @param {zho.INavMeshData=} [properties] Properties to set
+         * @returns {zho.NavMeshData} NavMeshData instance
+         */
+        NavMeshData.create = function create(properties) {
+            return new NavMeshData(properties);
+        };
+
+        /**
+         * Encodes the specified NavMeshData message. Does not implicitly {@link zho.NavMeshData.verify|verify} messages.
+         * @function encode
+         * @memberof zho.NavMeshData
+         * @static
+         * @param {zho.INavMeshData} message NavMeshData message or plain object to encode
+         * @param {$protobuf.Writer} [writer] Writer to encode to
+         * @returns {$protobuf.Writer} Writer
+         */
+        NavMeshData.encode = function encode(message, writer) {
+            if (!writer)
+                writer = $Writer.create();
+            if (message.bounds != null && Object.hasOwnProperty.call(message, "bounds"))
+                $root.zho.NavMeshData.Bounds.encode(message.bounds, writer.uint32(/* id 1, wireType 2 =*/10).fork()).ldelim();
+            if (message.vertices != null && message.vertices.length)
+                for (let i = 0; i < message.vertices.length; ++i)
+                    $root.zho.Vertex2D.encode(message.vertices[i], writer.uint32(/* id 2, wireType 2 =*/18).fork()).ldelim();
+            if (message.triangles != null && message.triangles.length)
+                for (let i = 0; i < message.triangles.length; ++i)
+                    $root.zho.NavMeshData.Triangle.encode(message.triangles[i], writer.uint32(/* id 3, wireType 2 =*/26).fork()).ldelim();
+            if (message.obstacles != null && message.obstacles.length)
+                for (let i = 0; i < message.obstacles.length; ++i)
+                    $root.zho.NavMeshObstacle.encode(message.obstacles[i], writer.uint32(/* id 4, wireType 2 =*/34).fork()).ldelim();
+            return writer;
+        };
+
+        /**
+         * Encodes the specified NavMeshData message, length delimited. Does not implicitly {@link zho.NavMeshData.verify|verify} messages.
+         * @function encodeDelimited
+         * @memberof zho.NavMeshData
+         * @static
+         * @param {zho.INavMeshData} message NavMeshData message or plain object to encode
+         * @param {$protobuf.Writer} [writer] Writer to encode to
+         * @returns {$protobuf.Writer} Writer
+         */
+        NavMeshData.encodeDelimited = function encodeDelimited(message, writer) {
+            return this.encode(message, writer).ldelim();
+        };
+
+        /**
+         * Decodes a NavMeshData message from the specified reader or buffer.
+         * @function decode
+         * @memberof zho.NavMeshData
+         * @static
+         * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+         * @param {number} [length] Message length if known beforehand
+         * @returns {zho.NavMeshData} NavMeshData
+         * @throws {Error} If the payload is not a reader or valid buffer
+         * @throws {$protobuf.util.ProtocolError} If required fields are missing
+         */
+        NavMeshData.decode = function decode(reader, length, error) {
+            if (!(reader instanceof $Reader))
+                reader = $Reader.create(reader);
+            let end = length === undefined ? reader.len : reader.pos + length, message = new $root.zho.NavMeshData();
+            while (reader.pos < end) {
+                let tag = reader.uint32();
+                if (tag === error)
+                    break;
+                switch (tag >>> 3) {
+                case 1: {
+                        message.bounds = $root.zho.NavMeshData.Bounds.decode(reader, reader.uint32());
+                        break;
+                    }
+                case 2: {
+                        if (!(message.vertices && message.vertices.length))
+                            message.vertices = [];
+                        message.vertices.push($root.zho.Vertex2D.decode(reader, reader.uint32()));
+                        break;
+                    }
+                case 3: {
+                        if (!(message.triangles && message.triangles.length))
+                            message.triangles = [];
+                        message.triangles.push($root.zho.NavMeshData.Triangle.decode(reader, reader.uint32()));
+                        break;
+                    }
+                case 4: {
+                        if (!(message.obstacles && message.obstacles.length))
+                            message.obstacles = [];
+                        message.obstacles.push($root.zho.NavMeshObstacle.decode(reader, reader.uint32()));
+                        break;
+                    }
+                default:
+                    reader.skipType(tag & 7);
+                    break;
+                }
+            }
+            return message;
+        };
+
+        /**
+         * Decodes a NavMeshData message from the specified reader or buffer, length delimited.
+         * @function decodeDelimited
+         * @memberof zho.NavMeshData
+         * @static
+         * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+         * @returns {zho.NavMeshData} NavMeshData
+         * @throws {Error} If the payload is not a reader or valid buffer
+         * @throws {$protobuf.util.ProtocolError} If required fields are missing
+         */
+        NavMeshData.decodeDelimited = function decodeDelimited(reader) {
+            if (!(reader instanceof $Reader))
+                reader = new $Reader(reader);
+            return this.decode(reader, reader.uint32());
+        };
+
+        /**
+         * Verifies a NavMeshData message.
+         * @function verify
+         * @memberof zho.NavMeshData
+         * @static
+         * @param {Object.<string,*>} message Plain object to verify
+         * @returns {string|null} `null` if valid, otherwise the reason why it is not
+         */
+        NavMeshData.verify = function verify(message) {
+            if (typeof message !== "object" || message === null)
+                return "object expected";
+            if (message.bounds != null && message.hasOwnProperty("bounds")) {
+                let error = $root.zho.NavMeshData.Bounds.verify(message.bounds);
+                if (error)
+                    return "bounds." + error;
+            }
+            if (message.vertices != null && message.hasOwnProperty("vertices")) {
+                if (!Array.isArray(message.vertices))
+                    return "vertices: array expected";
+                for (let i = 0; i < message.vertices.length; ++i) {
+                    let error = $root.zho.Vertex2D.verify(message.vertices[i]);
+                    if (error)
+                        return "vertices." + error;
+                }
+            }
+            if (message.triangles != null && message.hasOwnProperty("triangles")) {
+                if (!Array.isArray(message.triangles))
+                    return "triangles: array expected";
+                for (let i = 0; i < message.triangles.length; ++i) {
+                    let error = $root.zho.NavMeshData.Triangle.verify(message.triangles[i]);
+                    if (error)
+                        return "triangles." + error;
+                }
+            }
+            if (message.obstacles != null && message.hasOwnProperty("obstacles")) {
+                if (!Array.isArray(message.obstacles))
+                    return "obstacles: array expected";
+                for (let i = 0; i < message.obstacles.length; ++i) {
+                    let error = $root.zho.NavMeshObstacle.verify(message.obstacles[i]);
+                    if (error)
+                        return "obstacles." + error;
+                }
+            }
+            return null;
+        };
+
+        /**
+         * Creates a NavMeshData message from a plain object. Also converts values to their respective internal types.
+         * @function fromObject
+         * @memberof zho.NavMeshData
+         * @static
+         * @param {Object.<string,*>} object Plain object
+         * @returns {zho.NavMeshData} NavMeshData
+         */
+        NavMeshData.fromObject = function fromObject(object) {
+            if (object instanceof $root.zho.NavMeshData)
+                return object;
+            let message = new $root.zho.NavMeshData();
+            if (object.bounds != null) {
+                if (typeof object.bounds !== "object")
+                    throw TypeError(".zho.NavMeshData.bounds: object expected");
+                message.bounds = $root.zho.NavMeshData.Bounds.fromObject(object.bounds);
+            }
+            if (object.vertices) {
+                if (!Array.isArray(object.vertices))
+                    throw TypeError(".zho.NavMeshData.vertices: array expected");
+                message.vertices = [];
+                for (let i = 0; i < object.vertices.length; ++i) {
+                    if (typeof object.vertices[i] !== "object")
+                        throw TypeError(".zho.NavMeshData.vertices: object expected");
+                    message.vertices[i] = $root.zho.Vertex2D.fromObject(object.vertices[i]);
+                }
+            }
+            if (object.triangles) {
+                if (!Array.isArray(object.triangles))
+                    throw TypeError(".zho.NavMeshData.triangles: array expected");
+                message.triangles = [];
+                for (let i = 0; i < object.triangles.length; ++i) {
+                    if (typeof object.triangles[i] !== "object")
+                        throw TypeError(".zho.NavMeshData.triangles: object expected");
+                    message.triangles[i] = $root.zho.NavMeshData.Triangle.fromObject(object.triangles[i]);
+                }
+            }
+            if (object.obstacles) {
+                if (!Array.isArray(object.obstacles))
+                    throw TypeError(".zho.NavMeshData.obstacles: array expected");
+                message.obstacles = [];
+                for (let i = 0; i < object.obstacles.length; ++i) {
+                    if (typeof object.obstacles[i] !== "object")
+                        throw TypeError(".zho.NavMeshData.obstacles: object expected");
+                    message.obstacles[i] = $root.zho.NavMeshObstacle.fromObject(object.obstacles[i]);
+                }
+            }
+            return message;
+        };
+
+        /**
+         * Creates a plain object from a NavMeshData message. Also converts values to other types if specified.
+         * @function toObject
+         * @memberof zho.NavMeshData
+         * @static
+         * @param {zho.NavMeshData} message NavMeshData
+         * @param {$protobuf.IConversionOptions} [options] Conversion options
+         * @returns {Object.<string,*>} Plain object
+         */
+        NavMeshData.toObject = function toObject(message, options) {
+            if (!options)
+                options = {};
+            let object = {};
+            if (options.arrays || options.defaults) {
+                object.vertices = [];
+                object.triangles = [];
+                object.obstacles = [];
+            }
+            if (options.defaults)
+                object.bounds = null;
+            if (message.bounds != null && message.hasOwnProperty("bounds"))
+                object.bounds = $root.zho.NavMeshData.Bounds.toObject(message.bounds, options);
+            if (message.vertices && message.vertices.length) {
+                object.vertices = [];
+                for (let j = 0; j < message.vertices.length; ++j)
+                    object.vertices[j] = $root.zho.Vertex2D.toObject(message.vertices[j], options);
+            }
+            if (message.triangles && message.triangles.length) {
+                object.triangles = [];
+                for (let j = 0; j < message.triangles.length; ++j)
+                    object.triangles[j] = $root.zho.NavMeshData.Triangle.toObject(message.triangles[j], options);
+            }
+            if (message.obstacles && message.obstacles.length) {
+                object.obstacles = [];
+                for (let j = 0; j < message.obstacles.length; ++j)
+                    object.obstacles[j] = $root.zho.NavMeshObstacle.toObject(message.obstacles[j], options);
+            }
+            return object;
+        };
+
+        /**
+         * Converts this NavMeshData to JSON.
+         * @function toJSON
+         * @memberof zho.NavMeshData
+         * @instance
+         * @returns {Object.<string,*>} JSON object
+         */
+        NavMeshData.prototype.toJSON = function toJSON() {
+            return this.constructor.toObject(this, $protobuf.util.toJSONOptions);
+        };
+
+        /**
+         * Gets the default type url for NavMeshData
+         * @function getTypeUrl
+         * @memberof zho.NavMeshData
+         * @static
+         * @param {string} [typeUrlPrefix] your custom typeUrlPrefix(default "type.googleapis.com")
+         * @returns {string} The default type url
+         */
+        NavMeshData.getTypeUrl = function getTypeUrl(typeUrlPrefix) {
+            if (typeUrlPrefix === undefined) {
+                typeUrlPrefix = "type.googleapis.com";
+            }
+            return typeUrlPrefix + "/zho.NavMeshData";
+        };
+
+        NavMeshData.Bounds = (function() {
+
+            /**
+             * Properties of a Bounds.
+             * @memberof zho.NavMeshData
+             * @interface IBounds
+             * @property {number|null} [minX] Bounds minX
+             * @property {number|null} [minY] Bounds minY
+             * @property {number|null} [maxX] Bounds maxX
+             * @property {number|null} [maxY] Bounds maxY
+             */
+
+            /**
+             * Constructs a new Bounds.
+             * @memberof zho.NavMeshData
+             * @classdesc Represents a Bounds.
+             * @implements IBounds
+             * @constructor
+             * @param {zho.NavMeshData.IBounds=} [properties] Properties to set
+             */
+            function Bounds(properties) {
+                if (properties)
+                    for (let keys = Object.keys(properties), i = 0; i < keys.length; ++i)
+                        if (properties[keys[i]] != null)
+                            this[keys[i]] = properties[keys[i]];
+            }
+
+            /**
+             * Bounds minX.
+             * @member {number} minX
+             * @memberof zho.NavMeshData.Bounds
+             * @instance
+             */
+            Bounds.prototype.minX = 0;
+
+            /**
+             * Bounds minY.
+             * @member {number} minY
+             * @memberof zho.NavMeshData.Bounds
+             * @instance
+             */
+            Bounds.prototype.minY = 0;
+
+            /**
+             * Bounds maxX.
+             * @member {number} maxX
+             * @memberof zho.NavMeshData.Bounds
+             * @instance
+             */
+            Bounds.prototype.maxX = 0;
+
+            /**
+             * Bounds maxY.
+             * @member {number} maxY
+             * @memberof zho.NavMeshData.Bounds
+             * @instance
+             */
+            Bounds.prototype.maxY = 0;
+
+            /**
+             * Creates a new Bounds instance using the specified properties.
+             * @function create
+             * @memberof zho.NavMeshData.Bounds
+             * @static
+             * @param {zho.NavMeshData.IBounds=} [properties] Properties to set
+             * @returns {zho.NavMeshData.Bounds} Bounds instance
+             */
+            Bounds.create = function create(properties) {
+                return new Bounds(properties);
+            };
+
+            /**
+             * Encodes the specified Bounds message. Does not implicitly {@link zho.NavMeshData.Bounds.verify|verify} messages.
+             * @function encode
+             * @memberof zho.NavMeshData.Bounds
+             * @static
+             * @param {zho.NavMeshData.IBounds} message Bounds message or plain object to encode
+             * @param {$protobuf.Writer} [writer] Writer to encode to
+             * @returns {$protobuf.Writer} Writer
+             */
+            Bounds.encode = function encode(message, writer) {
+                if (!writer)
+                    writer = $Writer.create();
+                if (message.minX != null && Object.hasOwnProperty.call(message, "minX"))
+                    writer.uint32(/* id 1, wireType 1 =*/9).double(message.minX);
+                if (message.minY != null && Object.hasOwnProperty.call(message, "minY"))
+                    writer.uint32(/* id 2, wireType 1 =*/17).double(message.minY);
+                if (message.maxX != null && Object.hasOwnProperty.call(message, "maxX"))
+                    writer.uint32(/* id 3, wireType 1 =*/25).double(message.maxX);
+                if (message.maxY != null && Object.hasOwnProperty.call(message, "maxY"))
+                    writer.uint32(/* id 4, wireType 1 =*/33).double(message.maxY);
+                return writer;
+            };
+
+            /**
+             * Encodes the specified Bounds message, length delimited. Does not implicitly {@link zho.NavMeshData.Bounds.verify|verify} messages.
+             * @function encodeDelimited
+             * @memberof zho.NavMeshData.Bounds
+             * @static
+             * @param {zho.NavMeshData.IBounds} message Bounds message or plain object to encode
+             * @param {$protobuf.Writer} [writer] Writer to encode to
+             * @returns {$protobuf.Writer} Writer
+             */
+            Bounds.encodeDelimited = function encodeDelimited(message, writer) {
+                return this.encode(message, writer).ldelim();
+            };
+
+            /**
+             * Decodes a Bounds message from the specified reader or buffer.
+             * @function decode
+             * @memberof zho.NavMeshData.Bounds
+             * @static
+             * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+             * @param {number} [length] Message length if known beforehand
+             * @returns {zho.NavMeshData.Bounds} Bounds
+             * @throws {Error} If the payload is not a reader or valid buffer
+             * @throws {$protobuf.util.ProtocolError} If required fields are missing
+             */
+            Bounds.decode = function decode(reader, length, error) {
+                if (!(reader instanceof $Reader))
+                    reader = $Reader.create(reader);
+                let end = length === undefined ? reader.len : reader.pos + length, message = new $root.zho.NavMeshData.Bounds();
+                while (reader.pos < end) {
+                    let tag = reader.uint32();
+                    if (tag === error)
+                        break;
+                    switch (tag >>> 3) {
+                    case 1: {
+                            message.minX = reader.double();
+                            break;
+                        }
+                    case 2: {
+                            message.minY = reader.double();
+                            break;
+                        }
+                    case 3: {
+                            message.maxX = reader.double();
+                            break;
+                        }
+                    case 4: {
+                            message.maxY = reader.double();
+                            break;
+                        }
+                    default:
+                        reader.skipType(tag & 7);
+                        break;
+                    }
+                }
+                return message;
+            };
+
+            /**
+             * Decodes a Bounds message from the specified reader or buffer, length delimited.
+             * @function decodeDelimited
+             * @memberof zho.NavMeshData.Bounds
+             * @static
+             * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+             * @returns {zho.NavMeshData.Bounds} Bounds
+             * @throws {Error} If the payload is not a reader or valid buffer
+             * @throws {$protobuf.util.ProtocolError} If required fields are missing
+             */
+            Bounds.decodeDelimited = function decodeDelimited(reader) {
+                if (!(reader instanceof $Reader))
+                    reader = new $Reader(reader);
+                return this.decode(reader, reader.uint32());
+            };
+
+            /**
+             * Verifies a Bounds message.
+             * @function verify
+             * @memberof zho.NavMeshData.Bounds
+             * @static
+             * @param {Object.<string,*>} message Plain object to verify
+             * @returns {string|null} `null` if valid, otherwise the reason why it is not
+             */
+            Bounds.verify = function verify(message) {
+                if (typeof message !== "object" || message === null)
+                    return "object expected";
+                if (message.minX != null && message.hasOwnProperty("minX"))
+                    if (typeof message.minX !== "number")
+                        return "minX: number expected";
+                if (message.minY != null && message.hasOwnProperty("minY"))
+                    if (typeof message.minY !== "number")
+                        return "minY: number expected";
+                if (message.maxX != null && message.hasOwnProperty("maxX"))
+                    if (typeof message.maxX !== "number")
+                        return "maxX: number expected";
+                if (message.maxY != null && message.hasOwnProperty("maxY"))
+                    if (typeof message.maxY !== "number")
+                        return "maxY: number expected";
+                return null;
+            };
+
+            /**
+             * Creates a Bounds message from a plain object. Also converts values to their respective internal types.
+             * @function fromObject
+             * @memberof zho.NavMeshData.Bounds
+             * @static
+             * @param {Object.<string,*>} object Plain object
+             * @returns {zho.NavMeshData.Bounds} Bounds
+             */
+            Bounds.fromObject = function fromObject(object) {
+                if (object instanceof $root.zho.NavMeshData.Bounds)
+                    return object;
+                let message = new $root.zho.NavMeshData.Bounds();
+                if (object.minX != null)
+                    message.minX = Number(object.minX);
+                if (object.minY != null)
+                    message.minY = Number(object.minY);
+                if (object.maxX != null)
+                    message.maxX = Number(object.maxX);
+                if (object.maxY != null)
+                    message.maxY = Number(object.maxY);
+                return message;
+            };
+
+            /**
+             * Creates a plain object from a Bounds message. Also converts values to other types if specified.
+             * @function toObject
+             * @memberof zho.NavMeshData.Bounds
+             * @static
+             * @param {zho.NavMeshData.Bounds} message Bounds
+             * @param {$protobuf.IConversionOptions} [options] Conversion options
+             * @returns {Object.<string,*>} Plain object
+             */
+            Bounds.toObject = function toObject(message, options) {
+                if (!options)
+                    options = {};
+                let object = {};
+                if (options.defaults) {
+                    object.minX = 0;
+                    object.minY = 0;
+                    object.maxX = 0;
+                    object.maxY = 0;
+                }
+                if (message.minX != null && message.hasOwnProperty("minX"))
+                    object.minX = options.json && !isFinite(message.minX) ? String(message.minX) : message.minX;
+                if (message.minY != null && message.hasOwnProperty("minY"))
+                    object.minY = options.json && !isFinite(message.minY) ? String(message.minY) : message.minY;
+                if (message.maxX != null && message.hasOwnProperty("maxX"))
+                    object.maxX = options.json && !isFinite(message.maxX) ? String(message.maxX) : message.maxX;
+                if (message.maxY != null && message.hasOwnProperty("maxY"))
+                    object.maxY = options.json && !isFinite(message.maxY) ? String(message.maxY) : message.maxY;
+                return object;
+            };
+
+            /**
+             * Converts this Bounds to JSON.
+             * @function toJSON
+             * @memberof zho.NavMeshData.Bounds
+             * @instance
+             * @returns {Object.<string,*>} JSON object
+             */
+            Bounds.prototype.toJSON = function toJSON() {
+                return this.constructor.toObject(this, $protobuf.util.toJSONOptions);
+            };
+
+            /**
+             * Gets the default type url for Bounds
+             * @function getTypeUrl
+             * @memberof zho.NavMeshData.Bounds
+             * @static
+             * @param {string} [typeUrlPrefix] your custom typeUrlPrefix(default "type.googleapis.com")
+             * @returns {string} The default type url
+             */
+            Bounds.getTypeUrl = function getTypeUrl(typeUrlPrefix) {
+                if (typeUrlPrefix === undefined) {
+                    typeUrlPrefix = "type.googleapis.com";
+                }
+                return typeUrlPrefix + "/zho.NavMeshData.Bounds";
+            };
+
+            return Bounds;
+        })();
+
+        NavMeshData.Triangle = (function() {
+
+            /**
+             * Properties of a Triangle.
+             * @memberof zho.NavMeshData
+             * @interface ITriangle
+             * @property {number|null} [v0] Triangle v0
+             * @property {number|null} [v1] Triangle v1
+             * @property {number|null} [v2] Triangle v2
+             */
+
+            /**
+             * Constructs a new Triangle.
+             * @memberof zho.NavMeshData
+             * @classdesc Represents a Triangle.
+             * @implements ITriangle
+             * @constructor
+             * @param {zho.NavMeshData.ITriangle=} [properties] Properties to set
+             */
+            function Triangle(properties) {
+                if (properties)
+                    for (let keys = Object.keys(properties), i = 0; i < keys.length; ++i)
+                        if (properties[keys[i]] != null)
+                            this[keys[i]] = properties[keys[i]];
+            }
+
+            /**
+             * Triangle v0.
+             * @member {number} v0
+             * @memberof zho.NavMeshData.Triangle
+             * @instance
+             */
+            Triangle.prototype.v0 = 0;
+
+            /**
+             * Triangle v1.
+             * @member {number} v1
+             * @memberof zho.NavMeshData.Triangle
+             * @instance
+             */
+            Triangle.prototype.v1 = 0;
+
+            /**
+             * Triangle v2.
+             * @member {number} v2
+             * @memberof zho.NavMeshData.Triangle
+             * @instance
+             */
+            Triangle.prototype.v2 = 0;
+
+            /**
+             * Creates a new Triangle instance using the specified properties.
+             * @function create
+             * @memberof zho.NavMeshData.Triangle
+             * @static
+             * @param {zho.NavMeshData.ITriangle=} [properties] Properties to set
+             * @returns {zho.NavMeshData.Triangle} Triangle instance
+             */
+            Triangle.create = function create(properties) {
+                return new Triangle(properties);
+            };
+
+            /**
+             * Encodes the specified Triangle message. Does not implicitly {@link zho.NavMeshData.Triangle.verify|verify} messages.
+             * @function encode
+             * @memberof zho.NavMeshData.Triangle
+             * @static
+             * @param {zho.NavMeshData.ITriangle} message Triangle message or plain object to encode
+             * @param {$protobuf.Writer} [writer] Writer to encode to
+             * @returns {$protobuf.Writer} Writer
+             */
+            Triangle.encode = function encode(message, writer) {
+                if (!writer)
+                    writer = $Writer.create();
+                if (message.v0 != null && Object.hasOwnProperty.call(message, "v0"))
+                    writer.uint32(/* id 1, wireType 0 =*/8).int32(message.v0);
+                if (message.v1 != null && Object.hasOwnProperty.call(message, "v1"))
+                    writer.uint32(/* id 2, wireType 0 =*/16).int32(message.v1);
+                if (message.v2 != null && Object.hasOwnProperty.call(message, "v2"))
+                    writer.uint32(/* id 3, wireType 0 =*/24).int32(message.v2);
+                return writer;
+            };
+
+            /**
+             * Encodes the specified Triangle message, length delimited. Does not implicitly {@link zho.NavMeshData.Triangle.verify|verify} messages.
+             * @function encodeDelimited
+             * @memberof zho.NavMeshData.Triangle
+             * @static
+             * @param {zho.NavMeshData.ITriangle} message Triangle message or plain object to encode
+             * @param {$protobuf.Writer} [writer] Writer to encode to
+             * @returns {$protobuf.Writer} Writer
+             */
+            Triangle.encodeDelimited = function encodeDelimited(message, writer) {
+                return this.encode(message, writer).ldelim();
+            };
+
+            /**
+             * Decodes a Triangle message from the specified reader or buffer.
+             * @function decode
+             * @memberof zho.NavMeshData.Triangle
+             * @static
+             * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+             * @param {number} [length] Message length if known beforehand
+             * @returns {zho.NavMeshData.Triangle} Triangle
+             * @throws {Error} If the payload is not a reader or valid buffer
+             * @throws {$protobuf.util.ProtocolError} If required fields are missing
+             */
+            Triangle.decode = function decode(reader, length, error) {
+                if (!(reader instanceof $Reader))
+                    reader = $Reader.create(reader);
+                let end = length === undefined ? reader.len : reader.pos + length, message = new $root.zho.NavMeshData.Triangle();
+                while (reader.pos < end) {
+                    let tag = reader.uint32();
+                    if (tag === error)
+                        break;
+                    switch (tag >>> 3) {
+                    case 1: {
+                            message.v0 = reader.int32();
+                            break;
+                        }
+                    case 2: {
+                            message.v1 = reader.int32();
+                            break;
+                        }
+                    case 3: {
+                            message.v2 = reader.int32();
+                            break;
+                        }
+                    default:
+                        reader.skipType(tag & 7);
+                        break;
+                    }
+                }
+                return message;
+            };
+
+            /**
+             * Decodes a Triangle message from the specified reader or buffer, length delimited.
+             * @function decodeDelimited
+             * @memberof zho.NavMeshData.Triangle
+             * @static
+             * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+             * @returns {zho.NavMeshData.Triangle} Triangle
+             * @throws {Error} If the payload is not a reader or valid buffer
+             * @throws {$protobuf.util.ProtocolError} If required fields are missing
+             */
+            Triangle.decodeDelimited = function decodeDelimited(reader) {
+                if (!(reader instanceof $Reader))
+                    reader = new $Reader(reader);
+                return this.decode(reader, reader.uint32());
+            };
+
+            /**
+             * Verifies a Triangle message.
+             * @function verify
+             * @memberof zho.NavMeshData.Triangle
+             * @static
+             * @param {Object.<string,*>} message Plain object to verify
+             * @returns {string|null} `null` if valid, otherwise the reason why it is not
+             */
+            Triangle.verify = function verify(message) {
+                if (typeof message !== "object" || message === null)
+                    return "object expected";
+                if (message.v0 != null && message.hasOwnProperty("v0"))
+                    if (!$util.isInteger(message.v0))
+                        return "v0: integer expected";
+                if (message.v1 != null && message.hasOwnProperty("v1"))
+                    if (!$util.isInteger(message.v1))
+                        return "v1: integer expected";
+                if (message.v2 != null && message.hasOwnProperty("v2"))
+                    if (!$util.isInteger(message.v2))
+                        return "v2: integer expected";
+                return null;
+            };
+
+            /**
+             * Creates a Triangle message from a plain object. Also converts values to their respective internal types.
+             * @function fromObject
+             * @memberof zho.NavMeshData.Triangle
+             * @static
+             * @param {Object.<string,*>} object Plain object
+             * @returns {zho.NavMeshData.Triangle} Triangle
+             */
+            Triangle.fromObject = function fromObject(object) {
+                if (object instanceof $root.zho.NavMeshData.Triangle)
+                    return object;
+                let message = new $root.zho.NavMeshData.Triangle();
+                if (object.v0 != null)
+                    message.v0 = object.v0 | 0;
+                if (object.v1 != null)
+                    message.v1 = object.v1 | 0;
+                if (object.v2 != null)
+                    message.v2 = object.v2 | 0;
+                return message;
+            };
+
+            /**
+             * Creates a plain object from a Triangle message. Also converts values to other types if specified.
+             * @function toObject
+             * @memberof zho.NavMeshData.Triangle
+             * @static
+             * @param {zho.NavMeshData.Triangle} message Triangle
+             * @param {$protobuf.IConversionOptions} [options] Conversion options
+             * @returns {Object.<string,*>} Plain object
+             */
+            Triangle.toObject = function toObject(message, options) {
+                if (!options)
+                    options = {};
+                let object = {};
+                if (options.defaults) {
+                    object.v0 = 0;
+                    object.v1 = 0;
+                    object.v2 = 0;
+                }
+                if (message.v0 != null && message.hasOwnProperty("v0"))
+                    object.v0 = message.v0;
+                if (message.v1 != null && message.hasOwnProperty("v1"))
+                    object.v1 = message.v1;
+                if (message.v2 != null && message.hasOwnProperty("v2"))
+                    object.v2 = message.v2;
+                return object;
+            };
+
+            /**
+             * Converts this Triangle to JSON.
+             * @function toJSON
+             * @memberof zho.NavMeshData.Triangle
+             * @instance
+             * @returns {Object.<string,*>} JSON object
+             */
+            Triangle.prototype.toJSON = function toJSON() {
+                return this.constructor.toObject(this, $protobuf.util.toJSONOptions);
+            };
+
+            /**
+             * Gets the default type url for Triangle
+             * @function getTypeUrl
+             * @memberof zho.NavMeshData.Triangle
+             * @static
+             * @param {string} [typeUrlPrefix] your custom typeUrlPrefix(default "type.googleapis.com")
+             * @returns {string} The default type url
+             */
+            Triangle.getTypeUrl = function getTypeUrl(typeUrlPrefix) {
+                if (typeUrlPrefix === undefined) {
+                    typeUrlPrefix = "type.googleapis.com";
+                }
+                return typeUrlPrefix + "/zho.NavMeshData.Triangle";
+            };
+
+            return Triangle;
+        })();
+
+        return NavMeshData;
+    })();
+
+    zho.NavMeshObstacle = (function() {
+
+        /**
+         * Properties of a NavMeshObstacle.
+         * @memberof zho
+         * @interface INavMeshObstacle
+         * @property {string|null} [id] NavMeshObstacle id
+         * @property {string|null} [name] NavMeshObstacle name
+         * @property {string|null} [type] NavMeshObstacle type
+         * @property {zho.IGeoPoint|null} [position] NavMeshObstacle position
+         * @property {zho.IGeoPoint|null} [extent] NavMeshObstacle extent
+         * @property {Array.<zho.IVertex2D>|null} [vertices] NavMeshObstacle vertices
+         * @property {string|null} [ueClass] NavMeshObstacle ueClass
+         * @property {string|null} [material] NavMeshObstacle material
+         * @property {boolean|null} [isStatic] NavMeshObstacle isStatic
+         * @property {boolean|null} [traversable] NavMeshObstacle traversable
+         */
+
+        /**
+         * Constructs a new NavMeshObstacle.
+         * @memberof zho
+         * @classdesc Represents a NavMeshObstacle.
+         * @implements INavMeshObstacle
+         * @constructor
+         * @param {zho.INavMeshObstacle=} [properties] Properties to set
+         */
+        function NavMeshObstacle(properties) {
+            this.vertices = [];
+            if (properties)
+                for (let keys = Object.keys(properties), i = 0; i < keys.length; ++i)
+                    if (properties[keys[i]] != null)
+                        this[keys[i]] = properties[keys[i]];
+        }
+
+        /**
+         * NavMeshObstacle id.
+         * @member {string} id
+         * @memberof zho.NavMeshObstacle
+         * @instance
+         */
+        NavMeshObstacle.prototype.id = "";
+
+        /**
+         * NavMeshObstacle name.
+         * @member {string} name
+         * @memberof zho.NavMeshObstacle
+         * @instance
+         */
+        NavMeshObstacle.prototype.name = "";
+
+        /**
+         * NavMeshObstacle type.
+         * @member {string} type
+         * @memberof zho.NavMeshObstacle
+         * @instance
+         */
+        NavMeshObstacle.prototype.type = "";
+
+        /**
+         * NavMeshObstacle position.
+         * @member {zho.IGeoPoint|null|undefined} position
+         * @memberof zho.NavMeshObstacle
+         * @instance
+         */
+        NavMeshObstacle.prototype.position = null;
+
+        /**
+         * NavMeshObstacle extent.
+         * @member {zho.IGeoPoint|null|undefined} extent
+         * @memberof zho.NavMeshObstacle
+         * @instance
+         */
+        NavMeshObstacle.prototype.extent = null;
+
+        /**
+         * NavMeshObstacle vertices.
+         * @member {Array.<zho.IVertex2D>} vertices
+         * @memberof zho.NavMeshObstacle
+         * @instance
+         */
+        NavMeshObstacle.prototype.vertices = $util.emptyArray;
+
+        /**
+         * NavMeshObstacle ueClass.
+         * @member {string} ueClass
+         * @memberof zho.NavMeshObstacle
+         * @instance
+         */
+        NavMeshObstacle.prototype.ueClass = "";
+
+        /**
+         * NavMeshObstacle material.
+         * @member {string} material
+         * @memberof zho.NavMeshObstacle
+         * @instance
+         */
+        NavMeshObstacle.prototype.material = "";
+
+        /**
+         * NavMeshObstacle isStatic.
+         * @member {boolean} isStatic
+         * @memberof zho.NavMeshObstacle
+         * @instance
+         */
+        NavMeshObstacle.prototype.isStatic = false;
+
+        /**
+         * NavMeshObstacle traversable.
+         * @member {boolean} traversable
+         * @memberof zho.NavMeshObstacle
+         * @instance
+         */
+        NavMeshObstacle.prototype.traversable = false;
+
+        /**
+         * Creates a new NavMeshObstacle instance using the specified properties.
+         * @function create
+         * @memberof zho.NavMeshObstacle
+         * @static
+         * @param {zho.INavMeshObstacle=} [properties] Properties to set
+         * @returns {zho.NavMeshObstacle} NavMeshObstacle instance
+         */
+        NavMeshObstacle.create = function create(properties) {
+            return new NavMeshObstacle(properties);
+        };
+
+        /**
+         * Encodes the specified NavMeshObstacle message. Does not implicitly {@link zho.NavMeshObstacle.verify|verify} messages.
+         * @function encode
+         * @memberof zho.NavMeshObstacle
+         * @static
+         * @param {zho.INavMeshObstacle} message NavMeshObstacle message or plain object to encode
+         * @param {$protobuf.Writer} [writer] Writer to encode to
+         * @returns {$protobuf.Writer} Writer
+         */
+        NavMeshObstacle.encode = function encode(message, writer) {
+            if (!writer)
+                writer = $Writer.create();
+            if (message.id != null && Object.hasOwnProperty.call(message, "id"))
+                writer.uint32(/* id 1, wireType 2 =*/10).string(message.id);
+            if (message.name != null && Object.hasOwnProperty.call(message, "name"))
+                writer.uint32(/* id 2, wireType 2 =*/18).string(message.name);
+            if (message.type != null && Object.hasOwnProperty.call(message, "type"))
+                writer.uint32(/* id 3, wireType 2 =*/26).string(message.type);
+            if (message.position != null && Object.hasOwnProperty.call(message, "position"))
+                $root.zho.GeoPoint.encode(message.position, writer.uint32(/* id 4, wireType 2 =*/34).fork()).ldelim();
+            if (message.extent != null && Object.hasOwnProperty.call(message, "extent"))
+                $root.zho.GeoPoint.encode(message.extent, writer.uint32(/* id 5, wireType 2 =*/42).fork()).ldelim();
+            if (message.vertices != null && message.vertices.length)
+                for (let i = 0; i < message.vertices.length; ++i)
+                    $root.zho.Vertex2D.encode(message.vertices[i], writer.uint32(/* id 6, wireType 2 =*/50).fork()).ldelim();
+            if (message.ueClass != null && Object.hasOwnProperty.call(message, "ueClass"))
+                writer.uint32(/* id 7, wireType 2 =*/58).string(message.ueClass);
+            if (message.material != null && Object.hasOwnProperty.call(message, "material"))
+                writer.uint32(/* id 8, wireType 2 =*/66).string(message.material);
+            if (message.isStatic != null && Object.hasOwnProperty.call(message, "isStatic"))
+                writer.uint32(/* id 9, wireType 0 =*/72).bool(message.isStatic);
+            if (message.traversable != null && Object.hasOwnProperty.call(message, "traversable"))
+                writer.uint32(/* id 10, wireType 0 =*/80).bool(message.traversable);
+            return writer;
+        };
+
+        /**
+         * Encodes the specified NavMeshObstacle message, length delimited. Does not implicitly {@link zho.NavMeshObstacle.verify|verify} messages.
+         * @function encodeDelimited
+         * @memberof zho.NavMeshObstacle
+         * @static
+         * @param {zho.INavMeshObstacle} message NavMeshObstacle message or plain object to encode
+         * @param {$protobuf.Writer} [writer] Writer to encode to
+         * @returns {$protobuf.Writer} Writer
+         */
+        NavMeshObstacle.encodeDelimited = function encodeDelimited(message, writer) {
+            return this.encode(message, writer).ldelim();
+        };
+
+        /**
+         * Decodes a NavMeshObstacle message from the specified reader or buffer.
+         * @function decode
+         * @memberof zho.NavMeshObstacle
+         * @static
+         * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+         * @param {number} [length] Message length if known beforehand
+         * @returns {zho.NavMeshObstacle} NavMeshObstacle
+         * @throws {Error} If the payload is not a reader or valid buffer
+         * @throws {$protobuf.util.ProtocolError} If required fields are missing
+         */
+        NavMeshObstacle.decode = function decode(reader, length, error) {
+            if (!(reader instanceof $Reader))
+                reader = $Reader.create(reader);
+            let end = length === undefined ? reader.len : reader.pos + length, message = new $root.zho.NavMeshObstacle();
+            while (reader.pos < end) {
+                let tag = reader.uint32();
+                if (tag === error)
+                    break;
+                switch (tag >>> 3) {
+                case 1: {
+                        message.id = reader.string();
+                        break;
+                    }
+                case 2: {
+                        message.name = reader.string();
+                        break;
+                    }
+                case 3: {
+                        message.type = reader.string();
+                        break;
+                    }
+                case 4: {
+                        message.position = $root.zho.GeoPoint.decode(reader, reader.uint32());
+                        break;
+                    }
+                case 5: {
+                        message.extent = $root.zho.GeoPoint.decode(reader, reader.uint32());
+                        break;
+                    }
+                case 6: {
+                        if (!(message.vertices && message.vertices.length))
+                            message.vertices = [];
+                        message.vertices.push($root.zho.Vertex2D.decode(reader, reader.uint32()));
+                        break;
+                    }
+                case 7: {
+                        message.ueClass = reader.string();
+                        break;
+                    }
+                case 8: {
+                        message.material = reader.string();
+                        break;
+                    }
+                case 9: {
+                        message.isStatic = reader.bool();
+                        break;
+                    }
+                case 10: {
+                        message.traversable = reader.bool();
+                        break;
+                    }
+                default:
+                    reader.skipType(tag & 7);
+                    break;
+                }
+            }
+            return message;
+        };
+
+        /**
+         * Decodes a NavMeshObstacle message from the specified reader or buffer, length delimited.
+         * @function decodeDelimited
+         * @memberof zho.NavMeshObstacle
+         * @static
+         * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+         * @returns {zho.NavMeshObstacle} NavMeshObstacle
+         * @throws {Error} If the payload is not a reader or valid buffer
+         * @throws {$protobuf.util.ProtocolError} If required fields are missing
+         */
+        NavMeshObstacle.decodeDelimited = function decodeDelimited(reader) {
+            if (!(reader instanceof $Reader))
+                reader = new $Reader(reader);
+            return this.decode(reader, reader.uint32());
+        };
+
+        /**
+         * Verifies a NavMeshObstacle message.
+         * @function verify
+         * @memberof zho.NavMeshObstacle
+         * @static
+         * @param {Object.<string,*>} message Plain object to verify
+         * @returns {string|null} `null` if valid, otherwise the reason why it is not
+         */
+        NavMeshObstacle.verify = function verify(message) {
+            if (typeof message !== "object" || message === null)
+                return "object expected";
+            if (message.id != null && message.hasOwnProperty("id"))
+                if (!$util.isString(message.id))
+                    return "id: string expected";
+            if (message.name != null && message.hasOwnProperty("name"))
+                if (!$util.isString(message.name))
+                    return "name: string expected";
+            if (message.type != null && message.hasOwnProperty("type"))
+                if (!$util.isString(message.type))
+                    return "type: string expected";
+            if (message.position != null && message.hasOwnProperty("position")) {
+                let error = $root.zho.GeoPoint.verify(message.position);
+                if (error)
+                    return "position." + error;
+            }
+            if (message.extent != null && message.hasOwnProperty("extent")) {
+                let error = $root.zho.GeoPoint.verify(message.extent);
+                if (error)
+                    return "extent." + error;
+            }
+            if (message.vertices != null && message.hasOwnProperty("vertices")) {
+                if (!Array.isArray(message.vertices))
+                    return "vertices: array expected";
+                for (let i = 0; i < message.vertices.length; ++i) {
+                    let error = $root.zho.Vertex2D.verify(message.vertices[i]);
+                    if (error)
+                        return "vertices." + error;
+                }
+            }
+            if (message.ueClass != null && message.hasOwnProperty("ueClass"))
+                if (!$util.isString(message.ueClass))
+                    return "ueClass: string expected";
+            if (message.material != null && message.hasOwnProperty("material"))
+                if (!$util.isString(message.material))
+                    return "material: string expected";
+            if (message.isStatic != null && message.hasOwnProperty("isStatic"))
+                if (typeof message.isStatic !== "boolean")
+                    return "isStatic: boolean expected";
+            if (message.traversable != null && message.hasOwnProperty("traversable"))
+                if (typeof message.traversable !== "boolean")
+                    return "traversable: boolean expected";
+            return null;
+        };
+
+        /**
+         * Creates a NavMeshObstacle message from a plain object. Also converts values to their respective internal types.
+         * @function fromObject
+         * @memberof zho.NavMeshObstacle
+         * @static
+         * @param {Object.<string,*>} object Plain object
+         * @returns {zho.NavMeshObstacle} NavMeshObstacle
+         */
+        NavMeshObstacle.fromObject = function fromObject(object) {
+            if (object instanceof $root.zho.NavMeshObstacle)
+                return object;
+            let message = new $root.zho.NavMeshObstacle();
+            if (object.id != null)
+                message.id = String(object.id);
+            if (object.name != null)
+                message.name = String(object.name);
+            if (object.type != null)
+                message.type = String(object.type);
+            if (object.position != null) {
+                if (typeof object.position !== "object")
+                    throw TypeError(".zho.NavMeshObstacle.position: object expected");
+                message.position = $root.zho.GeoPoint.fromObject(object.position);
+            }
+            if (object.extent != null) {
+                if (typeof object.extent !== "object")
+                    throw TypeError(".zho.NavMeshObstacle.extent: object expected");
+                message.extent = $root.zho.GeoPoint.fromObject(object.extent);
+            }
+            if (object.vertices) {
+                if (!Array.isArray(object.vertices))
+                    throw TypeError(".zho.NavMeshObstacle.vertices: array expected");
+                message.vertices = [];
+                for (let i = 0; i < object.vertices.length; ++i) {
+                    if (typeof object.vertices[i] !== "object")
+                        throw TypeError(".zho.NavMeshObstacle.vertices: object expected");
+                    message.vertices[i] = $root.zho.Vertex2D.fromObject(object.vertices[i]);
+                }
+            }
+            if (object.ueClass != null)
+                message.ueClass = String(object.ueClass);
+            if (object.material != null)
+                message.material = String(object.material);
+            if (object.isStatic != null)
+                message.isStatic = Boolean(object.isStatic);
+            if (object.traversable != null)
+                message.traversable = Boolean(object.traversable);
+            return message;
+        };
+
+        /**
+         * Creates a plain object from a NavMeshObstacle message. Also converts values to other types if specified.
+         * @function toObject
+         * @memberof zho.NavMeshObstacle
+         * @static
+         * @param {zho.NavMeshObstacle} message NavMeshObstacle
+         * @param {$protobuf.IConversionOptions} [options] Conversion options
+         * @returns {Object.<string,*>} Plain object
+         */
+        NavMeshObstacle.toObject = function toObject(message, options) {
+            if (!options)
+                options = {};
+            let object = {};
+            if (options.arrays || options.defaults)
+                object.vertices = [];
+            if (options.defaults) {
+                object.id = "";
+                object.name = "";
+                object.type = "";
+                object.position = null;
+                object.extent = null;
+                object.ueClass = "";
+                object.material = "";
+                object.isStatic = false;
+                object.traversable = false;
+            }
+            if (message.id != null && message.hasOwnProperty("id"))
+                object.id = message.id;
+            if (message.name != null && message.hasOwnProperty("name"))
+                object.name = message.name;
+            if (message.type != null && message.hasOwnProperty("type"))
+                object.type = message.type;
+            if (message.position != null && message.hasOwnProperty("position"))
+                object.position = $root.zho.GeoPoint.toObject(message.position, options);
+            if (message.extent != null && message.hasOwnProperty("extent"))
+                object.extent = $root.zho.GeoPoint.toObject(message.extent, options);
+            if (message.vertices && message.vertices.length) {
+                object.vertices = [];
+                for (let j = 0; j < message.vertices.length; ++j)
+                    object.vertices[j] = $root.zho.Vertex2D.toObject(message.vertices[j], options);
+            }
+            if (message.ueClass != null && message.hasOwnProperty("ueClass"))
+                object.ueClass = message.ueClass;
+            if (message.material != null && message.hasOwnProperty("material"))
+                object.material = message.material;
+            if (message.isStatic != null && message.hasOwnProperty("isStatic"))
+                object.isStatic = message.isStatic;
+            if (message.traversable != null && message.hasOwnProperty("traversable"))
+                object.traversable = message.traversable;
+            return object;
+        };
+
+        /**
+         * Converts this NavMeshObstacle to JSON.
+         * @function toJSON
+         * @memberof zho.NavMeshObstacle
+         * @instance
+         * @returns {Object.<string,*>} JSON object
+         */
+        NavMeshObstacle.prototype.toJSON = function toJSON() {
+            return this.constructor.toObject(this, $protobuf.util.toJSONOptions);
+        };
+
+        /**
+         * Gets the default type url for NavMeshObstacle
+         * @function getTypeUrl
+         * @memberof zho.NavMeshObstacle
+         * @static
+         * @param {string} [typeUrlPrefix] your custom typeUrlPrefix(default "type.googleapis.com")
+         * @returns {string} The default type url
+         */
+        NavMeshObstacle.getTypeUrl = function getTypeUrl(typeUrlPrefix) {
+            if (typeUrlPrefix === undefined) {
+                typeUrlPrefix = "type.googleapis.com";
+            }
+            return typeUrlPrefix + "/zho.NavMeshObstacle";
+        };
+
+        return NavMeshObstacle;
+    })();
+
     /**
      * TaskState enum.
      * @name zho.TaskState
@@ -2809,28 +13392,48 @@ export const zho = $root.zho = (() => {
         return TaskExecuteResponse;
     })();
 
-    zho.LogMessage = (function() {
+    /**
+     * MissionType enum.
+     * @name zho.MissionType
+     * @enum {number}
+     * @property {number} MISSION_IMMEDIATE=0 MISSION_IMMEDIATE value
+     * @property {number} MISSION_PLANNING=1 MISSION_PLANNING value
+     */
+    zho.MissionType = (function() {
+        const valuesById = {}, values = Object.create(valuesById);
+        values[valuesById[0] = "MISSION_IMMEDIATE"] = 0;
+        values[valuesById[1] = "MISSION_PLANNING"] = 1;
+        return values;
+    })();
+
+    zho.MissionGoal = (function() {
 
         /**
-         * Properties of a LogMessage.
+         * Properties of a MissionGoal.
          * @memberof zho
-         * @interface ILogMessage
-         * @property {string|null} [nodeId] LogMessage nodeId
-         * @property {number|null} [level] LogMessage level
-         * @property {string|null} [message] LogMessage message
-         * @property {number|Long|null} [timestamp] LogMessage timestamp
-         * @property {string|null} [source] LogMessage source
+         * @interface IMissionGoal
+         * @property {string|null} [id] MissionGoal id
+         * @property {zho.MissionType|null} [type] MissionGoal type
+         * @property {string|null} [action] MissionGoal action
+         * @property {Array.<zho.IEntityRef>|null} [targets] MissionGoal targets
+         * @property {zho.IGeoPoint|null} [location] MissionGoal location
+         * @property {Object.<string,string>|null} [params] MissionGoal params
+         * @property {number|null} [confidence] MissionGoal confidence
+         * @property {string|null} [rawInput] MissionGoal rawInput
+         * @property {number|Long|null} [timestamp] MissionGoal timestamp
          */
 
         /**
-         * Constructs a new LogMessage.
+         * Constructs a new MissionGoal.
          * @memberof zho
-         * @classdesc Represents a LogMessage.
-         * @implements ILogMessage
+         * @classdesc Represents a MissionGoal.
+         * @implements IMissionGoal
          * @constructor
-         * @param {zho.ILogMessage=} [properties] Properties to set
+         * @param {zho.IMissionGoal=} [properties] Properties to set
          */
-        function LogMessage(properties) {
+        function MissionGoal(properties) {
+            this.targets = [];
+            this.params = {};
             if (properties)
                 for (let keys = Object.keys(properties), i = 0; i < keys.length; ++i)
                     if (properties[keys[i]] != null)
@@ -2838,133 +13441,212 @@ export const zho = $root.zho = (() => {
         }
 
         /**
-         * LogMessage nodeId.
-         * @member {string} nodeId
-         * @memberof zho.LogMessage
+         * MissionGoal id.
+         * @member {string} id
+         * @memberof zho.MissionGoal
          * @instance
          */
-        LogMessage.prototype.nodeId = "";
+        MissionGoal.prototype.id = "";
 
         /**
-         * LogMessage level.
-         * @member {number} level
-         * @memberof zho.LogMessage
+         * MissionGoal type.
+         * @member {zho.MissionType} type
+         * @memberof zho.MissionGoal
          * @instance
          */
-        LogMessage.prototype.level = 0;
+        MissionGoal.prototype.type = 0;
 
         /**
-         * LogMessage message.
-         * @member {string} message
-         * @memberof zho.LogMessage
+         * MissionGoal action.
+         * @member {string} action
+         * @memberof zho.MissionGoal
          * @instance
          */
-        LogMessage.prototype.message = "";
+        MissionGoal.prototype.action = "";
 
         /**
-         * LogMessage timestamp.
+         * MissionGoal targets.
+         * @member {Array.<zho.IEntityRef>} targets
+         * @memberof zho.MissionGoal
+         * @instance
+         */
+        MissionGoal.prototype.targets = $util.emptyArray;
+
+        /**
+         * MissionGoal location.
+         * @member {zho.IGeoPoint|null|undefined} location
+         * @memberof zho.MissionGoal
+         * @instance
+         */
+        MissionGoal.prototype.location = null;
+
+        /**
+         * MissionGoal params.
+         * @member {Object.<string,string>} params
+         * @memberof zho.MissionGoal
+         * @instance
+         */
+        MissionGoal.prototype.params = $util.emptyObject;
+
+        /**
+         * MissionGoal confidence.
+         * @member {number} confidence
+         * @memberof zho.MissionGoal
+         * @instance
+         */
+        MissionGoal.prototype.confidence = 0;
+
+        /**
+         * MissionGoal rawInput.
+         * @member {string} rawInput
+         * @memberof zho.MissionGoal
+         * @instance
+         */
+        MissionGoal.prototype.rawInput = "";
+
+        /**
+         * MissionGoal timestamp.
          * @member {number|Long} timestamp
-         * @memberof zho.LogMessage
+         * @memberof zho.MissionGoal
          * @instance
          */
-        LogMessage.prototype.timestamp = $util.Long ? $util.Long.fromBits(0,0,false) : 0;
+        MissionGoal.prototype.timestamp = $util.Long ? $util.Long.fromBits(0,0,false) : 0;
 
         /**
-         * LogMessage source.
-         * @member {string} source
-         * @memberof zho.LogMessage
-         * @instance
-         */
-        LogMessage.prototype.source = "";
-
-        /**
-         * Creates a new LogMessage instance using the specified properties.
+         * Creates a new MissionGoal instance using the specified properties.
          * @function create
-         * @memberof zho.LogMessage
+         * @memberof zho.MissionGoal
          * @static
-         * @param {zho.ILogMessage=} [properties] Properties to set
-         * @returns {zho.LogMessage} LogMessage instance
+         * @param {zho.IMissionGoal=} [properties] Properties to set
+         * @returns {zho.MissionGoal} MissionGoal instance
          */
-        LogMessage.create = function create(properties) {
-            return new LogMessage(properties);
+        MissionGoal.create = function create(properties) {
+            return new MissionGoal(properties);
         };
 
         /**
-         * Encodes the specified LogMessage message. Does not implicitly {@link zho.LogMessage.verify|verify} messages.
+         * Encodes the specified MissionGoal message. Does not implicitly {@link zho.MissionGoal.verify|verify} messages.
          * @function encode
-         * @memberof zho.LogMessage
+         * @memberof zho.MissionGoal
          * @static
-         * @param {zho.ILogMessage} message LogMessage message or plain object to encode
+         * @param {zho.IMissionGoal} message MissionGoal message or plain object to encode
          * @param {$protobuf.Writer} [writer] Writer to encode to
          * @returns {$protobuf.Writer} Writer
          */
-        LogMessage.encode = function encode(message, writer) {
+        MissionGoal.encode = function encode(message, writer) {
             if (!writer)
                 writer = $Writer.create();
-            if (message.nodeId != null && Object.hasOwnProperty.call(message, "nodeId"))
-                writer.uint32(/* id 1, wireType 2 =*/10).string(message.nodeId);
-            if (message.level != null && Object.hasOwnProperty.call(message, "level"))
-                writer.uint32(/* id 2, wireType 0 =*/16).int32(message.level);
-            if (message.message != null && Object.hasOwnProperty.call(message, "message"))
-                writer.uint32(/* id 3, wireType 2 =*/26).string(message.message);
+            if (message.id != null && Object.hasOwnProperty.call(message, "id"))
+                writer.uint32(/* id 1, wireType 2 =*/10).string(message.id);
+            if (message.type != null && Object.hasOwnProperty.call(message, "type"))
+                writer.uint32(/* id 2, wireType 0 =*/16).int32(message.type);
+            if (message.action != null && Object.hasOwnProperty.call(message, "action"))
+                writer.uint32(/* id 3, wireType 2 =*/26).string(message.action);
+            if (message.targets != null && message.targets.length)
+                for (let i = 0; i < message.targets.length; ++i)
+                    $root.zho.EntityRef.encode(message.targets[i], writer.uint32(/* id 4, wireType 2 =*/34).fork()).ldelim();
+            if (message.location != null && Object.hasOwnProperty.call(message, "location"))
+                $root.zho.GeoPoint.encode(message.location, writer.uint32(/* id 5, wireType 2 =*/42).fork()).ldelim();
+            if (message.params != null && Object.hasOwnProperty.call(message, "params"))
+                for (let keys = Object.keys(message.params), i = 0; i < keys.length; ++i)
+                    writer.uint32(/* id 6, wireType 2 =*/50).fork().uint32(/* id 1, wireType 2 =*/10).string(keys[i]).uint32(/* id 2, wireType 2 =*/18).string(message.params[keys[i]]).ldelim();
+            if (message.confidence != null && Object.hasOwnProperty.call(message, "confidence"))
+                writer.uint32(/* id 7, wireType 5 =*/61).float(message.confidence);
+            if (message.rawInput != null && Object.hasOwnProperty.call(message, "rawInput"))
+                writer.uint32(/* id 8, wireType 2 =*/66).string(message.rawInput);
             if (message.timestamp != null && Object.hasOwnProperty.call(message, "timestamp"))
-                writer.uint32(/* id 4, wireType 0 =*/32).int64(message.timestamp);
-            if (message.source != null && Object.hasOwnProperty.call(message, "source"))
-                writer.uint32(/* id 5, wireType 2 =*/42).string(message.source);
+                writer.uint32(/* id 9, wireType 0 =*/72).int64(message.timestamp);
             return writer;
         };
 
         /**
-         * Encodes the specified LogMessage message, length delimited. Does not implicitly {@link zho.LogMessage.verify|verify} messages.
+         * Encodes the specified MissionGoal message, length delimited. Does not implicitly {@link zho.MissionGoal.verify|verify} messages.
          * @function encodeDelimited
-         * @memberof zho.LogMessage
+         * @memberof zho.MissionGoal
          * @static
-         * @param {zho.ILogMessage} message LogMessage message or plain object to encode
+         * @param {zho.IMissionGoal} message MissionGoal message or plain object to encode
          * @param {$protobuf.Writer} [writer] Writer to encode to
          * @returns {$protobuf.Writer} Writer
          */
-        LogMessage.encodeDelimited = function encodeDelimited(message, writer) {
+        MissionGoal.encodeDelimited = function encodeDelimited(message, writer) {
             return this.encode(message, writer).ldelim();
         };
 
         /**
-         * Decodes a LogMessage message from the specified reader or buffer.
+         * Decodes a MissionGoal message from the specified reader or buffer.
          * @function decode
-         * @memberof zho.LogMessage
+         * @memberof zho.MissionGoal
          * @static
          * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
          * @param {number} [length] Message length if known beforehand
-         * @returns {zho.LogMessage} LogMessage
+         * @returns {zho.MissionGoal} MissionGoal
          * @throws {Error} If the payload is not a reader or valid buffer
          * @throws {$protobuf.util.ProtocolError} If required fields are missing
          */
-        LogMessage.decode = function decode(reader, length, error) {
+        MissionGoal.decode = function decode(reader, length, error) {
             if (!(reader instanceof $Reader))
                 reader = $Reader.create(reader);
-            let end = length === undefined ? reader.len : reader.pos + length, message = new $root.zho.LogMessage();
+            let end = length === undefined ? reader.len : reader.pos + length, message = new $root.zho.MissionGoal(), key, value;
             while (reader.pos < end) {
                 let tag = reader.uint32();
                 if (tag === error)
                     break;
                 switch (tag >>> 3) {
                 case 1: {
-                        message.nodeId = reader.string();
+                        message.id = reader.string();
                         break;
                     }
                 case 2: {
-                        message.level = reader.int32();
+                        message.type = reader.int32();
                         break;
                     }
                 case 3: {
-                        message.message = reader.string();
+                        message.action = reader.string();
                         break;
                     }
                 case 4: {
-                        message.timestamp = reader.int64();
+                        if (!(message.targets && message.targets.length))
+                            message.targets = [];
+                        message.targets.push($root.zho.EntityRef.decode(reader, reader.uint32()));
                         break;
                     }
                 case 5: {
-                        message.source = reader.string();
+                        message.location = $root.zho.GeoPoint.decode(reader, reader.uint32());
+                        break;
+                    }
+                case 6: {
+                        if (message.params === $util.emptyObject)
+                            message.params = {};
+                        let end2 = reader.uint32() + reader.pos;
+                        key = "";
+                        value = "";
+                        while (reader.pos < end2) {
+                            let tag2 = reader.uint32();
+                            switch (tag2 >>> 3) {
+                            case 1:
+                                key = reader.string();
+                                break;
+                            case 2:
+                                value = reader.string();
+                                break;
+                            default:
+                                reader.skipType(tag2 & 7);
+                                break;
+                            }
+                        }
+                        message.params[key] = value;
+                        break;
+                    }
+                case 7: {
+                        message.confidence = reader.float();
+                        break;
+                    }
+                case 8: {
+                        message.rawInput = reader.string();
+                        break;
+                    }
+                case 9: {
+                        message.timestamp = reader.int64();
                         break;
                     }
                 default:
@@ -2976,68 +13658,138 @@ export const zho = $root.zho = (() => {
         };
 
         /**
-         * Decodes a LogMessage message from the specified reader or buffer, length delimited.
+         * Decodes a MissionGoal message from the specified reader or buffer, length delimited.
          * @function decodeDelimited
-         * @memberof zho.LogMessage
+         * @memberof zho.MissionGoal
          * @static
          * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
-         * @returns {zho.LogMessage} LogMessage
+         * @returns {zho.MissionGoal} MissionGoal
          * @throws {Error} If the payload is not a reader or valid buffer
          * @throws {$protobuf.util.ProtocolError} If required fields are missing
          */
-        LogMessage.decodeDelimited = function decodeDelimited(reader) {
+        MissionGoal.decodeDelimited = function decodeDelimited(reader) {
             if (!(reader instanceof $Reader))
                 reader = new $Reader(reader);
             return this.decode(reader, reader.uint32());
         };
 
         /**
-         * Verifies a LogMessage message.
+         * Verifies a MissionGoal message.
          * @function verify
-         * @memberof zho.LogMessage
+         * @memberof zho.MissionGoal
          * @static
          * @param {Object.<string,*>} message Plain object to verify
          * @returns {string|null} `null` if valid, otherwise the reason why it is not
          */
-        LogMessage.verify = function verify(message) {
+        MissionGoal.verify = function verify(message) {
             if (typeof message !== "object" || message === null)
                 return "object expected";
-            if (message.nodeId != null && message.hasOwnProperty("nodeId"))
-                if (!$util.isString(message.nodeId))
-                    return "nodeId: string expected";
-            if (message.level != null && message.hasOwnProperty("level"))
-                if (!$util.isInteger(message.level))
-                    return "level: integer expected";
-            if (message.message != null && message.hasOwnProperty("message"))
-                if (!$util.isString(message.message))
-                    return "message: string expected";
+            if (message.id != null && message.hasOwnProperty("id"))
+                if (!$util.isString(message.id))
+                    return "id: string expected";
+            if (message.type != null && message.hasOwnProperty("type"))
+                switch (message.type) {
+                default:
+                    return "type: enum value expected";
+                case 0:
+                case 1:
+                    break;
+                }
+            if (message.action != null && message.hasOwnProperty("action"))
+                if (!$util.isString(message.action))
+                    return "action: string expected";
+            if (message.targets != null && message.hasOwnProperty("targets")) {
+                if (!Array.isArray(message.targets))
+                    return "targets: array expected";
+                for (let i = 0; i < message.targets.length; ++i) {
+                    let error = $root.zho.EntityRef.verify(message.targets[i]);
+                    if (error)
+                        return "targets." + error;
+                }
+            }
+            if (message.location != null && message.hasOwnProperty("location")) {
+                let error = $root.zho.GeoPoint.verify(message.location);
+                if (error)
+                    return "location." + error;
+            }
+            if (message.params != null && message.hasOwnProperty("params")) {
+                if (!$util.isObject(message.params))
+                    return "params: object expected";
+                let key = Object.keys(message.params);
+                for (let i = 0; i < key.length; ++i)
+                    if (!$util.isString(message.params[key[i]]))
+                        return "params: string{k:string} expected";
+            }
+            if (message.confidence != null && message.hasOwnProperty("confidence"))
+                if (typeof message.confidence !== "number")
+                    return "confidence: number expected";
+            if (message.rawInput != null && message.hasOwnProperty("rawInput"))
+                if (!$util.isString(message.rawInput))
+                    return "rawInput: string expected";
             if (message.timestamp != null && message.hasOwnProperty("timestamp"))
                 if (!$util.isInteger(message.timestamp) && !(message.timestamp && $util.isInteger(message.timestamp.low) && $util.isInteger(message.timestamp.high)))
                     return "timestamp: integer|Long expected";
-            if (message.source != null && message.hasOwnProperty("source"))
-                if (!$util.isString(message.source))
-                    return "source: string expected";
             return null;
         };
 
         /**
-         * Creates a LogMessage message from a plain object. Also converts values to their respective internal types.
+         * Creates a MissionGoal message from a plain object. Also converts values to their respective internal types.
          * @function fromObject
-         * @memberof zho.LogMessage
+         * @memberof zho.MissionGoal
          * @static
          * @param {Object.<string,*>} object Plain object
-         * @returns {zho.LogMessage} LogMessage
+         * @returns {zho.MissionGoal} MissionGoal
          */
-        LogMessage.fromObject = function fromObject(object) {
-            if (object instanceof $root.zho.LogMessage)
+        MissionGoal.fromObject = function fromObject(object) {
+            if (object instanceof $root.zho.MissionGoal)
                 return object;
-            let message = new $root.zho.LogMessage();
-            if (object.nodeId != null)
-                message.nodeId = String(object.nodeId);
-            if (object.level != null)
-                message.level = object.level | 0;
-            if (object.message != null)
-                message.message = String(object.message);
+            let message = new $root.zho.MissionGoal();
+            if (object.id != null)
+                message.id = String(object.id);
+            switch (object.type) {
+            default:
+                if (typeof object.type === "number") {
+                    message.type = object.type;
+                    break;
+                }
+                break;
+            case "MISSION_IMMEDIATE":
+            case 0:
+                message.type = 0;
+                break;
+            case "MISSION_PLANNING":
+            case 1:
+                message.type = 1;
+                break;
+            }
+            if (object.action != null)
+                message.action = String(object.action);
+            if (object.targets) {
+                if (!Array.isArray(object.targets))
+                    throw TypeError(".zho.MissionGoal.targets: array expected");
+                message.targets = [];
+                for (let i = 0; i < object.targets.length; ++i) {
+                    if (typeof object.targets[i] !== "object")
+                        throw TypeError(".zho.MissionGoal.targets: object expected");
+                    message.targets[i] = $root.zho.EntityRef.fromObject(object.targets[i]);
+                }
+            }
+            if (object.location != null) {
+                if (typeof object.location !== "object")
+                    throw TypeError(".zho.MissionGoal.location: object expected");
+                message.location = $root.zho.GeoPoint.fromObject(object.location);
+            }
+            if (object.params) {
+                if (typeof object.params !== "object")
+                    throw TypeError(".zho.MissionGoal.params: object expected");
+                message.params = {};
+                for (let keys = Object.keys(object.params), i = 0; i < keys.length; ++i)
+                    message.params[keys[i]] = String(object.params[keys[i]]);
+            }
+            if (object.confidence != null)
+                message.confidence = Number(object.confidence);
+            if (object.rawInput != null)
+                message.rawInput = String(object.rawInput);
             if (object.timestamp != null)
                 if ($util.Long)
                     (message.timestamp = $util.Long.fromValue(object.timestamp)).unsigned = false;
@@ -3047,78 +13799,9365 @@ export const zho = $root.zho = (() => {
                     message.timestamp = object.timestamp;
                 else if (typeof object.timestamp === "object")
                     message.timestamp = new $util.LongBits(object.timestamp.low >>> 0, object.timestamp.high >>> 0).toNumber();
-            if (object.source != null)
-                message.source = String(object.source);
             return message;
         };
 
         /**
-         * Creates a plain object from a LogMessage message. Also converts values to other types if specified.
+         * Creates a plain object from a MissionGoal message. Also converts values to other types if specified.
          * @function toObject
-         * @memberof zho.LogMessage
+         * @memberof zho.MissionGoal
          * @static
-         * @param {zho.LogMessage} message LogMessage
+         * @param {zho.MissionGoal} message MissionGoal
          * @param {$protobuf.IConversionOptions} [options] Conversion options
          * @returns {Object.<string,*>} Plain object
          */
-        LogMessage.toObject = function toObject(message, options) {
+        MissionGoal.toObject = function toObject(message, options) {
             if (!options)
                 options = {};
             let object = {};
+            if (options.arrays || options.defaults)
+                object.targets = [];
+            if (options.objects || options.defaults)
+                object.params = {};
             if (options.defaults) {
-                object.nodeId = "";
-                object.level = 0;
-                object.message = "";
+                object.id = "";
+                object.type = options.enums === String ? "MISSION_IMMEDIATE" : 0;
+                object.action = "";
+                object.location = null;
+                object.confidence = 0;
+                object.rawInput = "";
                 if ($util.Long) {
                     let long = new $util.Long(0, 0, false);
                     object.timestamp = options.longs === String ? long.toString() : options.longs === Number ? long.toNumber() : long;
                 } else
                     object.timestamp = options.longs === String ? "0" : 0;
-                object.source = "";
             }
-            if (message.nodeId != null && message.hasOwnProperty("nodeId"))
-                object.nodeId = message.nodeId;
-            if (message.level != null && message.hasOwnProperty("level"))
-                object.level = message.level;
-            if (message.message != null && message.hasOwnProperty("message"))
-                object.message = message.message;
+            if (message.id != null && message.hasOwnProperty("id"))
+                object.id = message.id;
+            if (message.type != null && message.hasOwnProperty("type"))
+                object.type = options.enums === String ? $root.zho.MissionType[message.type] === undefined ? message.type : $root.zho.MissionType[message.type] : message.type;
+            if (message.action != null && message.hasOwnProperty("action"))
+                object.action = message.action;
+            if (message.targets && message.targets.length) {
+                object.targets = [];
+                for (let j = 0; j < message.targets.length; ++j)
+                    object.targets[j] = $root.zho.EntityRef.toObject(message.targets[j], options);
+            }
+            if (message.location != null && message.hasOwnProperty("location"))
+                object.location = $root.zho.GeoPoint.toObject(message.location, options);
+            let keys2;
+            if (message.params && (keys2 = Object.keys(message.params)).length) {
+                object.params = {};
+                for (let j = 0; j < keys2.length; ++j)
+                    object.params[keys2[j]] = message.params[keys2[j]];
+            }
+            if (message.confidence != null && message.hasOwnProperty("confidence"))
+                object.confidence = options.json && !isFinite(message.confidence) ? String(message.confidence) : message.confidence;
+            if (message.rawInput != null && message.hasOwnProperty("rawInput"))
+                object.rawInput = message.rawInput;
             if (message.timestamp != null && message.hasOwnProperty("timestamp"))
                 if (typeof message.timestamp === "number")
                     object.timestamp = options.longs === String ? String(message.timestamp) : message.timestamp;
                 else
                     object.timestamp = options.longs === String ? $util.Long.prototype.toString.call(message.timestamp) : options.longs === Number ? new $util.LongBits(message.timestamp.low >>> 0, message.timestamp.high >>> 0).toNumber() : message.timestamp;
-            if (message.source != null && message.hasOwnProperty("source"))
-                object.source = message.source;
             return object;
         };
 
         /**
-         * Converts this LogMessage to JSON.
+         * Converts this MissionGoal to JSON.
          * @function toJSON
-         * @memberof zho.LogMessage
+         * @memberof zho.MissionGoal
          * @instance
          * @returns {Object.<string,*>} JSON object
          */
-        LogMessage.prototype.toJSON = function toJSON() {
+        MissionGoal.prototype.toJSON = function toJSON() {
             return this.constructor.toObject(this, $protobuf.util.toJSONOptions);
         };
 
         /**
-         * Gets the default type url for LogMessage
+         * Gets the default type url for MissionGoal
          * @function getTypeUrl
-         * @memberof zho.LogMessage
+         * @memberof zho.MissionGoal
          * @static
          * @param {string} [typeUrlPrefix] your custom typeUrlPrefix(default "type.googleapis.com")
          * @returns {string} The default type url
          */
-        LogMessage.getTypeUrl = function getTypeUrl(typeUrlPrefix) {
+        MissionGoal.getTypeUrl = function getTypeUrl(typeUrlPrefix) {
             if (typeUrlPrefix === undefined) {
                 typeUrlPrefix = "type.googleapis.com";
             }
-            return typeUrlPrefix + "/zho.LogMessage";
+            return typeUrlPrefix + "/zho.MissionGoal";
         };
 
-        return LogMessage;
+        return MissionGoal;
+    })();
+
+    zho.EntityContext = (function() {
+
+        /**
+         * Properties of an EntityContext.
+         * @memberof zho
+         * @interface IEntityContext
+         * @property {string|null} [entityId] EntityContext entityId
+         * @property {string|null} [entityType] EntityContext entityType
+         * @property {zho.EntityContext.IPose|null} [pose] EntityContext pose
+         * @property {number|null} [battery] EntityContext battery
+         * @property {zho.EntityContext.EntityState|null} [state] EntityContext state
+         * @property {zho.IEntityVelocityVec|null} [velocity] EntityContext velocity
+         * @property {Array.<string>|null} [capabilities] EntityContext capabilities
+         * @property {zho.IEntityConstraints|null} [constraints] EntityContext constraints
+         * @property {Object.<string,string>|null} [sensorStatus] EntityContext sensorStatus
+         * @property {number|Long|null} [lastUpdated] EntityContext lastUpdated
+         */
+
+        /**
+         * Constructs a new EntityContext.
+         * @memberof zho
+         * @classdesc Represents an EntityContext.
+         * @implements IEntityContext
+         * @constructor
+         * @param {zho.IEntityContext=} [properties] Properties to set
+         */
+        function EntityContext(properties) {
+            this.capabilities = [];
+            this.sensorStatus = {};
+            if (properties)
+                for (let keys = Object.keys(properties), i = 0; i < keys.length; ++i)
+                    if (properties[keys[i]] != null)
+                        this[keys[i]] = properties[keys[i]];
+        }
+
+        /**
+         * EntityContext entityId.
+         * @member {string} entityId
+         * @memberof zho.EntityContext
+         * @instance
+         */
+        EntityContext.prototype.entityId = "";
+
+        /**
+         * EntityContext entityType.
+         * @member {string} entityType
+         * @memberof zho.EntityContext
+         * @instance
+         */
+        EntityContext.prototype.entityType = "";
+
+        /**
+         * EntityContext pose.
+         * @member {zho.EntityContext.IPose|null|undefined} pose
+         * @memberof zho.EntityContext
+         * @instance
+         */
+        EntityContext.prototype.pose = null;
+
+        /**
+         * EntityContext battery.
+         * @member {number} battery
+         * @memberof zho.EntityContext
+         * @instance
+         */
+        EntityContext.prototype.battery = 0;
+
+        /**
+         * EntityContext state.
+         * @member {zho.EntityContext.EntityState} state
+         * @memberof zho.EntityContext
+         * @instance
+         */
+        EntityContext.prototype.state = 0;
+
+        /**
+         * EntityContext velocity.
+         * @member {zho.IEntityVelocityVec|null|undefined} velocity
+         * @memberof zho.EntityContext
+         * @instance
+         */
+        EntityContext.prototype.velocity = null;
+
+        /**
+         * EntityContext capabilities.
+         * @member {Array.<string>} capabilities
+         * @memberof zho.EntityContext
+         * @instance
+         */
+        EntityContext.prototype.capabilities = $util.emptyArray;
+
+        /**
+         * EntityContext constraints.
+         * @member {zho.IEntityConstraints|null|undefined} constraints
+         * @memberof zho.EntityContext
+         * @instance
+         */
+        EntityContext.prototype.constraints = null;
+
+        /**
+         * EntityContext sensorStatus.
+         * @member {Object.<string,string>} sensorStatus
+         * @memberof zho.EntityContext
+         * @instance
+         */
+        EntityContext.prototype.sensorStatus = $util.emptyObject;
+
+        /**
+         * EntityContext lastUpdated.
+         * @member {number|Long} lastUpdated
+         * @memberof zho.EntityContext
+         * @instance
+         */
+        EntityContext.prototype.lastUpdated = $util.Long ? $util.Long.fromBits(0,0,false) : 0;
+
+        /**
+         * Creates a new EntityContext instance using the specified properties.
+         * @function create
+         * @memberof zho.EntityContext
+         * @static
+         * @param {zho.IEntityContext=} [properties] Properties to set
+         * @returns {zho.EntityContext} EntityContext instance
+         */
+        EntityContext.create = function create(properties) {
+            return new EntityContext(properties);
+        };
+
+        /**
+         * Encodes the specified EntityContext message. Does not implicitly {@link zho.EntityContext.verify|verify} messages.
+         * @function encode
+         * @memberof zho.EntityContext
+         * @static
+         * @param {zho.IEntityContext} message EntityContext message or plain object to encode
+         * @param {$protobuf.Writer} [writer] Writer to encode to
+         * @returns {$protobuf.Writer} Writer
+         */
+        EntityContext.encode = function encode(message, writer) {
+            if (!writer)
+                writer = $Writer.create();
+            if (message.entityId != null && Object.hasOwnProperty.call(message, "entityId"))
+                writer.uint32(/* id 1, wireType 2 =*/10).string(message.entityId);
+            if (message.entityType != null && Object.hasOwnProperty.call(message, "entityType"))
+                writer.uint32(/* id 2, wireType 2 =*/18).string(message.entityType);
+            if (message.pose != null && Object.hasOwnProperty.call(message, "pose"))
+                $root.zho.EntityContext.Pose.encode(message.pose, writer.uint32(/* id 3, wireType 2 =*/26).fork()).ldelim();
+            if (message.battery != null && Object.hasOwnProperty.call(message, "battery"))
+                writer.uint32(/* id 4, wireType 5 =*/37).float(message.battery);
+            if (message.state != null && Object.hasOwnProperty.call(message, "state"))
+                writer.uint32(/* id 5, wireType 0 =*/40).int32(message.state);
+            if (message.velocity != null && Object.hasOwnProperty.call(message, "velocity"))
+                $root.zho.EntityVelocityVec.encode(message.velocity, writer.uint32(/* id 6, wireType 2 =*/50).fork()).ldelim();
+            if (message.capabilities != null && message.capabilities.length)
+                for (let i = 0; i < message.capabilities.length; ++i)
+                    writer.uint32(/* id 7, wireType 2 =*/58).string(message.capabilities[i]);
+            if (message.constraints != null && Object.hasOwnProperty.call(message, "constraints"))
+                $root.zho.EntityConstraints.encode(message.constraints, writer.uint32(/* id 8, wireType 2 =*/66).fork()).ldelim();
+            if (message.sensorStatus != null && Object.hasOwnProperty.call(message, "sensorStatus"))
+                for (let keys = Object.keys(message.sensorStatus), i = 0; i < keys.length; ++i)
+                    writer.uint32(/* id 9, wireType 2 =*/74).fork().uint32(/* id 1, wireType 2 =*/10).string(keys[i]).uint32(/* id 2, wireType 2 =*/18).string(message.sensorStatus[keys[i]]).ldelim();
+            if (message.lastUpdated != null && Object.hasOwnProperty.call(message, "lastUpdated"))
+                writer.uint32(/* id 10, wireType 0 =*/80).int64(message.lastUpdated);
+            return writer;
+        };
+
+        /**
+         * Encodes the specified EntityContext message, length delimited. Does not implicitly {@link zho.EntityContext.verify|verify} messages.
+         * @function encodeDelimited
+         * @memberof zho.EntityContext
+         * @static
+         * @param {zho.IEntityContext} message EntityContext message or plain object to encode
+         * @param {$protobuf.Writer} [writer] Writer to encode to
+         * @returns {$protobuf.Writer} Writer
+         */
+        EntityContext.encodeDelimited = function encodeDelimited(message, writer) {
+            return this.encode(message, writer).ldelim();
+        };
+
+        /**
+         * Decodes an EntityContext message from the specified reader or buffer.
+         * @function decode
+         * @memberof zho.EntityContext
+         * @static
+         * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+         * @param {number} [length] Message length if known beforehand
+         * @returns {zho.EntityContext} EntityContext
+         * @throws {Error} If the payload is not a reader or valid buffer
+         * @throws {$protobuf.util.ProtocolError} If required fields are missing
+         */
+        EntityContext.decode = function decode(reader, length, error) {
+            if (!(reader instanceof $Reader))
+                reader = $Reader.create(reader);
+            let end = length === undefined ? reader.len : reader.pos + length, message = new $root.zho.EntityContext(), key, value;
+            while (reader.pos < end) {
+                let tag = reader.uint32();
+                if (tag === error)
+                    break;
+                switch (tag >>> 3) {
+                case 1: {
+                        message.entityId = reader.string();
+                        break;
+                    }
+                case 2: {
+                        message.entityType = reader.string();
+                        break;
+                    }
+                case 3: {
+                        message.pose = $root.zho.EntityContext.Pose.decode(reader, reader.uint32());
+                        break;
+                    }
+                case 4: {
+                        message.battery = reader.float();
+                        break;
+                    }
+                case 5: {
+                        message.state = reader.int32();
+                        break;
+                    }
+                case 6: {
+                        message.velocity = $root.zho.EntityVelocityVec.decode(reader, reader.uint32());
+                        break;
+                    }
+                case 7: {
+                        if (!(message.capabilities && message.capabilities.length))
+                            message.capabilities = [];
+                        message.capabilities.push(reader.string());
+                        break;
+                    }
+                case 8: {
+                        message.constraints = $root.zho.EntityConstraints.decode(reader, reader.uint32());
+                        break;
+                    }
+                case 9: {
+                        if (message.sensorStatus === $util.emptyObject)
+                            message.sensorStatus = {};
+                        let end2 = reader.uint32() + reader.pos;
+                        key = "";
+                        value = "";
+                        while (reader.pos < end2) {
+                            let tag2 = reader.uint32();
+                            switch (tag2 >>> 3) {
+                            case 1:
+                                key = reader.string();
+                                break;
+                            case 2:
+                                value = reader.string();
+                                break;
+                            default:
+                                reader.skipType(tag2 & 7);
+                                break;
+                            }
+                        }
+                        message.sensorStatus[key] = value;
+                        break;
+                    }
+                case 10: {
+                        message.lastUpdated = reader.int64();
+                        break;
+                    }
+                default:
+                    reader.skipType(tag & 7);
+                    break;
+                }
+            }
+            return message;
+        };
+
+        /**
+         * Decodes an EntityContext message from the specified reader or buffer, length delimited.
+         * @function decodeDelimited
+         * @memberof zho.EntityContext
+         * @static
+         * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+         * @returns {zho.EntityContext} EntityContext
+         * @throws {Error} If the payload is not a reader or valid buffer
+         * @throws {$protobuf.util.ProtocolError} If required fields are missing
+         */
+        EntityContext.decodeDelimited = function decodeDelimited(reader) {
+            if (!(reader instanceof $Reader))
+                reader = new $Reader(reader);
+            return this.decode(reader, reader.uint32());
+        };
+
+        /**
+         * Verifies an EntityContext message.
+         * @function verify
+         * @memberof zho.EntityContext
+         * @static
+         * @param {Object.<string,*>} message Plain object to verify
+         * @returns {string|null} `null` if valid, otherwise the reason why it is not
+         */
+        EntityContext.verify = function verify(message) {
+            if (typeof message !== "object" || message === null)
+                return "object expected";
+            if (message.entityId != null && message.hasOwnProperty("entityId"))
+                if (!$util.isString(message.entityId))
+                    return "entityId: string expected";
+            if (message.entityType != null && message.hasOwnProperty("entityType"))
+                if (!$util.isString(message.entityType))
+                    return "entityType: string expected";
+            if (message.pose != null && message.hasOwnProperty("pose")) {
+                let error = $root.zho.EntityContext.Pose.verify(message.pose);
+                if (error)
+                    return "pose." + error;
+            }
+            if (message.battery != null && message.hasOwnProperty("battery"))
+                if (typeof message.battery !== "number")
+                    return "battery: number expected";
+            if (message.state != null && message.hasOwnProperty("state"))
+                switch (message.state) {
+                default:
+                    return "state: enum value expected";
+                case 0:
+                case 1:
+                case 2:
+                case 3:
+                    break;
+                }
+            if (message.velocity != null && message.hasOwnProperty("velocity")) {
+                let error = $root.zho.EntityVelocityVec.verify(message.velocity);
+                if (error)
+                    return "velocity." + error;
+            }
+            if (message.capabilities != null && message.hasOwnProperty("capabilities")) {
+                if (!Array.isArray(message.capabilities))
+                    return "capabilities: array expected";
+                for (let i = 0; i < message.capabilities.length; ++i)
+                    if (!$util.isString(message.capabilities[i]))
+                        return "capabilities: string[] expected";
+            }
+            if (message.constraints != null && message.hasOwnProperty("constraints")) {
+                let error = $root.zho.EntityConstraints.verify(message.constraints);
+                if (error)
+                    return "constraints." + error;
+            }
+            if (message.sensorStatus != null && message.hasOwnProperty("sensorStatus")) {
+                if (!$util.isObject(message.sensorStatus))
+                    return "sensorStatus: object expected";
+                let key = Object.keys(message.sensorStatus);
+                for (let i = 0; i < key.length; ++i)
+                    if (!$util.isString(message.sensorStatus[key[i]]))
+                        return "sensorStatus: string{k:string} expected";
+            }
+            if (message.lastUpdated != null && message.hasOwnProperty("lastUpdated"))
+                if (!$util.isInteger(message.lastUpdated) && !(message.lastUpdated && $util.isInteger(message.lastUpdated.low) && $util.isInteger(message.lastUpdated.high)))
+                    return "lastUpdated: integer|Long expected";
+            return null;
+        };
+
+        /**
+         * Creates an EntityContext message from a plain object. Also converts values to their respective internal types.
+         * @function fromObject
+         * @memberof zho.EntityContext
+         * @static
+         * @param {Object.<string,*>} object Plain object
+         * @returns {zho.EntityContext} EntityContext
+         */
+        EntityContext.fromObject = function fromObject(object) {
+            if (object instanceof $root.zho.EntityContext)
+                return object;
+            let message = new $root.zho.EntityContext();
+            if (object.entityId != null)
+                message.entityId = String(object.entityId);
+            if (object.entityType != null)
+                message.entityType = String(object.entityType);
+            if (object.pose != null) {
+                if (typeof object.pose !== "object")
+                    throw TypeError(".zho.EntityContext.pose: object expected");
+                message.pose = $root.zho.EntityContext.Pose.fromObject(object.pose);
+            }
+            if (object.battery != null)
+                message.battery = Number(object.battery);
+            switch (object.state) {
+            default:
+                if (typeof object.state === "number") {
+                    message.state = object.state;
+                    break;
+                }
+                break;
+            case "IDLE":
+            case 0:
+                message.state = 0;
+                break;
+            case "WORKING":
+            case 1:
+                message.state = 1;
+                break;
+            case "ERROR":
+            case 2:
+                message.state = 2;
+                break;
+            case "CHARGING":
+            case 3:
+                message.state = 3;
+                break;
+            }
+            if (object.velocity != null) {
+                if (typeof object.velocity !== "object")
+                    throw TypeError(".zho.EntityContext.velocity: object expected");
+                message.velocity = $root.zho.EntityVelocityVec.fromObject(object.velocity);
+            }
+            if (object.capabilities) {
+                if (!Array.isArray(object.capabilities))
+                    throw TypeError(".zho.EntityContext.capabilities: array expected");
+                message.capabilities = [];
+                for (let i = 0; i < object.capabilities.length; ++i)
+                    message.capabilities[i] = String(object.capabilities[i]);
+            }
+            if (object.constraints != null) {
+                if (typeof object.constraints !== "object")
+                    throw TypeError(".zho.EntityContext.constraints: object expected");
+                message.constraints = $root.zho.EntityConstraints.fromObject(object.constraints);
+            }
+            if (object.sensorStatus) {
+                if (typeof object.sensorStatus !== "object")
+                    throw TypeError(".zho.EntityContext.sensorStatus: object expected");
+                message.sensorStatus = {};
+                for (let keys = Object.keys(object.sensorStatus), i = 0; i < keys.length; ++i)
+                    message.sensorStatus[keys[i]] = String(object.sensorStatus[keys[i]]);
+            }
+            if (object.lastUpdated != null)
+                if ($util.Long)
+                    (message.lastUpdated = $util.Long.fromValue(object.lastUpdated)).unsigned = false;
+                else if (typeof object.lastUpdated === "string")
+                    message.lastUpdated = parseInt(object.lastUpdated, 10);
+                else if (typeof object.lastUpdated === "number")
+                    message.lastUpdated = object.lastUpdated;
+                else if (typeof object.lastUpdated === "object")
+                    message.lastUpdated = new $util.LongBits(object.lastUpdated.low >>> 0, object.lastUpdated.high >>> 0).toNumber();
+            return message;
+        };
+
+        /**
+         * Creates a plain object from an EntityContext message. Also converts values to other types if specified.
+         * @function toObject
+         * @memberof zho.EntityContext
+         * @static
+         * @param {zho.EntityContext} message EntityContext
+         * @param {$protobuf.IConversionOptions} [options] Conversion options
+         * @returns {Object.<string,*>} Plain object
+         */
+        EntityContext.toObject = function toObject(message, options) {
+            if (!options)
+                options = {};
+            let object = {};
+            if (options.arrays || options.defaults)
+                object.capabilities = [];
+            if (options.objects || options.defaults)
+                object.sensorStatus = {};
+            if (options.defaults) {
+                object.entityId = "";
+                object.entityType = "";
+                object.pose = null;
+                object.battery = 0;
+                object.state = options.enums === String ? "IDLE" : 0;
+                object.velocity = null;
+                object.constraints = null;
+                if ($util.Long) {
+                    let long = new $util.Long(0, 0, false);
+                    object.lastUpdated = options.longs === String ? long.toString() : options.longs === Number ? long.toNumber() : long;
+                } else
+                    object.lastUpdated = options.longs === String ? "0" : 0;
+            }
+            if (message.entityId != null && message.hasOwnProperty("entityId"))
+                object.entityId = message.entityId;
+            if (message.entityType != null && message.hasOwnProperty("entityType"))
+                object.entityType = message.entityType;
+            if (message.pose != null && message.hasOwnProperty("pose"))
+                object.pose = $root.zho.EntityContext.Pose.toObject(message.pose, options);
+            if (message.battery != null && message.hasOwnProperty("battery"))
+                object.battery = options.json && !isFinite(message.battery) ? String(message.battery) : message.battery;
+            if (message.state != null && message.hasOwnProperty("state"))
+                object.state = options.enums === String ? $root.zho.EntityContext.EntityState[message.state] === undefined ? message.state : $root.zho.EntityContext.EntityState[message.state] : message.state;
+            if (message.velocity != null && message.hasOwnProperty("velocity"))
+                object.velocity = $root.zho.EntityVelocityVec.toObject(message.velocity, options);
+            if (message.capabilities && message.capabilities.length) {
+                object.capabilities = [];
+                for (let j = 0; j < message.capabilities.length; ++j)
+                    object.capabilities[j] = message.capabilities[j];
+            }
+            if (message.constraints != null && message.hasOwnProperty("constraints"))
+                object.constraints = $root.zho.EntityConstraints.toObject(message.constraints, options);
+            let keys2;
+            if (message.sensorStatus && (keys2 = Object.keys(message.sensorStatus)).length) {
+                object.sensorStatus = {};
+                for (let j = 0; j < keys2.length; ++j)
+                    object.sensorStatus[keys2[j]] = message.sensorStatus[keys2[j]];
+            }
+            if (message.lastUpdated != null && message.hasOwnProperty("lastUpdated"))
+                if (typeof message.lastUpdated === "number")
+                    object.lastUpdated = options.longs === String ? String(message.lastUpdated) : message.lastUpdated;
+                else
+                    object.lastUpdated = options.longs === String ? $util.Long.prototype.toString.call(message.lastUpdated) : options.longs === Number ? new $util.LongBits(message.lastUpdated.low >>> 0, message.lastUpdated.high >>> 0).toNumber() : message.lastUpdated;
+            return object;
+        };
+
+        /**
+         * Converts this EntityContext to JSON.
+         * @function toJSON
+         * @memberof zho.EntityContext
+         * @instance
+         * @returns {Object.<string,*>} JSON object
+         */
+        EntityContext.prototype.toJSON = function toJSON() {
+            return this.constructor.toObject(this, $protobuf.util.toJSONOptions);
+        };
+
+        /**
+         * Gets the default type url for EntityContext
+         * @function getTypeUrl
+         * @memberof zho.EntityContext
+         * @static
+         * @param {string} [typeUrlPrefix] your custom typeUrlPrefix(default "type.googleapis.com")
+         * @returns {string} The default type url
+         */
+        EntityContext.getTypeUrl = function getTypeUrl(typeUrlPrefix) {
+            if (typeUrlPrefix === undefined) {
+                typeUrlPrefix = "type.googleapis.com";
+            }
+            return typeUrlPrefix + "/zho.EntityContext";
+        };
+
+        EntityContext.Pose = (function() {
+
+            /**
+             * Properties of a Pose.
+             * @memberof zho.EntityContext
+             * @interface IPose
+             * @property {number|null} [x] Pose x
+             * @property {number|null} [y] Pose y
+             * @property {number|null} [z] Pose z
+             * @property {number|null} [yaw] Pose yaw
+             */
+
+            /**
+             * Constructs a new Pose.
+             * @memberof zho.EntityContext
+             * @classdesc Represents a Pose.
+             * @implements IPose
+             * @constructor
+             * @param {zho.EntityContext.IPose=} [properties] Properties to set
+             */
+            function Pose(properties) {
+                if (properties)
+                    for (let keys = Object.keys(properties), i = 0; i < keys.length; ++i)
+                        if (properties[keys[i]] != null)
+                            this[keys[i]] = properties[keys[i]];
+            }
+
+            /**
+             * Pose x.
+             * @member {number} x
+             * @memberof zho.EntityContext.Pose
+             * @instance
+             */
+            Pose.prototype.x = 0;
+
+            /**
+             * Pose y.
+             * @member {number} y
+             * @memberof zho.EntityContext.Pose
+             * @instance
+             */
+            Pose.prototype.y = 0;
+
+            /**
+             * Pose z.
+             * @member {number} z
+             * @memberof zho.EntityContext.Pose
+             * @instance
+             */
+            Pose.prototype.z = 0;
+
+            /**
+             * Pose yaw.
+             * @member {number} yaw
+             * @memberof zho.EntityContext.Pose
+             * @instance
+             */
+            Pose.prototype.yaw = 0;
+
+            /**
+             * Creates a new Pose instance using the specified properties.
+             * @function create
+             * @memberof zho.EntityContext.Pose
+             * @static
+             * @param {zho.EntityContext.IPose=} [properties] Properties to set
+             * @returns {zho.EntityContext.Pose} Pose instance
+             */
+            Pose.create = function create(properties) {
+                return new Pose(properties);
+            };
+
+            /**
+             * Encodes the specified Pose message. Does not implicitly {@link zho.EntityContext.Pose.verify|verify} messages.
+             * @function encode
+             * @memberof zho.EntityContext.Pose
+             * @static
+             * @param {zho.EntityContext.IPose} message Pose message or plain object to encode
+             * @param {$protobuf.Writer} [writer] Writer to encode to
+             * @returns {$protobuf.Writer} Writer
+             */
+            Pose.encode = function encode(message, writer) {
+                if (!writer)
+                    writer = $Writer.create();
+                if (message.x != null && Object.hasOwnProperty.call(message, "x"))
+                    writer.uint32(/* id 1, wireType 1 =*/9).double(message.x);
+                if (message.y != null && Object.hasOwnProperty.call(message, "y"))
+                    writer.uint32(/* id 2, wireType 1 =*/17).double(message.y);
+                if (message.z != null && Object.hasOwnProperty.call(message, "z"))
+                    writer.uint32(/* id 3, wireType 1 =*/25).double(message.z);
+                if (message.yaw != null && Object.hasOwnProperty.call(message, "yaw"))
+                    writer.uint32(/* id 4, wireType 5 =*/37).float(message.yaw);
+                return writer;
+            };
+
+            /**
+             * Encodes the specified Pose message, length delimited. Does not implicitly {@link zho.EntityContext.Pose.verify|verify} messages.
+             * @function encodeDelimited
+             * @memberof zho.EntityContext.Pose
+             * @static
+             * @param {zho.EntityContext.IPose} message Pose message or plain object to encode
+             * @param {$protobuf.Writer} [writer] Writer to encode to
+             * @returns {$protobuf.Writer} Writer
+             */
+            Pose.encodeDelimited = function encodeDelimited(message, writer) {
+                return this.encode(message, writer).ldelim();
+            };
+
+            /**
+             * Decodes a Pose message from the specified reader or buffer.
+             * @function decode
+             * @memberof zho.EntityContext.Pose
+             * @static
+             * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+             * @param {number} [length] Message length if known beforehand
+             * @returns {zho.EntityContext.Pose} Pose
+             * @throws {Error} If the payload is not a reader or valid buffer
+             * @throws {$protobuf.util.ProtocolError} If required fields are missing
+             */
+            Pose.decode = function decode(reader, length, error) {
+                if (!(reader instanceof $Reader))
+                    reader = $Reader.create(reader);
+                let end = length === undefined ? reader.len : reader.pos + length, message = new $root.zho.EntityContext.Pose();
+                while (reader.pos < end) {
+                    let tag = reader.uint32();
+                    if (tag === error)
+                        break;
+                    switch (tag >>> 3) {
+                    case 1: {
+                            message.x = reader.double();
+                            break;
+                        }
+                    case 2: {
+                            message.y = reader.double();
+                            break;
+                        }
+                    case 3: {
+                            message.z = reader.double();
+                            break;
+                        }
+                    case 4: {
+                            message.yaw = reader.float();
+                            break;
+                        }
+                    default:
+                        reader.skipType(tag & 7);
+                        break;
+                    }
+                }
+                return message;
+            };
+
+            /**
+             * Decodes a Pose message from the specified reader or buffer, length delimited.
+             * @function decodeDelimited
+             * @memberof zho.EntityContext.Pose
+             * @static
+             * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+             * @returns {zho.EntityContext.Pose} Pose
+             * @throws {Error} If the payload is not a reader or valid buffer
+             * @throws {$protobuf.util.ProtocolError} If required fields are missing
+             */
+            Pose.decodeDelimited = function decodeDelimited(reader) {
+                if (!(reader instanceof $Reader))
+                    reader = new $Reader(reader);
+                return this.decode(reader, reader.uint32());
+            };
+
+            /**
+             * Verifies a Pose message.
+             * @function verify
+             * @memberof zho.EntityContext.Pose
+             * @static
+             * @param {Object.<string,*>} message Plain object to verify
+             * @returns {string|null} `null` if valid, otherwise the reason why it is not
+             */
+            Pose.verify = function verify(message) {
+                if (typeof message !== "object" || message === null)
+                    return "object expected";
+                if (message.x != null && message.hasOwnProperty("x"))
+                    if (typeof message.x !== "number")
+                        return "x: number expected";
+                if (message.y != null && message.hasOwnProperty("y"))
+                    if (typeof message.y !== "number")
+                        return "y: number expected";
+                if (message.z != null && message.hasOwnProperty("z"))
+                    if (typeof message.z !== "number")
+                        return "z: number expected";
+                if (message.yaw != null && message.hasOwnProperty("yaw"))
+                    if (typeof message.yaw !== "number")
+                        return "yaw: number expected";
+                return null;
+            };
+
+            /**
+             * Creates a Pose message from a plain object. Also converts values to their respective internal types.
+             * @function fromObject
+             * @memberof zho.EntityContext.Pose
+             * @static
+             * @param {Object.<string,*>} object Plain object
+             * @returns {zho.EntityContext.Pose} Pose
+             */
+            Pose.fromObject = function fromObject(object) {
+                if (object instanceof $root.zho.EntityContext.Pose)
+                    return object;
+                let message = new $root.zho.EntityContext.Pose();
+                if (object.x != null)
+                    message.x = Number(object.x);
+                if (object.y != null)
+                    message.y = Number(object.y);
+                if (object.z != null)
+                    message.z = Number(object.z);
+                if (object.yaw != null)
+                    message.yaw = Number(object.yaw);
+                return message;
+            };
+
+            /**
+             * Creates a plain object from a Pose message. Also converts values to other types if specified.
+             * @function toObject
+             * @memberof zho.EntityContext.Pose
+             * @static
+             * @param {zho.EntityContext.Pose} message Pose
+             * @param {$protobuf.IConversionOptions} [options] Conversion options
+             * @returns {Object.<string,*>} Plain object
+             */
+            Pose.toObject = function toObject(message, options) {
+                if (!options)
+                    options = {};
+                let object = {};
+                if (options.defaults) {
+                    object.x = 0;
+                    object.y = 0;
+                    object.z = 0;
+                    object.yaw = 0;
+                }
+                if (message.x != null && message.hasOwnProperty("x"))
+                    object.x = options.json && !isFinite(message.x) ? String(message.x) : message.x;
+                if (message.y != null && message.hasOwnProperty("y"))
+                    object.y = options.json && !isFinite(message.y) ? String(message.y) : message.y;
+                if (message.z != null && message.hasOwnProperty("z"))
+                    object.z = options.json && !isFinite(message.z) ? String(message.z) : message.z;
+                if (message.yaw != null && message.hasOwnProperty("yaw"))
+                    object.yaw = options.json && !isFinite(message.yaw) ? String(message.yaw) : message.yaw;
+                return object;
+            };
+
+            /**
+             * Converts this Pose to JSON.
+             * @function toJSON
+             * @memberof zho.EntityContext.Pose
+             * @instance
+             * @returns {Object.<string,*>} JSON object
+             */
+            Pose.prototype.toJSON = function toJSON() {
+                return this.constructor.toObject(this, $protobuf.util.toJSONOptions);
+            };
+
+            /**
+             * Gets the default type url for Pose
+             * @function getTypeUrl
+             * @memberof zho.EntityContext.Pose
+             * @static
+             * @param {string} [typeUrlPrefix] your custom typeUrlPrefix(default "type.googleapis.com")
+             * @returns {string} The default type url
+             */
+            Pose.getTypeUrl = function getTypeUrl(typeUrlPrefix) {
+                if (typeUrlPrefix === undefined) {
+                    typeUrlPrefix = "type.googleapis.com";
+                }
+                return typeUrlPrefix + "/zho.EntityContext.Pose";
+            };
+
+            return Pose;
+        })();
+
+        /**
+         * EntityState enum.
+         * @name zho.EntityContext.EntityState
+         * @enum {number}
+         * @property {number} IDLE=0 IDLE value
+         * @property {number} WORKING=1 WORKING value
+         * @property {number} ERROR=2 ERROR value
+         * @property {number} CHARGING=3 CHARGING value
+         */
+        EntityContext.EntityState = (function() {
+            const valuesById = {}, values = Object.create(valuesById);
+            values[valuesById[0] = "IDLE"] = 0;
+            values[valuesById[1] = "WORKING"] = 1;
+            values[valuesById[2] = "ERROR"] = 2;
+            values[valuesById[3] = "CHARGING"] = 3;
+            return values;
+        })();
+
+        return EntityContext;
+    })();
+
+    zho.AtomicAction = (function() {
+
+        /**
+         * Properties of an AtomicAction.
+         * @memberof zho
+         * @interface IAtomicAction
+         * @property {number|null} [seq] AtomicAction seq
+         * @property {string|null} [type] AtomicAction type
+         * @property {string|null} [targetEntity] AtomicAction targetEntity
+         * @property {Object.<string,string>|null} [params] AtomicAction params
+         * @property {number|Long|null} [expectedDuration] AtomicAction expectedDuration
+         * @property {Array.<string>|null} [preconditions] AtomicAction preconditions
+         * @property {Array.<string>|null} [postconditions] AtomicAction postconditions
+         */
+
+        /**
+         * Constructs a new AtomicAction.
+         * @memberof zho
+         * @classdesc Represents an AtomicAction.
+         * @implements IAtomicAction
+         * @constructor
+         * @param {zho.IAtomicAction=} [properties] Properties to set
+         */
+        function AtomicAction(properties) {
+            this.params = {};
+            this.preconditions = [];
+            this.postconditions = [];
+            if (properties)
+                for (let keys = Object.keys(properties), i = 0; i < keys.length; ++i)
+                    if (properties[keys[i]] != null)
+                        this[keys[i]] = properties[keys[i]];
+        }
+
+        /**
+         * AtomicAction seq.
+         * @member {number} seq
+         * @memberof zho.AtomicAction
+         * @instance
+         */
+        AtomicAction.prototype.seq = 0;
+
+        /**
+         * AtomicAction type.
+         * @member {string} type
+         * @memberof zho.AtomicAction
+         * @instance
+         */
+        AtomicAction.prototype.type = "";
+
+        /**
+         * AtomicAction targetEntity.
+         * @member {string} targetEntity
+         * @memberof zho.AtomicAction
+         * @instance
+         */
+        AtomicAction.prototype.targetEntity = "";
+
+        /**
+         * AtomicAction params.
+         * @member {Object.<string,string>} params
+         * @memberof zho.AtomicAction
+         * @instance
+         */
+        AtomicAction.prototype.params = $util.emptyObject;
+
+        /**
+         * AtomicAction expectedDuration.
+         * @member {number|Long} expectedDuration
+         * @memberof zho.AtomicAction
+         * @instance
+         */
+        AtomicAction.prototype.expectedDuration = $util.Long ? $util.Long.fromBits(0,0,false) : 0;
+
+        /**
+         * AtomicAction preconditions.
+         * @member {Array.<string>} preconditions
+         * @memberof zho.AtomicAction
+         * @instance
+         */
+        AtomicAction.prototype.preconditions = $util.emptyArray;
+
+        /**
+         * AtomicAction postconditions.
+         * @member {Array.<string>} postconditions
+         * @memberof zho.AtomicAction
+         * @instance
+         */
+        AtomicAction.prototype.postconditions = $util.emptyArray;
+
+        /**
+         * Creates a new AtomicAction instance using the specified properties.
+         * @function create
+         * @memberof zho.AtomicAction
+         * @static
+         * @param {zho.IAtomicAction=} [properties] Properties to set
+         * @returns {zho.AtomicAction} AtomicAction instance
+         */
+        AtomicAction.create = function create(properties) {
+            return new AtomicAction(properties);
+        };
+
+        /**
+         * Encodes the specified AtomicAction message. Does not implicitly {@link zho.AtomicAction.verify|verify} messages.
+         * @function encode
+         * @memberof zho.AtomicAction
+         * @static
+         * @param {zho.IAtomicAction} message AtomicAction message or plain object to encode
+         * @param {$protobuf.Writer} [writer] Writer to encode to
+         * @returns {$protobuf.Writer} Writer
+         */
+        AtomicAction.encode = function encode(message, writer) {
+            if (!writer)
+                writer = $Writer.create();
+            if (message.seq != null && Object.hasOwnProperty.call(message, "seq"))
+                writer.uint32(/* id 1, wireType 0 =*/8).int32(message.seq);
+            if (message.type != null && Object.hasOwnProperty.call(message, "type"))
+                writer.uint32(/* id 2, wireType 2 =*/18).string(message.type);
+            if (message.targetEntity != null && Object.hasOwnProperty.call(message, "targetEntity"))
+                writer.uint32(/* id 3, wireType 2 =*/26).string(message.targetEntity);
+            if (message.params != null && Object.hasOwnProperty.call(message, "params"))
+                for (let keys = Object.keys(message.params), i = 0; i < keys.length; ++i)
+                    writer.uint32(/* id 4, wireType 2 =*/34).fork().uint32(/* id 1, wireType 2 =*/10).string(keys[i]).uint32(/* id 2, wireType 2 =*/18).string(message.params[keys[i]]).ldelim();
+            if (message.expectedDuration != null && Object.hasOwnProperty.call(message, "expectedDuration"))
+                writer.uint32(/* id 5, wireType 0 =*/40).int64(message.expectedDuration);
+            if (message.preconditions != null && message.preconditions.length)
+                for (let i = 0; i < message.preconditions.length; ++i)
+                    writer.uint32(/* id 6, wireType 2 =*/50).string(message.preconditions[i]);
+            if (message.postconditions != null && message.postconditions.length)
+                for (let i = 0; i < message.postconditions.length; ++i)
+                    writer.uint32(/* id 7, wireType 2 =*/58).string(message.postconditions[i]);
+            return writer;
+        };
+
+        /**
+         * Encodes the specified AtomicAction message, length delimited. Does not implicitly {@link zho.AtomicAction.verify|verify} messages.
+         * @function encodeDelimited
+         * @memberof zho.AtomicAction
+         * @static
+         * @param {zho.IAtomicAction} message AtomicAction message or plain object to encode
+         * @param {$protobuf.Writer} [writer] Writer to encode to
+         * @returns {$protobuf.Writer} Writer
+         */
+        AtomicAction.encodeDelimited = function encodeDelimited(message, writer) {
+            return this.encode(message, writer).ldelim();
+        };
+
+        /**
+         * Decodes an AtomicAction message from the specified reader or buffer.
+         * @function decode
+         * @memberof zho.AtomicAction
+         * @static
+         * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+         * @param {number} [length] Message length if known beforehand
+         * @returns {zho.AtomicAction} AtomicAction
+         * @throws {Error} If the payload is not a reader or valid buffer
+         * @throws {$protobuf.util.ProtocolError} If required fields are missing
+         */
+        AtomicAction.decode = function decode(reader, length, error) {
+            if (!(reader instanceof $Reader))
+                reader = $Reader.create(reader);
+            let end = length === undefined ? reader.len : reader.pos + length, message = new $root.zho.AtomicAction(), key, value;
+            while (reader.pos < end) {
+                let tag = reader.uint32();
+                if (tag === error)
+                    break;
+                switch (tag >>> 3) {
+                case 1: {
+                        message.seq = reader.int32();
+                        break;
+                    }
+                case 2: {
+                        message.type = reader.string();
+                        break;
+                    }
+                case 3: {
+                        message.targetEntity = reader.string();
+                        break;
+                    }
+                case 4: {
+                        if (message.params === $util.emptyObject)
+                            message.params = {};
+                        let end2 = reader.uint32() + reader.pos;
+                        key = "";
+                        value = "";
+                        while (reader.pos < end2) {
+                            let tag2 = reader.uint32();
+                            switch (tag2 >>> 3) {
+                            case 1:
+                                key = reader.string();
+                                break;
+                            case 2:
+                                value = reader.string();
+                                break;
+                            default:
+                                reader.skipType(tag2 & 7);
+                                break;
+                            }
+                        }
+                        message.params[key] = value;
+                        break;
+                    }
+                case 5: {
+                        message.expectedDuration = reader.int64();
+                        break;
+                    }
+                case 6: {
+                        if (!(message.preconditions && message.preconditions.length))
+                            message.preconditions = [];
+                        message.preconditions.push(reader.string());
+                        break;
+                    }
+                case 7: {
+                        if (!(message.postconditions && message.postconditions.length))
+                            message.postconditions = [];
+                        message.postconditions.push(reader.string());
+                        break;
+                    }
+                default:
+                    reader.skipType(tag & 7);
+                    break;
+                }
+            }
+            return message;
+        };
+
+        /**
+         * Decodes an AtomicAction message from the specified reader or buffer, length delimited.
+         * @function decodeDelimited
+         * @memberof zho.AtomicAction
+         * @static
+         * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+         * @returns {zho.AtomicAction} AtomicAction
+         * @throws {Error} If the payload is not a reader or valid buffer
+         * @throws {$protobuf.util.ProtocolError} If required fields are missing
+         */
+        AtomicAction.decodeDelimited = function decodeDelimited(reader) {
+            if (!(reader instanceof $Reader))
+                reader = new $Reader(reader);
+            return this.decode(reader, reader.uint32());
+        };
+
+        /**
+         * Verifies an AtomicAction message.
+         * @function verify
+         * @memberof zho.AtomicAction
+         * @static
+         * @param {Object.<string,*>} message Plain object to verify
+         * @returns {string|null} `null` if valid, otherwise the reason why it is not
+         */
+        AtomicAction.verify = function verify(message) {
+            if (typeof message !== "object" || message === null)
+                return "object expected";
+            if (message.seq != null && message.hasOwnProperty("seq"))
+                if (!$util.isInteger(message.seq))
+                    return "seq: integer expected";
+            if (message.type != null && message.hasOwnProperty("type"))
+                if (!$util.isString(message.type))
+                    return "type: string expected";
+            if (message.targetEntity != null && message.hasOwnProperty("targetEntity"))
+                if (!$util.isString(message.targetEntity))
+                    return "targetEntity: string expected";
+            if (message.params != null && message.hasOwnProperty("params")) {
+                if (!$util.isObject(message.params))
+                    return "params: object expected";
+                let key = Object.keys(message.params);
+                for (let i = 0; i < key.length; ++i)
+                    if (!$util.isString(message.params[key[i]]))
+                        return "params: string{k:string} expected";
+            }
+            if (message.expectedDuration != null && message.hasOwnProperty("expectedDuration"))
+                if (!$util.isInteger(message.expectedDuration) && !(message.expectedDuration && $util.isInteger(message.expectedDuration.low) && $util.isInteger(message.expectedDuration.high)))
+                    return "expectedDuration: integer|Long expected";
+            if (message.preconditions != null && message.hasOwnProperty("preconditions")) {
+                if (!Array.isArray(message.preconditions))
+                    return "preconditions: array expected";
+                for (let i = 0; i < message.preconditions.length; ++i)
+                    if (!$util.isString(message.preconditions[i]))
+                        return "preconditions: string[] expected";
+            }
+            if (message.postconditions != null && message.hasOwnProperty("postconditions")) {
+                if (!Array.isArray(message.postconditions))
+                    return "postconditions: array expected";
+                for (let i = 0; i < message.postconditions.length; ++i)
+                    if (!$util.isString(message.postconditions[i]))
+                        return "postconditions: string[] expected";
+            }
+            return null;
+        };
+
+        /**
+         * Creates an AtomicAction message from a plain object. Also converts values to their respective internal types.
+         * @function fromObject
+         * @memberof zho.AtomicAction
+         * @static
+         * @param {Object.<string,*>} object Plain object
+         * @returns {zho.AtomicAction} AtomicAction
+         */
+        AtomicAction.fromObject = function fromObject(object) {
+            if (object instanceof $root.zho.AtomicAction)
+                return object;
+            let message = new $root.zho.AtomicAction();
+            if (object.seq != null)
+                message.seq = object.seq | 0;
+            if (object.type != null)
+                message.type = String(object.type);
+            if (object.targetEntity != null)
+                message.targetEntity = String(object.targetEntity);
+            if (object.params) {
+                if (typeof object.params !== "object")
+                    throw TypeError(".zho.AtomicAction.params: object expected");
+                message.params = {};
+                for (let keys = Object.keys(object.params), i = 0; i < keys.length; ++i)
+                    message.params[keys[i]] = String(object.params[keys[i]]);
+            }
+            if (object.expectedDuration != null)
+                if ($util.Long)
+                    (message.expectedDuration = $util.Long.fromValue(object.expectedDuration)).unsigned = false;
+                else if (typeof object.expectedDuration === "string")
+                    message.expectedDuration = parseInt(object.expectedDuration, 10);
+                else if (typeof object.expectedDuration === "number")
+                    message.expectedDuration = object.expectedDuration;
+                else if (typeof object.expectedDuration === "object")
+                    message.expectedDuration = new $util.LongBits(object.expectedDuration.low >>> 0, object.expectedDuration.high >>> 0).toNumber();
+            if (object.preconditions) {
+                if (!Array.isArray(object.preconditions))
+                    throw TypeError(".zho.AtomicAction.preconditions: array expected");
+                message.preconditions = [];
+                for (let i = 0; i < object.preconditions.length; ++i)
+                    message.preconditions[i] = String(object.preconditions[i]);
+            }
+            if (object.postconditions) {
+                if (!Array.isArray(object.postconditions))
+                    throw TypeError(".zho.AtomicAction.postconditions: array expected");
+                message.postconditions = [];
+                for (let i = 0; i < object.postconditions.length; ++i)
+                    message.postconditions[i] = String(object.postconditions[i]);
+            }
+            return message;
+        };
+
+        /**
+         * Creates a plain object from an AtomicAction message. Also converts values to other types if specified.
+         * @function toObject
+         * @memberof zho.AtomicAction
+         * @static
+         * @param {zho.AtomicAction} message AtomicAction
+         * @param {$protobuf.IConversionOptions} [options] Conversion options
+         * @returns {Object.<string,*>} Plain object
+         */
+        AtomicAction.toObject = function toObject(message, options) {
+            if (!options)
+                options = {};
+            let object = {};
+            if (options.arrays || options.defaults) {
+                object.preconditions = [];
+                object.postconditions = [];
+            }
+            if (options.objects || options.defaults)
+                object.params = {};
+            if (options.defaults) {
+                object.seq = 0;
+                object.type = "";
+                object.targetEntity = "";
+                if ($util.Long) {
+                    let long = new $util.Long(0, 0, false);
+                    object.expectedDuration = options.longs === String ? long.toString() : options.longs === Number ? long.toNumber() : long;
+                } else
+                    object.expectedDuration = options.longs === String ? "0" : 0;
+            }
+            if (message.seq != null && message.hasOwnProperty("seq"))
+                object.seq = message.seq;
+            if (message.type != null && message.hasOwnProperty("type"))
+                object.type = message.type;
+            if (message.targetEntity != null && message.hasOwnProperty("targetEntity"))
+                object.targetEntity = message.targetEntity;
+            let keys2;
+            if (message.params && (keys2 = Object.keys(message.params)).length) {
+                object.params = {};
+                for (let j = 0; j < keys2.length; ++j)
+                    object.params[keys2[j]] = message.params[keys2[j]];
+            }
+            if (message.expectedDuration != null && message.hasOwnProperty("expectedDuration"))
+                if (typeof message.expectedDuration === "number")
+                    object.expectedDuration = options.longs === String ? String(message.expectedDuration) : message.expectedDuration;
+                else
+                    object.expectedDuration = options.longs === String ? $util.Long.prototype.toString.call(message.expectedDuration) : options.longs === Number ? new $util.LongBits(message.expectedDuration.low >>> 0, message.expectedDuration.high >>> 0).toNumber() : message.expectedDuration;
+            if (message.preconditions && message.preconditions.length) {
+                object.preconditions = [];
+                for (let j = 0; j < message.preconditions.length; ++j)
+                    object.preconditions[j] = message.preconditions[j];
+            }
+            if (message.postconditions && message.postconditions.length) {
+                object.postconditions = [];
+                for (let j = 0; j < message.postconditions.length; ++j)
+                    object.postconditions[j] = message.postconditions[j];
+            }
+            return object;
+        };
+
+        /**
+         * Converts this AtomicAction to JSON.
+         * @function toJSON
+         * @memberof zho.AtomicAction
+         * @instance
+         * @returns {Object.<string,*>} JSON object
+         */
+        AtomicAction.prototype.toJSON = function toJSON() {
+            return this.constructor.toObject(this, $protobuf.util.toJSONOptions);
+        };
+
+        /**
+         * Gets the default type url for AtomicAction
+         * @function getTypeUrl
+         * @memberof zho.AtomicAction
+         * @static
+         * @param {string} [typeUrlPrefix] your custom typeUrlPrefix(default "type.googleapis.com")
+         * @returns {string} The default type url
+         */
+        AtomicAction.getTypeUrl = function getTypeUrl(typeUrlPrefix) {
+            if (typeUrlPrefix === undefined) {
+                typeUrlPrefix = "type.googleapis.com";
+            }
+            return typeUrlPrefix + "/zho.AtomicAction";
+        };
+
+        return AtomicAction;
+    })();
+
+    zho.ConstraintCheck = (function() {
+
+        /**
+         * Properties of a ConstraintCheck.
+         * @memberof zho
+         * @interface IConstraintCheck
+         * @property {string|null} [name] ConstraintCheck name
+         * @property {boolean|null} [passed] ConstraintCheck passed
+         * @property {string|null} [message] ConstraintCheck message
+         * @property {zho.ConstraintCheck.Severity|null} [severity] ConstraintCheck severity
+         */
+
+        /**
+         * Constructs a new ConstraintCheck.
+         * @memberof zho
+         * @classdesc Represents a ConstraintCheck.
+         * @implements IConstraintCheck
+         * @constructor
+         * @param {zho.IConstraintCheck=} [properties] Properties to set
+         */
+        function ConstraintCheck(properties) {
+            if (properties)
+                for (let keys = Object.keys(properties), i = 0; i < keys.length; ++i)
+                    if (properties[keys[i]] != null)
+                        this[keys[i]] = properties[keys[i]];
+        }
+
+        /**
+         * ConstraintCheck name.
+         * @member {string} name
+         * @memberof zho.ConstraintCheck
+         * @instance
+         */
+        ConstraintCheck.prototype.name = "";
+
+        /**
+         * ConstraintCheck passed.
+         * @member {boolean} passed
+         * @memberof zho.ConstraintCheck
+         * @instance
+         */
+        ConstraintCheck.prototype.passed = false;
+
+        /**
+         * ConstraintCheck message.
+         * @member {string} message
+         * @memberof zho.ConstraintCheck
+         * @instance
+         */
+        ConstraintCheck.prototype.message = "";
+
+        /**
+         * ConstraintCheck severity.
+         * @member {zho.ConstraintCheck.Severity} severity
+         * @memberof zho.ConstraintCheck
+         * @instance
+         */
+        ConstraintCheck.prototype.severity = 0;
+
+        /**
+         * Creates a new ConstraintCheck instance using the specified properties.
+         * @function create
+         * @memberof zho.ConstraintCheck
+         * @static
+         * @param {zho.IConstraintCheck=} [properties] Properties to set
+         * @returns {zho.ConstraintCheck} ConstraintCheck instance
+         */
+        ConstraintCheck.create = function create(properties) {
+            return new ConstraintCheck(properties);
+        };
+
+        /**
+         * Encodes the specified ConstraintCheck message. Does not implicitly {@link zho.ConstraintCheck.verify|verify} messages.
+         * @function encode
+         * @memberof zho.ConstraintCheck
+         * @static
+         * @param {zho.IConstraintCheck} message ConstraintCheck message or plain object to encode
+         * @param {$protobuf.Writer} [writer] Writer to encode to
+         * @returns {$protobuf.Writer} Writer
+         */
+        ConstraintCheck.encode = function encode(message, writer) {
+            if (!writer)
+                writer = $Writer.create();
+            if (message.name != null && Object.hasOwnProperty.call(message, "name"))
+                writer.uint32(/* id 1, wireType 2 =*/10).string(message.name);
+            if (message.passed != null && Object.hasOwnProperty.call(message, "passed"))
+                writer.uint32(/* id 2, wireType 0 =*/16).bool(message.passed);
+            if (message.message != null && Object.hasOwnProperty.call(message, "message"))
+                writer.uint32(/* id 3, wireType 2 =*/26).string(message.message);
+            if (message.severity != null && Object.hasOwnProperty.call(message, "severity"))
+                writer.uint32(/* id 4, wireType 0 =*/32).int32(message.severity);
+            return writer;
+        };
+
+        /**
+         * Encodes the specified ConstraintCheck message, length delimited. Does not implicitly {@link zho.ConstraintCheck.verify|verify} messages.
+         * @function encodeDelimited
+         * @memberof zho.ConstraintCheck
+         * @static
+         * @param {zho.IConstraintCheck} message ConstraintCheck message or plain object to encode
+         * @param {$protobuf.Writer} [writer] Writer to encode to
+         * @returns {$protobuf.Writer} Writer
+         */
+        ConstraintCheck.encodeDelimited = function encodeDelimited(message, writer) {
+            return this.encode(message, writer).ldelim();
+        };
+
+        /**
+         * Decodes a ConstraintCheck message from the specified reader or buffer.
+         * @function decode
+         * @memberof zho.ConstraintCheck
+         * @static
+         * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+         * @param {number} [length] Message length if known beforehand
+         * @returns {zho.ConstraintCheck} ConstraintCheck
+         * @throws {Error} If the payload is not a reader or valid buffer
+         * @throws {$protobuf.util.ProtocolError} If required fields are missing
+         */
+        ConstraintCheck.decode = function decode(reader, length, error) {
+            if (!(reader instanceof $Reader))
+                reader = $Reader.create(reader);
+            let end = length === undefined ? reader.len : reader.pos + length, message = new $root.zho.ConstraintCheck();
+            while (reader.pos < end) {
+                let tag = reader.uint32();
+                if (tag === error)
+                    break;
+                switch (tag >>> 3) {
+                case 1: {
+                        message.name = reader.string();
+                        break;
+                    }
+                case 2: {
+                        message.passed = reader.bool();
+                        break;
+                    }
+                case 3: {
+                        message.message = reader.string();
+                        break;
+                    }
+                case 4: {
+                        message.severity = reader.int32();
+                        break;
+                    }
+                default:
+                    reader.skipType(tag & 7);
+                    break;
+                }
+            }
+            return message;
+        };
+
+        /**
+         * Decodes a ConstraintCheck message from the specified reader or buffer, length delimited.
+         * @function decodeDelimited
+         * @memberof zho.ConstraintCheck
+         * @static
+         * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+         * @returns {zho.ConstraintCheck} ConstraintCheck
+         * @throws {Error} If the payload is not a reader or valid buffer
+         * @throws {$protobuf.util.ProtocolError} If required fields are missing
+         */
+        ConstraintCheck.decodeDelimited = function decodeDelimited(reader) {
+            if (!(reader instanceof $Reader))
+                reader = new $Reader(reader);
+            return this.decode(reader, reader.uint32());
+        };
+
+        /**
+         * Verifies a ConstraintCheck message.
+         * @function verify
+         * @memberof zho.ConstraintCheck
+         * @static
+         * @param {Object.<string,*>} message Plain object to verify
+         * @returns {string|null} `null` if valid, otherwise the reason why it is not
+         */
+        ConstraintCheck.verify = function verify(message) {
+            if (typeof message !== "object" || message === null)
+                return "object expected";
+            if (message.name != null && message.hasOwnProperty("name"))
+                if (!$util.isString(message.name))
+                    return "name: string expected";
+            if (message.passed != null && message.hasOwnProperty("passed"))
+                if (typeof message.passed !== "boolean")
+                    return "passed: boolean expected";
+            if (message.message != null && message.hasOwnProperty("message"))
+                if (!$util.isString(message.message))
+                    return "message: string expected";
+            if (message.severity != null && message.hasOwnProperty("severity"))
+                switch (message.severity) {
+                default:
+                    return "severity: enum value expected";
+                case 0:
+                case 1:
+                case 2:
+                    break;
+                }
+            return null;
+        };
+
+        /**
+         * Creates a ConstraintCheck message from a plain object. Also converts values to their respective internal types.
+         * @function fromObject
+         * @memberof zho.ConstraintCheck
+         * @static
+         * @param {Object.<string,*>} object Plain object
+         * @returns {zho.ConstraintCheck} ConstraintCheck
+         */
+        ConstraintCheck.fromObject = function fromObject(object) {
+            if (object instanceof $root.zho.ConstraintCheck)
+                return object;
+            let message = new $root.zho.ConstraintCheck();
+            if (object.name != null)
+                message.name = String(object.name);
+            if (object.passed != null)
+                message.passed = Boolean(object.passed);
+            if (object.message != null)
+                message.message = String(object.message);
+            switch (object.severity) {
+            default:
+                if (typeof object.severity === "number") {
+                    message.severity = object.severity;
+                    break;
+                }
+                break;
+            case "INFO":
+            case 0:
+                message.severity = 0;
+                break;
+            case "WARNING":
+            case 1:
+                message.severity = 1;
+                break;
+            case "CRITICAL":
+            case 2:
+                message.severity = 2;
+                break;
+            }
+            return message;
+        };
+
+        /**
+         * Creates a plain object from a ConstraintCheck message. Also converts values to other types if specified.
+         * @function toObject
+         * @memberof zho.ConstraintCheck
+         * @static
+         * @param {zho.ConstraintCheck} message ConstraintCheck
+         * @param {$protobuf.IConversionOptions} [options] Conversion options
+         * @returns {Object.<string,*>} Plain object
+         */
+        ConstraintCheck.toObject = function toObject(message, options) {
+            if (!options)
+                options = {};
+            let object = {};
+            if (options.defaults) {
+                object.name = "";
+                object.passed = false;
+                object.message = "";
+                object.severity = options.enums === String ? "INFO" : 0;
+            }
+            if (message.name != null && message.hasOwnProperty("name"))
+                object.name = message.name;
+            if (message.passed != null && message.hasOwnProperty("passed"))
+                object.passed = message.passed;
+            if (message.message != null && message.hasOwnProperty("message"))
+                object.message = message.message;
+            if (message.severity != null && message.hasOwnProperty("severity"))
+                object.severity = options.enums === String ? $root.zho.ConstraintCheck.Severity[message.severity] === undefined ? message.severity : $root.zho.ConstraintCheck.Severity[message.severity] : message.severity;
+            return object;
+        };
+
+        /**
+         * Converts this ConstraintCheck to JSON.
+         * @function toJSON
+         * @memberof zho.ConstraintCheck
+         * @instance
+         * @returns {Object.<string,*>} JSON object
+         */
+        ConstraintCheck.prototype.toJSON = function toJSON() {
+            return this.constructor.toObject(this, $protobuf.util.toJSONOptions);
+        };
+
+        /**
+         * Gets the default type url for ConstraintCheck
+         * @function getTypeUrl
+         * @memberof zho.ConstraintCheck
+         * @static
+         * @param {string} [typeUrlPrefix] your custom typeUrlPrefix(default "type.googleapis.com")
+         * @returns {string} The default type url
+         */
+        ConstraintCheck.getTypeUrl = function getTypeUrl(typeUrlPrefix) {
+            if (typeUrlPrefix === undefined) {
+                typeUrlPrefix = "type.googleapis.com";
+            }
+            return typeUrlPrefix + "/zho.ConstraintCheck";
+        };
+
+        /**
+         * Severity enum.
+         * @name zho.ConstraintCheck.Severity
+         * @enum {number}
+         * @property {number} INFO=0 INFO value
+         * @property {number} WARNING=1 WARNING value
+         * @property {number} CRITICAL=2 CRITICAL value
+         */
+        ConstraintCheck.Severity = (function() {
+            const valuesById = {}, values = Object.create(valuesById);
+            values[valuesById[0] = "INFO"] = 0;
+            values[valuesById[1] = "WARNING"] = 1;
+            values[valuesById[2] = "CRITICAL"] = 2;
+            return values;
+        })();
+
+        return ConstraintCheck;
+    })();
+
+    zho.ShadowSimResult = (function() {
+
+        /**
+         * Properties of a ShadowSimResult.
+         * @memberof zho
+         * @interface IShadowSimResult
+         * @property {boolean|null} [passed] ShadowSimResult passed
+         * @property {number|null} [collisions] ShadowSimResult collisions
+         * @property {Array.<string>|null} [warnings] ShadowSimResult warnings
+         * @property {Array.<zho.IGeoPoint>|null} [estimatedPath] ShadowSimResult estimatedPath
+         */
+
+        /**
+         * Constructs a new ShadowSimResult.
+         * @memberof zho
+         * @classdesc Represents a ShadowSimResult.
+         * @implements IShadowSimResult
+         * @constructor
+         * @param {zho.IShadowSimResult=} [properties] Properties to set
+         */
+        function ShadowSimResult(properties) {
+            this.warnings = [];
+            this.estimatedPath = [];
+            if (properties)
+                for (let keys = Object.keys(properties), i = 0; i < keys.length; ++i)
+                    if (properties[keys[i]] != null)
+                        this[keys[i]] = properties[keys[i]];
+        }
+
+        /**
+         * ShadowSimResult passed.
+         * @member {boolean} passed
+         * @memberof zho.ShadowSimResult
+         * @instance
+         */
+        ShadowSimResult.prototype.passed = false;
+
+        /**
+         * ShadowSimResult collisions.
+         * @member {number} collisions
+         * @memberof zho.ShadowSimResult
+         * @instance
+         */
+        ShadowSimResult.prototype.collisions = 0;
+
+        /**
+         * ShadowSimResult warnings.
+         * @member {Array.<string>} warnings
+         * @memberof zho.ShadowSimResult
+         * @instance
+         */
+        ShadowSimResult.prototype.warnings = $util.emptyArray;
+
+        /**
+         * ShadowSimResult estimatedPath.
+         * @member {Array.<zho.IGeoPoint>} estimatedPath
+         * @memberof zho.ShadowSimResult
+         * @instance
+         */
+        ShadowSimResult.prototype.estimatedPath = $util.emptyArray;
+
+        /**
+         * Creates a new ShadowSimResult instance using the specified properties.
+         * @function create
+         * @memberof zho.ShadowSimResult
+         * @static
+         * @param {zho.IShadowSimResult=} [properties] Properties to set
+         * @returns {zho.ShadowSimResult} ShadowSimResult instance
+         */
+        ShadowSimResult.create = function create(properties) {
+            return new ShadowSimResult(properties);
+        };
+
+        /**
+         * Encodes the specified ShadowSimResult message. Does not implicitly {@link zho.ShadowSimResult.verify|verify} messages.
+         * @function encode
+         * @memberof zho.ShadowSimResult
+         * @static
+         * @param {zho.IShadowSimResult} message ShadowSimResult message or plain object to encode
+         * @param {$protobuf.Writer} [writer] Writer to encode to
+         * @returns {$protobuf.Writer} Writer
+         */
+        ShadowSimResult.encode = function encode(message, writer) {
+            if (!writer)
+                writer = $Writer.create();
+            if (message.passed != null && Object.hasOwnProperty.call(message, "passed"))
+                writer.uint32(/* id 1, wireType 0 =*/8).bool(message.passed);
+            if (message.collisions != null && Object.hasOwnProperty.call(message, "collisions"))
+                writer.uint32(/* id 2, wireType 0 =*/16).int32(message.collisions);
+            if (message.warnings != null && message.warnings.length)
+                for (let i = 0; i < message.warnings.length; ++i)
+                    writer.uint32(/* id 3, wireType 2 =*/26).string(message.warnings[i]);
+            if (message.estimatedPath != null && message.estimatedPath.length)
+                for (let i = 0; i < message.estimatedPath.length; ++i)
+                    $root.zho.GeoPoint.encode(message.estimatedPath[i], writer.uint32(/* id 4, wireType 2 =*/34).fork()).ldelim();
+            return writer;
+        };
+
+        /**
+         * Encodes the specified ShadowSimResult message, length delimited. Does not implicitly {@link zho.ShadowSimResult.verify|verify} messages.
+         * @function encodeDelimited
+         * @memberof zho.ShadowSimResult
+         * @static
+         * @param {zho.IShadowSimResult} message ShadowSimResult message or plain object to encode
+         * @param {$protobuf.Writer} [writer] Writer to encode to
+         * @returns {$protobuf.Writer} Writer
+         */
+        ShadowSimResult.encodeDelimited = function encodeDelimited(message, writer) {
+            return this.encode(message, writer).ldelim();
+        };
+
+        /**
+         * Decodes a ShadowSimResult message from the specified reader or buffer.
+         * @function decode
+         * @memberof zho.ShadowSimResult
+         * @static
+         * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+         * @param {number} [length] Message length if known beforehand
+         * @returns {zho.ShadowSimResult} ShadowSimResult
+         * @throws {Error} If the payload is not a reader or valid buffer
+         * @throws {$protobuf.util.ProtocolError} If required fields are missing
+         */
+        ShadowSimResult.decode = function decode(reader, length, error) {
+            if (!(reader instanceof $Reader))
+                reader = $Reader.create(reader);
+            let end = length === undefined ? reader.len : reader.pos + length, message = new $root.zho.ShadowSimResult();
+            while (reader.pos < end) {
+                let tag = reader.uint32();
+                if (tag === error)
+                    break;
+                switch (tag >>> 3) {
+                case 1: {
+                        message.passed = reader.bool();
+                        break;
+                    }
+                case 2: {
+                        message.collisions = reader.int32();
+                        break;
+                    }
+                case 3: {
+                        if (!(message.warnings && message.warnings.length))
+                            message.warnings = [];
+                        message.warnings.push(reader.string());
+                        break;
+                    }
+                case 4: {
+                        if (!(message.estimatedPath && message.estimatedPath.length))
+                            message.estimatedPath = [];
+                        message.estimatedPath.push($root.zho.GeoPoint.decode(reader, reader.uint32()));
+                        break;
+                    }
+                default:
+                    reader.skipType(tag & 7);
+                    break;
+                }
+            }
+            return message;
+        };
+
+        /**
+         * Decodes a ShadowSimResult message from the specified reader or buffer, length delimited.
+         * @function decodeDelimited
+         * @memberof zho.ShadowSimResult
+         * @static
+         * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+         * @returns {zho.ShadowSimResult} ShadowSimResult
+         * @throws {Error} If the payload is not a reader or valid buffer
+         * @throws {$protobuf.util.ProtocolError} If required fields are missing
+         */
+        ShadowSimResult.decodeDelimited = function decodeDelimited(reader) {
+            if (!(reader instanceof $Reader))
+                reader = new $Reader(reader);
+            return this.decode(reader, reader.uint32());
+        };
+
+        /**
+         * Verifies a ShadowSimResult message.
+         * @function verify
+         * @memberof zho.ShadowSimResult
+         * @static
+         * @param {Object.<string,*>} message Plain object to verify
+         * @returns {string|null} `null` if valid, otherwise the reason why it is not
+         */
+        ShadowSimResult.verify = function verify(message) {
+            if (typeof message !== "object" || message === null)
+                return "object expected";
+            if (message.passed != null && message.hasOwnProperty("passed"))
+                if (typeof message.passed !== "boolean")
+                    return "passed: boolean expected";
+            if (message.collisions != null && message.hasOwnProperty("collisions"))
+                if (!$util.isInteger(message.collisions))
+                    return "collisions: integer expected";
+            if (message.warnings != null && message.hasOwnProperty("warnings")) {
+                if (!Array.isArray(message.warnings))
+                    return "warnings: array expected";
+                for (let i = 0; i < message.warnings.length; ++i)
+                    if (!$util.isString(message.warnings[i]))
+                        return "warnings: string[] expected";
+            }
+            if (message.estimatedPath != null && message.hasOwnProperty("estimatedPath")) {
+                if (!Array.isArray(message.estimatedPath))
+                    return "estimatedPath: array expected";
+                for (let i = 0; i < message.estimatedPath.length; ++i) {
+                    let error = $root.zho.GeoPoint.verify(message.estimatedPath[i]);
+                    if (error)
+                        return "estimatedPath." + error;
+                }
+            }
+            return null;
+        };
+
+        /**
+         * Creates a ShadowSimResult message from a plain object. Also converts values to their respective internal types.
+         * @function fromObject
+         * @memberof zho.ShadowSimResult
+         * @static
+         * @param {Object.<string,*>} object Plain object
+         * @returns {zho.ShadowSimResult} ShadowSimResult
+         */
+        ShadowSimResult.fromObject = function fromObject(object) {
+            if (object instanceof $root.zho.ShadowSimResult)
+                return object;
+            let message = new $root.zho.ShadowSimResult();
+            if (object.passed != null)
+                message.passed = Boolean(object.passed);
+            if (object.collisions != null)
+                message.collisions = object.collisions | 0;
+            if (object.warnings) {
+                if (!Array.isArray(object.warnings))
+                    throw TypeError(".zho.ShadowSimResult.warnings: array expected");
+                message.warnings = [];
+                for (let i = 0; i < object.warnings.length; ++i)
+                    message.warnings[i] = String(object.warnings[i]);
+            }
+            if (object.estimatedPath) {
+                if (!Array.isArray(object.estimatedPath))
+                    throw TypeError(".zho.ShadowSimResult.estimatedPath: array expected");
+                message.estimatedPath = [];
+                for (let i = 0; i < object.estimatedPath.length; ++i) {
+                    if (typeof object.estimatedPath[i] !== "object")
+                        throw TypeError(".zho.ShadowSimResult.estimatedPath: object expected");
+                    message.estimatedPath[i] = $root.zho.GeoPoint.fromObject(object.estimatedPath[i]);
+                }
+            }
+            return message;
+        };
+
+        /**
+         * Creates a plain object from a ShadowSimResult message. Also converts values to other types if specified.
+         * @function toObject
+         * @memberof zho.ShadowSimResult
+         * @static
+         * @param {zho.ShadowSimResult} message ShadowSimResult
+         * @param {$protobuf.IConversionOptions} [options] Conversion options
+         * @returns {Object.<string,*>} Plain object
+         */
+        ShadowSimResult.toObject = function toObject(message, options) {
+            if (!options)
+                options = {};
+            let object = {};
+            if (options.arrays || options.defaults) {
+                object.warnings = [];
+                object.estimatedPath = [];
+            }
+            if (options.defaults) {
+                object.passed = false;
+                object.collisions = 0;
+            }
+            if (message.passed != null && message.hasOwnProperty("passed"))
+                object.passed = message.passed;
+            if (message.collisions != null && message.hasOwnProperty("collisions"))
+                object.collisions = message.collisions;
+            if (message.warnings && message.warnings.length) {
+                object.warnings = [];
+                for (let j = 0; j < message.warnings.length; ++j)
+                    object.warnings[j] = message.warnings[j];
+            }
+            if (message.estimatedPath && message.estimatedPath.length) {
+                object.estimatedPath = [];
+                for (let j = 0; j < message.estimatedPath.length; ++j)
+                    object.estimatedPath[j] = $root.zho.GeoPoint.toObject(message.estimatedPath[j], options);
+            }
+            return object;
+        };
+
+        /**
+         * Converts this ShadowSimResult to JSON.
+         * @function toJSON
+         * @memberof zho.ShadowSimResult
+         * @instance
+         * @returns {Object.<string,*>} JSON object
+         */
+        ShadowSimResult.prototype.toJSON = function toJSON() {
+            return this.constructor.toObject(this, $protobuf.util.toJSONOptions);
+        };
+
+        /**
+         * Gets the default type url for ShadowSimResult
+         * @function getTypeUrl
+         * @memberof zho.ShadowSimResult
+         * @static
+         * @param {string} [typeUrlPrefix] your custom typeUrlPrefix(default "type.googleapis.com")
+         * @returns {string} The default type url
+         */
+        ShadowSimResult.getTypeUrl = function getTypeUrl(typeUrlPrefix) {
+            if (typeUrlPrefix === undefined) {
+                typeUrlPrefix = "type.googleapis.com";
+            }
+            return typeUrlPrefix + "/zho.ShadowSimResult";
+        };
+
+        return ShadowSimResult;
+    })();
+
+    /**
+     * PlanState enum.
+     * @name zho.PlanState
+     * @enum {number}
+     * @property {number} PLAN_PROPOSED=0 PLAN_PROPOSED value
+     * @property {number} PLAN_PENDING_APPROVAL=1 PLAN_PENDING_APPROVAL value
+     * @property {number} PLAN_APPROVED=2 PLAN_APPROVED value
+     * @property {number} PLAN_REJECTED=3 PLAN_REJECTED value
+     * @property {number} PLAN_MODIFIED=4 PLAN_MODIFIED value
+     * @property {number} PLAN_EXECUTING=5 PLAN_EXECUTING value
+     * @property {number} PLAN_COMPLETED=6 PLAN_COMPLETED value
+     * @property {number} PLAN_FAILED=7 PLAN_FAILED value
+     */
+    zho.PlanState = (function() {
+        const valuesById = {}, values = Object.create(valuesById);
+        values[valuesById[0] = "PLAN_PROPOSED"] = 0;
+        values[valuesById[1] = "PLAN_PENDING_APPROVAL"] = 1;
+        values[valuesById[2] = "PLAN_APPROVED"] = 2;
+        values[valuesById[3] = "PLAN_REJECTED"] = 3;
+        values[valuesById[4] = "PLAN_MODIFIED"] = 4;
+        values[valuesById[5] = "PLAN_EXECUTING"] = 5;
+        values[valuesById[6] = "PLAN_COMPLETED"] = 6;
+        values[valuesById[7] = "PLAN_FAILED"] = 7;
+        return values;
+    })();
+
+    zho.ProposedPlan = (function() {
+
+        /**
+         * Properties of a ProposedPlan.
+         * @memberof zho
+         * @interface IProposedPlan
+         * @property {string|null} [id] ProposedPlan id
+         * @property {string|null} [missionGoalId] ProposedPlan missionGoalId
+         * @property {number|null} [confidence] ProposedPlan confidence
+         * @property {Array.<zho.IAtomicAction>|null} [steps] ProposedPlan steps
+         * @property {Array.<zho.IConstraintCheck>|null} [constraints] ProposedPlan constraints
+         * @property {zho.IShadowSimResult|null} [shadowSimResult] ProposedPlan shadowSimResult
+         * @property {number|Long|null} [estimatedDuration] ProposedPlan estimatedDuration
+         * @property {number|null} [estimatedEnergyCost] ProposedPlan estimatedEnergyCost
+         * @property {zho.PlanState|null} [state] ProposedPlan state
+         * @property {number|Long|null} [createdAt] ProposedPlan createdAt
+         * @property {number|Long|null} [modifiedAt] ProposedPlan modifiedAt
+         */
+
+        /**
+         * Constructs a new ProposedPlan.
+         * @memberof zho
+         * @classdesc Represents a ProposedPlan.
+         * @implements IProposedPlan
+         * @constructor
+         * @param {zho.IProposedPlan=} [properties] Properties to set
+         */
+        function ProposedPlan(properties) {
+            this.steps = [];
+            this.constraints = [];
+            if (properties)
+                for (let keys = Object.keys(properties), i = 0; i < keys.length; ++i)
+                    if (properties[keys[i]] != null)
+                        this[keys[i]] = properties[keys[i]];
+        }
+
+        /**
+         * ProposedPlan id.
+         * @member {string} id
+         * @memberof zho.ProposedPlan
+         * @instance
+         */
+        ProposedPlan.prototype.id = "";
+
+        /**
+         * ProposedPlan missionGoalId.
+         * @member {string} missionGoalId
+         * @memberof zho.ProposedPlan
+         * @instance
+         */
+        ProposedPlan.prototype.missionGoalId = "";
+
+        /**
+         * ProposedPlan confidence.
+         * @member {number} confidence
+         * @memberof zho.ProposedPlan
+         * @instance
+         */
+        ProposedPlan.prototype.confidence = 0;
+
+        /**
+         * ProposedPlan steps.
+         * @member {Array.<zho.IAtomicAction>} steps
+         * @memberof zho.ProposedPlan
+         * @instance
+         */
+        ProposedPlan.prototype.steps = $util.emptyArray;
+
+        /**
+         * ProposedPlan constraints.
+         * @member {Array.<zho.IConstraintCheck>} constraints
+         * @memberof zho.ProposedPlan
+         * @instance
+         */
+        ProposedPlan.prototype.constraints = $util.emptyArray;
+
+        /**
+         * ProposedPlan shadowSimResult.
+         * @member {zho.IShadowSimResult|null|undefined} shadowSimResult
+         * @memberof zho.ProposedPlan
+         * @instance
+         */
+        ProposedPlan.prototype.shadowSimResult = null;
+
+        /**
+         * ProposedPlan estimatedDuration.
+         * @member {number|Long} estimatedDuration
+         * @memberof zho.ProposedPlan
+         * @instance
+         */
+        ProposedPlan.prototype.estimatedDuration = $util.Long ? $util.Long.fromBits(0,0,false) : 0;
+
+        /**
+         * ProposedPlan estimatedEnergyCost.
+         * @member {number} estimatedEnergyCost
+         * @memberof zho.ProposedPlan
+         * @instance
+         */
+        ProposedPlan.prototype.estimatedEnergyCost = 0;
+
+        /**
+         * ProposedPlan state.
+         * @member {zho.PlanState} state
+         * @memberof zho.ProposedPlan
+         * @instance
+         */
+        ProposedPlan.prototype.state = 0;
+
+        /**
+         * ProposedPlan createdAt.
+         * @member {number|Long} createdAt
+         * @memberof zho.ProposedPlan
+         * @instance
+         */
+        ProposedPlan.prototype.createdAt = $util.Long ? $util.Long.fromBits(0,0,false) : 0;
+
+        /**
+         * ProposedPlan modifiedAt.
+         * @member {number|Long} modifiedAt
+         * @memberof zho.ProposedPlan
+         * @instance
+         */
+        ProposedPlan.prototype.modifiedAt = $util.Long ? $util.Long.fromBits(0,0,false) : 0;
+
+        /**
+         * Creates a new ProposedPlan instance using the specified properties.
+         * @function create
+         * @memberof zho.ProposedPlan
+         * @static
+         * @param {zho.IProposedPlan=} [properties] Properties to set
+         * @returns {zho.ProposedPlan} ProposedPlan instance
+         */
+        ProposedPlan.create = function create(properties) {
+            return new ProposedPlan(properties);
+        };
+
+        /**
+         * Encodes the specified ProposedPlan message. Does not implicitly {@link zho.ProposedPlan.verify|verify} messages.
+         * @function encode
+         * @memberof zho.ProposedPlan
+         * @static
+         * @param {zho.IProposedPlan} message ProposedPlan message or plain object to encode
+         * @param {$protobuf.Writer} [writer] Writer to encode to
+         * @returns {$protobuf.Writer} Writer
+         */
+        ProposedPlan.encode = function encode(message, writer) {
+            if (!writer)
+                writer = $Writer.create();
+            if (message.id != null && Object.hasOwnProperty.call(message, "id"))
+                writer.uint32(/* id 1, wireType 2 =*/10).string(message.id);
+            if (message.missionGoalId != null && Object.hasOwnProperty.call(message, "missionGoalId"))
+                writer.uint32(/* id 2, wireType 2 =*/18).string(message.missionGoalId);
+            if (message.confidence != null && Object.hasOwnProperty.call(message, "confidence"))
+                writer.uint32(/* id 3, wireType 5 =*/29).float(message.confidence);
+            if (message.steps != null && message.steps.length)
+                for (let i = 0; i < message.steps.length; ++i)
+                    $root.zho.AtomicAction.encode(message.steps[i], writer.uint32(/* id 4, wireType 2 =*/34).fork()).ldelim();
+            if (message.constraints != null && message.constraints.length)
+                for (let i = 0; i < message.constraints.length; ++i)
+                    $root.zho.ConstraintCheck.encode(message.constraints[i], writer.uint32(/* id 5, wireType 2 =*/42).fork()).ldelim();
+            if (message.shadowSimResult != null && Object.hasOwnProperty.call(message, "shadowSimResult"))
+                $root.zho.ShadowSimResult.encode(message.shadowSimResult, writer.uint32(/* id 6, wireType 2 =*/50).fork()).ldelim();
+            if (message.estimatedDuration != null && Object.hasOwnProperty.call(message, "estimatedDuration"))
+                writer.uint32(/* id 7, wireType 0 =*/56).int64(message.estimatedDuration);
+            if (message.estimatedEnergyCost != null && Object.hasOwnProperty.call(message, "estimatedEnergyCost"))
+                writer.uint32(/* id 8, wireType 5 =*/69).float(message.estimatedEnergyCost);
+            if (message.state != null && Object.hasOwnProperty.call(message, "state"))
+                writer.uint32(/* id 9, wireType 0 =*/72).int32(message.state);
+            if (message.createdAt != null && Object.hasOwnProperty.call(message, "createdAt"))
+                writer.uint32(/* id 10, wireType 0 =*/80).int64(message.createdAt);
+            if (message.modifiedAt != null && Object.hasOwnProperty.call(message, "modifiedAt"))
+                writer.uint32(/* id 11, wireType 0 =*/88).int64(message.modifiedAt);
+            return writer;
+        };
+
+        /**
+         * Encodes the specified ProposedPlan message, length delimited. Does not implicitly {@link zho.ProposedPlan.verify|verify} messages.
+         * @function encodeDelimited
+         * @memberof zho.ProposedPlan
+         * @static
+         * @param {zho.IProposedPlan} message ProposedPlan message or plain object to encode
+         * @param {$protobuf.Writer} [writer] Writer to encode to
+         * @returns {$protobuf.Writer} Writer
+         */
+        ProposedPlan.encodeDelimited = function encodeDelimited(message, writer) {
+            return this.encode(message, writer).ldelim();
+        };
+
+        /**
+         * Decodes a ProposedPlan message from the specified reader or buffer.
+         * @function decode
+         * @memberof zho.ProposedPlan
+         * @static
+         * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+         * @param {number} [length] Message length if known beforehand
+         * @returns {zho.ProposedPlan} ProposedPlan
+         * @throws {Error} If the payload is not a reader or valid buffer
+         * @throws {$protobuf.util.ProtocolError} If required fields are missing
+         */
+        ProposedPlan.decode = function decode(reader, length, error) {
+            if (!(reader instanceof $Reader))
+                reader = $Reader.create(reader);
+            let end = length === undefined ? reader.len : reader.pos + length, message = new $root.zho.ProposedPlan();
+            while (reader.pos < end) {
+                let tag = reader.uint32();
+                if (tag === error)
+                    break;
+                switch (tag >>> 3) {
+                case 1: {
+                        message.id = reader.string();
+                        break;
+                    }
+                case 2: {
+                        message.missionGoalId = reader.string();
+                        break;
+                    }
+                case 3: {
+                        message.confidence = reader.float();
+                        break;
+                    }
+                case 4: {
+                        if (!(message.steps && message.steps.length))
+                            message.steps = [];
+                        message.steps.push($root.zho.AtomicAction.decode(reader, reader.uint32()));
+                        break;
+                    }
+                case 5: {
+                        if (!(message.constraints && message.constraints.length))
+                            message.constraints = [];
+                        message.constraints.push($root.zho.ConstraintCheck.decode(reader, reader.uint32()));
+                        break;
+                    }
+                case 6: {
+                        message.shadowSimResult = $root.zho.ShadowSimResult.decode(reader, reader.uint32());
+                        break;
+                    }
+                case 7: {
+                        message.estimatedDuration = reader.int64();
+                        break;
+                    }
+                case 8: {
+                        message.estimatedEnergyCost = reader.float();
+                        break;
+                    }
+                case 9: {
+                        message.state = reader.int32();
+                        break;
+                    }
+                case 10: {
+                        message.createdAt = reader.int64();
+                        break;
+                    }
+                case 11: {
+                        message.modifiedAt = reader.int64();
+                        break;
+                    }
+                default:
+                    reader.skipType(tag & 7);
+                    break;
+                }
+            }
+            return message;
+        };
+
+        /**
+         * Decodes a ProposedPlan message from the specified reader or buffer, length delimited.
+         * @function decodeDelimited
+         * @memberof zho.ProposedPlan
+         * @static
+         * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+         * @returns {zho.ProposedPlan} ProposedPlan
+         * @throws {Error} If the payload is not a reader or valid buffer
+         * @throws {$protobuf.util.ProtocolError} If required fields are missing
+         */
+        ProposedPlan.decodeDelimited = function decodeDelimited(reader) {
+            if (!(reader instanceof $Reader))
+                reader = new $Reader(reader);
+            return this.decode(reader, reader.uint32());
+        };
+
+        /**
+         * Verifies a ProposedPlan message.
+         * @function verify
+         * @memberof zho.ProposedPlan
+         * @static
+         * @param {Object.<string,*>} message Plain object to verify
+         * @returns {string|null} `null` if valid, otherwise the reason why it is not
+         */
+        ProposedPlan.verify = function verify(message) {
+            if (typeof message !== "object" || message === null)
+                return "object expected";
+            if (message.id != null && message.hasOwnProperty("id"))
+                if (!$util.isString(message.id))
+                    return "id: string expected";
+            if (message.missionGoalId != null && message.hasOwnProperty("missionGoalId"))
+                if (!$util.isString(message.missionGoalId))
+                    return "missionGoalId: string expected";
+            if (message.confidence != null && message.hasOwnProperty("confidence"))
+                if (typeof message.confidence !== "number")
+                    return "confidence: number expected";
+            if (message.steps != null && message.hasOwnProperty("steps")) {
+                if (!Array.isArray(message.steps))
+                    return "steps: array expected";
+                for (let i = 0; i < message.steps.length; ++i) {
+                    let error = $root.zho.AtomicAction.verify(message.steps[i]);
+                    if (error)
+                        return "steps." + error;
+                }
+            }
+            if (message.constraints != null && message.hasOwnProperty("constraints")) {
+                if (!Array.isArray(message.constraints))
+                    return "constraints: array expected";
+                for (let i = 0; i < message.constraints.length; ++i) {
+                    let error = $root.zho.ConstraintCheck.verify(message.constraints[i]);
+                    if (error)
+                        return "constraints." + error;
+                }
+            }
+            if (message.shadowSimResult != null && message.hasOwnProperty("shadowSimResult")) {
+                let error = $root.zho.ShadowSimResult.verify(message.shadowSimResult);
+                if (error)
+                    return "shadowSimResult." + error;
+            }
+            if (message.estimatedDuration != null && message.hasOwnProperty("estimatedDuration"))
+                if (!$util.isInteger(message.estimatedDuration) && !(message.estimatedDuration && $util.isInteger(message.estimatedDuration.low) && $util.isInteger(message.estimatedDuration.high)))
+                    return "estimatedDuration: integer|Long expected";
+            if (message.estimatedEnergyCost != null && message.hasOwnProperty("estimatedEnergyCost"))
+                if (typeof message.estimatedEnergyCost !== "number")
+                    return "estimatedEnergyCost: number expected";
+            if (message.state != null && message.hasOwnProperty("state"))
+                switch (message.state) {
+                default:
+                    return "state: enum value expected";
+                case 0:
+                case 1:
+                case 2:
+                case 3:
+                case 4:
+                case 5:
+                case 6:
+                case 7:
+                    break;
+                }
+            if (message.createdAt != null && message.hasOwnProperty("createdAt"))
+                if (!$util.isInteger(message.createdAt) && !(message.createdAt && $util.isInteger(message.createdAt.low) && $util.isInteger(message.createdAt.high)))
+                    return "createdAt: integer|Long expected";
+            if (message.modifiedAt != null && message.hasOwnProperty("modifiedAt"))
+                if (!$util.isInteger(message.modifiedAt) && !(message.modifiedAt && $util.isInteger(message.modifiedAt.low) && $util.isInteger(message.modifiedAt.high)))
+                    return "modifiedAt: integer|Long expected";
+            return null;
+        };
+
+        /**
+         * Creates a ProposedPlan message from a plain object. Also converts values to their respective internal types.
+         * @function fromObject
+         * @memberof zho.ProposedPlan
+         * @static
+         * @param {Object.<string,*>} object Plain object
+         * @returns {zho.ProposedPlan} ProposedPlan
+         */
+        ProposedPlan.fromObject = function fromObject(object) {
+            if (object instanceof $root.zho.ProposedPlan)
+                return object;
+            let message = new $root.zho.ProposedPlan();
+            if (object.id != null)
+                message.id = String(object.id);
+            if (object.missionGoalId != null)
+                message.missionGoalId = String(object.missionGoalId);
+            if (object.confidence != null)
+                message.confidence = Number(object.confidence);
+            if (object.steps) {
+                if (!Array.isArray(object.steps))
+                    throw TypeError(".zho.ProposedPlan.steps: array expected");
+                message.steps = [];
+                for (let i = 0; i < object.steps.length; ++i) {
+                    if (typeof object.steps[i] !== "object")
+                        throw TypeError(".zho.ProposedPlan.steps: object expected");
+                    message.steps[i] = $root.zho.AtomicAction.fromObject(object.steps[i]);
+                }
+            }
+            if (object.constraints) {
+                if (!Array.isArray(object.constraints))
+                    throw TypeError(".zho.ProposedPlan.constraints: array expected");
+                message.constraints = [];
+                for (let i = 0; i < object.constraints.length; ++i) {
+                    if (typeof object.constraints[i] !== "object")
+                        throw TypeError(".zho.ProposedPlan.constraints: object expected");
+                    message.constraints[i] = $root.zho.ConstraintCheck.fromObject(object.constraints[i]);
+                }
+            }
+            if (object.shadowSimResult != null) {
+                if (typeof object.shadowSimResult !== "object")
+                    throw TypeError(".zho.ProposedPlan.shadowSimResult: object expected");
+                message.shadowSimResult = $root.zho.ShadowSimResult.fromObject(object.shadowSimResult);
+            }
+            if (object.estimatedDuration != null)
+                if ($util.Long)
+                    (message.estimatedDuration = $util.Long.fromValue(object.estimatedDuration)).unsigned = false;
+                else if (typeof object.estimatedDuration === "string")
+                    message.estimatedDuration = parseInt(object.estimatedDuration, 10);
+                else if (typeof object.estimatedDuration === "number")
+                    message.estimatedDuration = object.estimatedDuration;
+                else if (typeof object.estimatedDuration === "object")
+                    message.estimatedDuration = new $util.LongBits(object.estimatedDuration.low >>> 0, object.estimatedDuration.high >>> 0).toNumber();
+            if (object.estimatedEnergyCost != null)
+                message.estimatedEnergyCost = Number(object.estimatedEnergyCost);
+            switch (object.state) {
+            default:
+                if (typeof object.state === "number") {
+                    message.state = object.state;
+                    break;
+                }
+                break;
+            case "PLAN_PROPOSED":
+            case 0:
+                message.state = 0;
+                break;
+            case "PLAN_PENDING_APPROVAL":
+            case 1:
+                message.state = 1;
+                break;
+            case "PLAN_APPROVED":
+            case 2:
+                message.state = 2;
+                break;
+            case "PLAN_REJECTED":
+            case 3:
+                message.state = 3;
+                break;
+            case "PLAN_MODIFIED":
+            case 4:
+                message.state = 4;
+                break;
+            case "PLAN_EXECUTING":
+            case 5:
+                message.state = 5;
+                break;
+            case "PLAN_COMPLETED":
+            case 6:
+                message.state = 6;
+                break;
+            case "PLAN_FAILED":
+            case 7:
+                message.state = 7;
+                break;
+            }
+            if (object.createdAt != null)
+                if ($util.Long)
+                    (message.createdAt = $util.Long.fromValue(object.createdAt)).unsigned = false;
+                else if (typeof object.createdAt === "string")
+                    message.createdAt = parseInt(object.createdAt, 10);
+                else if (typeof object.createdAt === "number")
+                    message.createdAt = object.createdAt;
+                else if (typeof object.createdAt === "object")
+                    message.createdAt = new $util.LongBits(object.createdAt.low >>> 0, object.createdAt.high >>> 0).toNumber();
+            if (object.modifiedAt != null)
+                if ($util.Long)
+                    (message.modifiedAt = $util.Long.fromValue(object.modifiedAt)).unsigned = false;
+                else if (typeof object.modifiedAt === "string")
+                    message.modifiedAt = parseInt(object.modifiedAt, 10);
+                else if (typeof object.modifiedAt === "number")
+                    message.modifiedAt = object.modifiedAt;
+                else if (typeof object.modifiedAt === "object")
+                    message.modifiedAt = new $util.LongBits(object.modifiedAt.low >>> 0, object.modifiedAt.high >>> 0).toNumber();
+            return message;
+        };
+
+        /**
+         * Creates a plain object from a ProposedPlan message. Also converts values to other types if specified.
+         * @function toObject
+         * @memberof zho.ProposedPlan
+         * @static
+         * @param {zho.ProposedPlan} message ProposedPlan
+         * @param {$protobuf.IConversionOptions} [options] Conversion options
+         * @returns {Object.<string,*>} Plain object
+         */
+        ProposedPlan.toObject = function toObject(message, options) {
+            if (!options)
+                options = {};
+            let object = {};
+            if (options.arrays || options.defaults) {
+                object.steps = [];
+                object.constraints = [];
+            }
+            if (options.defaults) {
+                object.id = "";
+                object.missionGoalId = "";
+                object.confidence = 0;
+                object.shadowSimResult = null;
+                if ($util.Long) {
+                    let long = new $util.Long(0, 0, false);
+                    object.estimatedDuration = options.longs === String ? long.toString() : options.longs === Number ? long.toNumber() : long;
+                } else
+                    object.estimatedDuration = options.longs === String ? "0" : 0;
+                object.estimatedEnergyCost = 0;
+                object.state = options.enums === String ? "PLAN_PROPOSED" : 0;
+                if ($util.Long) {
+                    let long = new $util.Long(0, 0, false);
+                    object.createdAt = options.longs === String ? long.toString() : options.longs === Number ? long.toNumber() : long;
+                } else
+                    object.createdAt = options.longs === String ? "0" : 0;
+                if ($util.Long) {
+                    let long = new $util.Long(0, 0, false);
+                    object.modifiedAt = options.longs === String ? long.toString() : options.longs === Number ? long.toNumber() : long;
+                } else
+                    object.modifiedAt = options.longs === String ? "0" : 0;
+            }
+            if (message.id != null && message.hasOwnProperty("id"))
+                object.id = message.id;
+            if (message.missionGoalId != null && message.hasOwnProperty("missionGoalId"))
+                object.missionGoalId = message.missionGoalId;
+            if (message.confidence != null && message.hasOwnProperty("confidence"))
+                object.confidence = options.json && !isFinite(message.confidence) ? String(message.confidence) : message.confidence;
+            if (message.steps && message.steps.length) {
+                object.steps = [];
+                for (let j = 0; j < message.steps.length; ++j)
+                    object.steps[j] = $root.zho.AtomicAction.toObject(message.steps[j], options);
+            }
+            if (message.constraints && message.constraints.length) {
+                object.constraints = [];
+                for (let j = 0; j < message.constraints.length; ++j)
+                    object.constraints[j] = $root.zho.ConstraintCheck.toObject(message.constraints[j], options);
+            }
+            if (message.shadowSimResult != null && message.hasOwnProperty("shadowSimResult"))
+                object.shadowSimResult = $root.zho.ShadowSimResult.toObject(message.shadowSimResult, options);
+            if (message.estimatedDuration != null && message.hasOwnProperty("estimatedDuration"))
+                if (typeof message.estimatedDuration === "number")
+                    object.estimatedDuration = options.longs === String ? String(message.estimatedDuration) : message.estimatedDuration;
+                else
+                    object.estimatedDuration = options.longs === String ? $util.Long.prototype.toString.call(message.estimatedDuration) : options.longs === Number ? new $util.LongBits(message.estimatedDuration.low >>> 0, message.estimatedDuration.high >>> 0).toNumber() : message.estimatedDuration;
+            if (message.estimatedEnergyCost != null && message.hasOwnProperty("estimatedEnergyCost"))
+                object.estimatedEnergyCost = options.json && !isFinite(message.estimatedEnergyCost) ? String(message.estimatedEnergyCost) : message.estimatedEnergyCost;
+            if (message.state != null && message.hasOwnProperty("state"))
+                object.state = options.enums === String ? $root.zho.PlanState[message.state] === undefined ? message.state : $root.zho.PlanState[message.state] : message.state;
+            if (message.createdAt != null && message.hasOwnProperty("createdAt"))
+                if (typeof message.createdAt === "number")
+                    object.createdAt = options.longs === String ? String(message.createdAt) : message.createdAt;
+                else
+                    object.createdAt = options.longs === String ? $util.Long.prototype.toString.call(message.createdAt) : options.longs === Number ? new $util.LongBits(message.createdAt.low >>> 0, message.createdAt.high >>> 0).toNumber() : message.createdAt;
+            if (message.modifiedAt != null && message.hasOwnProperty("modifiedAt"))
+                if (typeof message.modifiedAt === "number")
+                    object.modifiedAt = options.longs === String ? String(message.modifiedAt) : message.modifiedAt;
+                else
+                    object.modifiedAt = options.longs === String ? $util.Long.prototype.toString.call(message.modifiedAt) : options.longs === Number ? new $util.LongBits(message.modifiedAt.low >>> 0, message.modifiedAt.high >>> 0).toNumber() : message.modifiedAt;
+            return object;
+        };
+
+        /**
+         * Converts this ProposedPlan to JSON.
+         * @function toJSON
+         * @memberof zho.ProposedPlan
+         * @instance
+         * @returns {Object.<string,*>} JSON object
+         */
+        ProposedPlan.prototype.toJSON = function toJSON() {
+            return this.constructor.toObject(this, $protobuf.util.toJSONOptions);
+        };
+
+        /**
+         * Gets the default type url for ProposedPlan
+         * @function getTypeUrl
+         * @memberof zho.ProposedPlan
+         * @static
+         * @param {string} [typeUrlPrefix] your custom typeUrlPrefix(default "type.googleapis.com")
+         * @returns {string} The default type url
+         */
+        ProposedPlan.getTypeUrl = function getTypeUrl(typeUrlPrefix) {
+            if (typeUrlPrefix === undefined) {
+                typeUrlPrefix = "type.googleapis.com";
+            }
+            return typeUrlPrefix + "/zho.ProposedPlan";
+        };
+
+        return ProposedPlan;
+    })();
+
+    /**
+     * AgentRequestSource enum.
+     * @name zho.AgentRequestSource
+     * @enum {number}
+     * @property {number} SOURCE_UI=0 SOURCE_UI value
+     * @property {number} SOURCE_ZENOH=1 SOURCE_ZENOH value
+     * @property {number} SOURCE_WEBSOCKET=2 SOURCE_WEBSOCKET value
+     * @property {number} SOURCE_API=3 SOURCE_API value
+     * @property {number} SOURCE_MINIMAP=4 SOURCE_MINIMAP value
+     */
+    zho.AgentRequestSource = (function() {
+        const valuesById = {}, values = Object.create(valuesById);
+        values[valuesById[0] = "SOURCE_UI"] = 0;
+        values[valuesById[1] = "SOURCE_ZENOH"] = 1;
+        values[valuesById[2] = "SOURCE_WEBSOCKET"] = 2;
+        values[valuesById[3] = "SOURCE_API"] = 3;
+        values[valuesById[4] = "SOURCE_MINIMAP"] = 4;
+        return values;
+    })();
+
+    zho.StructuredIntent = (function() {
+
+        /**
+         * Properties of a StructuredIntent.
+         * @memberof zho
+         * @interface IStructuredIntent
+         * @property {string|null} [action] StructuredIntent action
+         * @property {Object.<string,string>|null} [params] StructuredIntent params
+         * @property {string|null} [entityId] StructuredIntent entityId
+         */
+
+        /**
+         * Constructs a new StructuredIntent.
+         * @memberof zho
+         * @classdesc Represents a StructuredIntent.
+         * @implements IStructuredIntent
+         * @constructor
+         * @param {zho.IStructuredIntent=} [properties] Properties to set
+         */
+        function StructuredIntent(properties) {
+            this.params = {};
+            if (properties)
+                for (let keys = Object.keys(properties), i = 0; i < keys.length; ++i)
+                    if (properties[keys[i]] != null)
+                        this[keys[i]] = properties[keys[i]];
+        }
+
+        /**
+         * StructuredIntent action.
+         * @member {string} action
+         * @memberof zho.StructuredIntent
+         * @instance
+         */
+        StructuredIntent.prototype.action = "";
+
+        /**
+         * StructuredIntent params.
+         * @member {Object.<string,string>} params
+         * @memberof zho.StructuredIntent
+         * @instance
+         */
+        StructuredIntent.prototype.params = $util.emptyObject;
+
+        /**
+         * StructuredIntent entityId.
+         * @member {string} entityId
+         * @memberof zho.StructuredIntent
+         * @instance
+         */
+        StructuredIntent.prototype.entityId = "";
+
+        /**
+         * Creates a new StructuredIntent instance using the specified properties.
+         * @function create
+         * @memberof zho.StructuredIntent
+         * @static
+         * @param {zho.IStructuredIntent=} [properties] Properties to set
+         * @returns {zho.StructuredIntent} StructuredIntent instance
+         */
+        StructuredIntent.create = function create(properties) {
+            return new StructuredIntent(properties);
+        };
+
+        /**
+         * Encodes the specified StructuredIntent message. Does not implicitly {@link zho.StructuredIntent.verify|verify} messages.
+         * @function encode
+         * @memberof zho.StructuredIntent
+         * @static
+         * @param {zho.IStructuredIntent} message StructuredIntent message or plain object to encode
+         * @param {$protobuf.Writer} [writer] Writer to encode to
+         * @returns {$protobuf.Writer} Writer
+         */
+        StructuredIntent.encode = function encode(message, writer) {
+            if (!writer)
+                writer = $Writer.create();
+            if (message.action != null && Object.hasOwnProperty.call(message, "action"))
+                writer.uint32(/* id 1, wireType 2 =*/10).string(message.action);
+            if (message.params != null && Object.hasOwnProperty.call(message, "params"))
+                for (let keys = Object.keys(message.params), i = 0; i < keys.length; ++i)
+                    writer.uint32(/* id 2, wireType 2 =*/18).fork().uint32(/* id 1, wireType 2 =*/10).string(keys[i]).uint32(/* id 2, wireType 2 =*/18).string(message.params[keys[i]]).ldelim();
+            if (message.entityId != null && Object.hasOwnProperty.call(message, "entityId"))
+                writer.uint32(/* id 3, wireType 2 =*/26).string(message.entityId);
+            return writer;
+        };
+
+        /**
+         * Encodes the specified StructuredIntent message, length delimited. Does not implicitly {@link zho.StructuredIntent.verify|verify} messages.
+         * @function encodeDelimited
+         * @memberof zho.StructuredIntent
+         * @static
+         * @param {zho.IStructuredIntent} message StructuredIntent message or plain object to encode
+         * @param {$protobuf.Writer} [writer] Writer to encode to
+         * @returns {$protobuf.Writer} Writer
+         */
+        StructuredIntent.encodeDelimited = function encodeDelimited(message, writer) {
+            return this.encode(message, writer).ldelim();
+        };
+
+        /**
+         * Decodes a StructuredIntent message from the specified reader or buffer.
+         * @function decode
+         * @memberof zho.StructuredIntent
+         * @static
+         * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+         * @param {number} [length] Message length if known beforehand
+         * @returns {zho.StructuredIntent} StructuredIntent
+         * @throws {Error} If the payload is not a reader or valid buffer
+         * @throws {$protobuf.util.ProtocolError} If required fields are missing
+         */
+        StructuredIntent.decode = function decode(reader, length, error) {
+            if (!(reader instanceof $Reader))
+                reader = $Reader.create(reader);
+            let end = length === undefined ? reader.len : reader.pos + length, message = new $root.zho.StructuredIntent(), key, value;
+            while (reader.pos < end) {
+                let tag = reader.uint32();
+                if (tag === error)
+                    break;
+                switch (tag >>> 3) {
+                case 1: {
+                        message.action = reader.string();
+                        break;
+                    }
+                case 2: {
+                        if (message.params === $util.emptyObject)
+                            message.params = {};
+                        let end2 = reader.uint32() + reader.pos;
+                        key = "";
+                        value = "";
+                        while (reader.pos < end2) {
+                            let tag2 = reader.uint32();
+                            switch (tag2 >>> 3) {
+                            case 1:
+                                key = reader.string();
+                                break;
+                            case 2:
+                                value = reader.string();
+                                break;
+                            default:
+                                reader.skipType(tag2 & 7);
+                                break;
+                            }
+                        }
+                        message.params[key] = value;
+                        break;
+                    }
+                case 3: {
+                        message.entityId = reader.string();
+                        break;
+                    }
+                default:
+                    reader.skipType(tag & 7);
+                    break;
+                }
+            }
+            return message;
+        };
+
+        /**
+         * Decodes a StructuredIntent message from the specified reader or buffer, length delimited.
+         * @function decodeDelimited
+         * @memberof zho.StructuredIntent
+         * @static
+         * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+         * @returns {zho.StructuredIntent} StructuredIntent
+         * @throws {Error} If the payload is not a reader or valid buffer
+         * @throws {$protobuf.util.ProtocolError} If required fields are missing
+         */
+        StructuredIntent.decodeDelimited = function decodeDelimited(reader) {
+            if (!(reader instanceof $Reader))
+                reader = new $Reader(reader);
+            return this.decode(reader, reader.uint32());
+        };
+
+        /**
+         * Verifies a StructuredIntent message.
+         * @function verify
+         * @memberof zho.StructuredIntent
+         * @static
+         * @param {Object.<string,*>} message Plain object to verify
+         * @returns {string|null} `null` if valid, otherwise the reason why it is not
+         */
+        StructuredIntent.verify = function verify(message) {
+            if (typeof message !== "object" || message === null)
+                return "object expected";
+            if (message.action != null && message.hasOwnProperty("action"))
+                if (!$util.isString(message.action))
+                    return "action: string expected";
+            if (message.params != null && message.hasOwnProperty("params")) {
+                if (!$util.isObject(message.params))
+                    return "params: object expected";
+                let key = Object.keys(message.params);
+                for (let i = 0; i < key.length; ++i)
+                    if (!$util.isString(message.params[key[i]]))
+                        return "params: string{k:string} expected";
+            }
+            if (message.entityId != null && message.hasOwnProperty("entityId"))
+                if (!$util.isString(message.entityId))
+                    return "entityId: string expected";
+            return null;
+        };
+
+        /**
+         * Creates a StructuredIntent message from a plain object. Also converts values to their respective internal types.
+         * @function fromObject
+         * @memberof zho.StructuredIntent
+         * @static
+         * @param {Object.<string,*>} object Plain object
+         * @returns {zho.StructuredIntent} StructuredIntent
+         */
+        StructuredIntent.fromObject = function fromObject(object) {
+            if (object instanceof $root.zho.StructuredIntent)
+                return object;
+            let message = new $root.zho.StructuredIntent();
+            if (object.action != null)
+                message.action = String(object.action);
+            if (object.params) {
+                if (typeof object.params !== "object")
+                    throw TypeError(".zho.StructuredIntent.params: object expected");
+                message.params = {};
+                for (let keys = Object.keys(object.params), i = 0; i < keys.length; ++i)
+                    message.params[keys[i]] = String(object.params[keys[i]]);
+            }
+            if (object.entityId != null)
+                message.entityId = String(object.entityId);
+            return message;
+        };
+
+        /**
+         * Creates a plain object from a StructuredIntent message. Also converts values to other types if specified.
+         * @function toObject
+         * @memberof zho.StructuredIntent
+         * @static
+         * @param {zho.StructuredIntent} message StructuredIntent
+         * @param {$protobuf.IConversionOptions} [options] Conversion options
+         * @returns {Object.<string,*>} Plain object
+         */
+        StructuredIntent.toObject = function toObject(message, options) {
+            if (!options)
+                options = {};
+            let object = {};
+            if (options.objects || options.defaults)
+                object.params = {};
+            if (options.defaults) {
+                object.action = "";
+                object.entityId = "";
+            }
+            if (message.action != null && message.hasOwnProperty("action"))
+                object.action = message.action;
+            let keys2;
+            if (message.params && (keys2 = Object.keys(message.params)).length) {
+                object.params = {};
+                for (let j = 0; j < keys2.length; ++j)
+                    object.params[keys2[j]] = message.params[keys2[j]];
+            }
+            if (message.entityId != null && message.hasOwnProperty("entityId"))
+                object.entityId = message.entityId;
+            return object;
+        };
+
+        /**
+         * Converts this StructuredIntent to JSON.
+         * @function toJSON
+         * @memberof zho.StructuredIntent
+         * @instance
+         * @returns {Object.<string,*>} JSON object
+         */
+        StructuredIntent.prototype.toJSON = function toJSON() {
+            return this.constructor.toObject(this, $protobuf.util.toJSONOptions);
+        };
+
+        /**
+         * Gets the default type url for StructuredIntent
+         * @function getTypeUrl
+         * @memberof zho.StructuredIntent
+         * @static
+         * @param {string} [typeUrlPrefix] your custom typeUrlPrefix(default "type.googleapis.com")
+         * @returns {string} The default type url
+         */
+        StructuredIntent.getTypeUrl = function getTypeUrl(typeUrlPrefix) {
+            if (typeUrlPrefix === undefined) {
+                typeUrlPrefix = "type.googleapis.com";
+            }
+            return typeUrlPrefix + "/zho.StructuredIntent";
+        };
+
+        return StructuredIntent;
+    })();
+
+    zho.AgentContext = (function() {
+
+        /**
+         * Properties of an AgentContext.
+         * @memberof zho
+         * @interface IAgentContext
+         * @property {Array.<string>|null} [selectedEntities] AgentContext selectedEntities
+         * @property {Object.<string,string>|null} [sceneState] AgentContext sceneState
+         * @property {string|null} [source] AgentContext source
+         * @property {string|null} [entityId] AgentContext entityId
+         */
+
+        /**
+         * Constructs a new AgentContext.
+         * @memberof zho
+         * @classdesc Represents an AgentContext.
+         * @implements IAgentContext
+         * @constructor
+         * @param {zho.IAgentContext=} [properties] Properties to set
+         */
+        function AgentContext(properties) {
+            this.selectedEntities = [];
+            this.sceneState = {};
+            if (properties)
+                for (let keys = Object.keys(properties), i = 0; i < keys.length; ++i)
+                    if (properties[keys[i]] != null)
+                        this[keys[i]] = properties[keys[i]];
+        }
+
+        /**
+         * AgentContext selectedEntities.
+         * @member {Array.<string>} selectedEntities
+         * @memberof zho.AgentContext
+         * @instance
+         */
+        AgentContext.prototype.selectedEntities = $util.emptyArray;
+
+        /**
+         * AgentContext sceneState.
+         * @member {Object.<string,string>} sceneState
+         * @memberof zho.AgentContext
+         * @instance
+         */
+        AgentContext.prototype.sceneState = $util.emptyObject;
+
+        /**
+         * AgentContext source.
+         * @member {string} source
+         * @memberof zho.AgentContext
+         * @instance
+         */
+        AgentContext.prototype.source = "";
+
+        /**
+         * AgentContext entityId.
+         * @member {string} entityId
+         * @memberof zho.AgentContext
+         * @instance
+         */
+        AgentContext.prototype.entityId = "";
+
+        /**
+         * Creates a new AgentContext instance using the specified properties.
+         * @function create
+         * @memberof zho.AgentContext
+         * @static
+         * @param {zho.IAgentContext=} [properties] Properties to set
+         * @returns {zho.AgentContext} AgentContext instance
+         */
+        AgentContext.create = function create(properties) {
+            return new AgentContext(properties);
+        };
+
+        /**
+         * Encodes the specified AgentContext message. Does not implicitly {@link zho.AgentContext.verify|verify} messages.
+         * @function encode
+         * @memberof zho.AgentContext
+         * @static
+         * @param {zho.IAgentContext} message AgentContext message or plain object to encode
+         * @param {$protobuf.Writer} [writer] Writer to encode to
+         * @returns {$protobuf.Writer} Writer
+         */
+        AgentContext.encode = function encode(message, writer) {
+            if (!writer)
+                writer = $Writer.create();
+            if (message.selectedEntities != null && message.selectedEntities.length)
+                for (let i = 0; i < message.selectedEntities.length; ++i)
+                    writer.uint32(/* id 1, wireType 2 =*/10).string(message.selectedEntities[i]);
+            if (message.sceneState != null && Object.hasOwnProperty.call(message, "sceneState"))
+                for (let keys = Object.keys(message.sceneState), i = 0; i < keys.length; ++i)
+                    writer.uint32(/* id 2, wireType 2 =*/18).fork().uint32(/* id 1, wireType 2 =*/10).string(keys[i]).uint32(/* id 2, wireType 2 =*/18).string(message.sceneState[keys[i]]).ldelim();
+            if (message.source != null && Object.hasOwnProperty.call(message, "source"))
+                writer.uint32(/* id 3, wireType 2 =*/26).string(message.source);
+            if (message.entityId != null && Object.hasOwnProperty.call(message, "entityId"))
+                writer.uint32(/* id 4, wireType 2 =*/34).string(message.entityId);
+            return writer;
+        };
+
+        /**
+         * Encodes the specified AgentContext message, length delimited. Does not implicitly {@link zho.AgentContext.verify|verify} messages.
+         * @function encodeDelimited
+         * @memberof zho.AgentContext
+         * @static
+         * @param {zho.IAgentContext} message AgentContext message or plain object to encode
+         * @param {$protobuf.Writer} [writer] Writer to encode to
+         * @returns {$protobuf.Writer} Writer
+         */
+        AgentContext.encodeDelimited = function encodeDelimited(message, writer) {
+            return this.encode(message, writer).ldelim();
+        };
+
+        /**
+         * Decodes an AgentContext message from the specified reader or buffer.
+         * @function decode
+         * @memberof zho.AgentContext
+         * @static
+         * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+         * @param {number} [length] Message length if known beforehand
+         * @returns {zho.AgentContext} AgentContext
+         * @throws {Error} If the payload is not a reader or valid buffer
+         * @throws {$protobuf.util.ProtocolError} If required fields are missing
+         */
+        AgentContext.decode = function decode(reader, length, error) {
+            if (!(reader instanceof $Reader))
+                reader = $Reader.create(reader);
+            let end = length === undefined ? reader.len : reader.pos + length, message = new $root.zho.AgentContext(), key, value;
+            while (reader.pos < end) {
+                let tag = reader.uint32();
+                if (tag === error)
+                    break;
+                switch (tag >>> 3) {
+                case 1: {
+                        if (!(message.selectedEntities && message.selectedEntities.length))
+                            message.selectedEntities = [];
+                        message.selectedEntities.push(reader.string());
+                        break;
+                    }
+                case 2: {
+                        if (message.sceneState === $util.emptyObject)
+                            message.sceneState = {};
+                        let end2 = reader.uint32() + reader.pos;
+                        key = "";
+                        value = "";
+                        while (reader.pos < end2) {
+                            let tag2 = reader.uint32();
+                            switch (tag2 >>> 3) {
+                            case 1:
+                                key = reader.string();
+                                break;
+                            case 2:
+                                value = reader.string();
+                                break;
+                            default:
+                                reader.skipType(tag2 & 7);
+                                break;
+                            }
+                        }
+                        message.sceneState[key] = value;
+                        break;
+                    }
+                case 3: {
+                        message.source = reader.string();
+                        break;
+                    }
+                case 4: {
+                        message.entityId = reader.string();
+                        break;
+                    }
+                default:
+                    reader.skipType(tag & 7);
+                    break;
+                }
+            }
+            return message;
+        };
+
+        /**
+         * Decodes an AgentContext message from the specified reader or buffer, length delimited.
+         * @function decodeDelimited
+         * @memberof zho.AgentContext
+         * @static
+         * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+         * @returns {zho.AgentContext} AgentContext
+         * @throws {Error} If the payload is not a reader or valid buffer
+         * @throws {$protobuf.util.ProtocolError} If required fields are missing
+         */
+        AgentContext.decodeDelimited = function decodeDelimited(reader) {
+            if (!(reader instanceof $Reader))
+                reader = new $Reader(reader);
+            return this.decode(reader, reader.uint32());
+        };
+
+        /**
+         * Verifies an AgentContext message.
+         * @function verify
+         * @memberof zho.AgentContext
+         * @static
+         * @param {Object.<string,*>} message Plain object to verify
+         * @returns {string|null} `null` if valid, otherwise the reason why it is not
+         */
+        AgentContext.verify = function verify(message) {
+            if (typeof message !== "object" || message === null)
+                return "object expected";
+            if (message.selectedEntities != null && message.hasOwnProperty("selectedEntities")) {
+                if (!Array.isArray(message.selectedEntities))
+                    return "selectedEntities: array expected";
+                for (let i = 0; i < message.selectedEntities.length; ++i)
+                    if (!$util.isString(message.selectedEntities[i]))
+                        return "selectedEntities: string[] expected";
+            }
+            if (message.sceneState != null && message.hasOwnProperty("sceneState")) {
+                if (!$util.isObject(message.sceneState))
+                    return "sceneState: object expected";
+                let key = Object.keys(message.sceneState);
+                for (let i = 0; i < key.length; ++i)
+                    if (!$util.isString(message.sceneState[key[i]]))
+                        return "sceneState: string{k:string} expected";
+            }
+            if (message.source != null && message.hasOwnProperty("source"))
+                if (!$util.isString(message.source))
+                    return "source: string expected";
+            if (message.entityId != null && message.hasOwnProperty("entityId"))
+                if (!$util.isString(message.entityId))
+                    return "entityId: string expected";
+            return null;
+        };
+
+        /**
+         * Creates an AgentContext message from a plain object. Also converts values to their respective internal types.
+         * @function fromObject
+         * @memberof zho.AgentContext
+         * @static
+         * @param {Object.<string,*>} object Plain object
+         * @returns {zho.AgentContext} AgentContext
+         */
+        AgentContext.fromObject = function fromObject(object) {
+            if (object instanceof $root.zho.AgentContext)
+                return object;
+            let message = new $root.zho.AgentContext();
+            if (object.selectedEntities) {
+                if (!Array.isArray(object.selectedEntities))
+                    throw TypeError(".zho.AgentContext.selectedEntities: array expected");
+                message.selectedEntities = [];
+                for (let i = 0; i < object.selectedEntities.length; ++i)
+                    message.selectedEntities[i] = String(object.selectedEntities[i]);
+            }
+            if (object.sceneState) {
+                if (typeof object.sceneState !== "object")
+                    throw TypeError(".zho.AgentContext.sceneState: object expected");
+                message.sceneState = {};
+                for (let keys = Object.keys(object.sceneState), i = 0; i < keys.length; ++i)
+                    message.sceneState[keys[i]] = String(object.sceneState[keys[i]]);
+            }
+            if (object.source != null)
+                message.source = String(object.source);
+            if (object.entityId != null)
+                message.entityId = String(object.entityId);
+            return message;
+        };
+
+        /**
+         * Creates a plain object from an AgentContext message. Also converts values to other types if specified.
+         * @function toObject
+         * @memberof zho.AgentContext
+         * @static
+         * @param {zho.AgentContext} message AgentContext
+         * @param {$protobuf.IConversionOptions} [options] Conversion options
+         * @returns {Object.<string,*>} Plain object
+         */
+        AgentContext.toObject = function toObject(message, options) {
+            if (!options)
+                options = {};
+            let object = {};
+            if (options.arrays || options.defaults)
+                object.selectedEntities = [];
+            if (options.objects || options.defaults)
+                object.sceneState = {};
+            if (options.defaults) {
+                object.source = "";
+                object.entityId = "";
+            }
+            if (message.selectedEntities && message.selectedEntities.length) {
+                object.selectedEntities = [];
+                for (let j = 0; j < message.selectedEntities.length; ++j)
+                    object.selectedEntities[j] = message.selectedEntities[j];
+            }
+            let keys2;
+            if (message.sceneState && (keys2 = Object.keys(message.sceneState)).length) {
+                object.sceneState = {};
+                for (let j = 0; j < keys2.length; ++j)
+                    object.sceneState[keys2[j]] = message.sceneState[keys2[j]];
+            }
+            if (message.source != null && message.hasOwnProperty("source"))
+                object.source = message.source;
+            if (message.entityId != null && message.hasOwnProperty("entityId"))
+                object.entityId = message.entityId;
+            return object;
+        };
+
+        /**
+         * Converts this AgentContext to JSON.
+         * @function toJSON
+         * @memberof zho.AgentContext
+         * @instance
+         * @returns {Object.<string,*>} JSON object
+         */
+        AgentContext.prototype.toJSON = function toJSON() {
+            return this.constructor.toObject(this, $protobuf.util.toJSONOptions);
+        };
+
+        /**
+         * Gets the default type url for AgentContext
+         * @function getTypeUrl
+         * @memberof zho.AgentContext
+         * @static
+         * @param {string} [typeUrlPrefix] your custom typeUrlPrefix(default "type.googleapis.com")
+         * @returns {string} The default type url
+         */
+        AgentContext.getTypeUrl = function getTypeUrl(typeUrlPrefix) {
+            if (typeUrlPrefix === undefined) {
+                typeUrlPrefix = "type.googleapis.com";
+            }
+            return typeUrlPrefix + "/zho.AgentContext";
+        };
+
+        return AgentContext;
+    })();
+
+    zho.AgentRequest = (function() {
+
+        /**
+         * Properties of an AgentRequest.
+         * @memberof zho
+         * @interface IAgentRequest
+         * @property {string|null} [id] AgentRequest id
+         * @property {zho.AgentRequestSource|null} [source] AgentRequest source
+         * @property {string|null} [naturalLanguage] AgentRequest naturalLanguage
+         * @property {zho.IStructuredIntent|null} [intent] AgentRequest intent
+         * @property {zho.IAgentContext|null} [context] AgentRequest context
+         * @property {number|Long|null} [timestamp] AgentRequest timestamp
+         */
+
+        /**
+         * Constructs a new AgentRequest.
+         * @memberof zho
+         * @classdesc Represents an AgentRequest.
+         * @implements IAgentRequest
+         * @constructor
+         * @param {zho.IAgentRequest=} [properties] Properties to set
+         */
+        function AgentRequest(properties) {
+            if (properties)
+                for (let keys = Object.keys(properties), i = 0; i < keys.length; ++i)
+                    if (properties[keys[i]] != null)
+                        this[keys[i]] = properties[keys[i]];
+        }
+
+        /**
+         * AgentRequest id.
+         * @member {string} id
+         * @memberof zho.AgentRequest
+         * @instance
+         */
+        AgentRequest.prototype.id = "";
+
+        /**
+         * AgentRequest source.
+         * @member {zho.AgentRequestSource} source
+         * @memberof zho.AgentRequest
+         * @instance
+         */
+        AgentRequest.prototype.source = 0;
+
+        /**
+         * AgentRequest naturalLanguage.
+         * @member {string} naturalLanguage
+         * @memberof zho.AgentRequest
+         * @instance
+         */
+        AgentRequest.prototype.naturalLanguage = "";
+
+        /**
+         * AgentRequest intent.
+         * @member {zho.IStructuredIntent|null|undefined} intent
+         * @memberof zho.AgentRequest
+         * @instance
+         */
+        AgentRequest.prototype.intent = null;
+
+        /**
+         * AgentRequest context.
+         * @member {zho.IAgentContext|null|undefined} context
+         * @memberof zho.AgentRequest
+         * @instance
+         */
+        AgentRequest.prototype.context = null;
+
+        /**
+         * AgentRequest timestamp.
+         * @member {number|Long} timestamp
+         * @memberof zho.AgentRequest
+         * @instance
+         */
+        AgentRequest.prototype.timestamp = $util.Long ? $util.Long.fromBits(0,0,false) : 0;
+
+        /**
+         * Creates a new AgentRequest instance using the specified properties.
+         * @function create
+         * @memberof zho.AgentRequest
+         * @static
+         * @param {zho.IAgentRequest=} [properties] Properties to set
+         * @returns {zho.AgentRequest} AgentRequest instance
+         */
+        AgentRequest.create = function create(properties) {
+            return new AgentRequest(properties);
+        };
+
+        /**
+         * Encodes the specified AgentRequest message. Does not implicitly {@link zho.AgentRequest.verify|verify} messages.
+         * @function encode
+         * @memberof zho.AgentRequest
+         * @static
+         * @param {zho.IAgentRequest} message AgentRequest message or plain object to encode
+         * @param {$protobuf.Writer} [writer] Writer to encode to
+         * @returns {$protobuf.Writer} Writer
+         */
+        AgentRequest.encode = function encode(message, writer) {
+            if (!writer)
+                writer = $Writer.create();
+            if (message.id != null && Object.hasOwnProperty.call(message, "id"))
+                writer.uint32(/* id 1, wireType 2 =*/10).string(message.id);
+            if (message.source != null && Object.hasOwnProperty.call(message, "source"))
+                writer.uint32(/* id 2, wireType 0 =*/16).int32(message.source);
+            if (message.naturalLanguage != null && Object.hasOwnProperty.call(message, "naturalLanguage"))
+                writer.uint32(/* id 3, wireType 2 =*/26).string(message.naturalLanguage);
+            if (message.intent != null && Object.hasOwnProperty.call(message, "intent"))
+                $root.zho.StructuredIntent.encode(message.intent, writer.uint32(/* id 4, wireType 2 =*/34).fork()).ldelim();
+            if (message.context != null && Object.hasOwnProperty.call(message, "context"))
+                $root.zho.AgentContext.encode(message.context, writer.uint32(/* id 5, wireType 2 =*/42).fork()).ldelim();
+            if (message.timestamp != null && Object.hasOwnProperty.call(message, "timestamp"))
+                writer.uint32(/* id 6, wireType 0 =*/48).int64(message.timestamp);
+            return writer;
+        };
+
+        /**
+         * Encodes the specified AgentRequest message, length delimited. Does not implicitly {@link zho.AgentRequest.verify|verify} messages.
+         * @function encodeDelimited
+         * @memberof zho.AgentRequest
+         * @static
+         * @param {zho.IAgentRequest} message AgentRequest message or plain object to encode
+         * @param {$protobuf.Writer} [writer] Writer to encode to
+         * @returns {$protobuf.Writer} Writer
+         */
+        AgentRequest.encodeDelimited = function encodeDelimited(message, writer) {
+            return this.encode(message, writer).ldelim();
+        };
+
+        /**
+         * Decodes an AgentRequest message from the specified reader or buffer.
+         * @function decode
+         * @memberof zho.AgentRequest
+         * @static
+         * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+         * @param {number} [length] Message length if known beforehand
+         * @returns {zho.AgentRequest} AgentRequest
+         * @throws {Error} If the payload is not a reader or valid buffer
+         * @throws {$protobuf.util.ProtocolError} If required fields are missing
+         */
+        AgentRequest.decode = function decode(reader, length, error) {
+            if (!(reader instanceof $Reader))
+                reader = $Reader.create(reader);
+            let end = length === undefined ? reader.len : reader.pos + length, message = new $root.zho.AgentRequest();
+            while (reader.pos < end) {
+                let tag = reader.uint32();
+                if (tag === error)
+                    break;
+                switch (tag >>> 3) {
+                case 1: {
+                        message.id = reader.string();
+                        break;
+                    }
+                case 2: {
+                        message.source = reader.int32();
+                        break;
+                    }
+                case 3: {
+                        message.naturalLanguage = reader.string();
+                        break;
+                    }
+                case 4: {
+                        message.intent = $root.zho.StructuredIntent.decode(reader, reader.uint32());
+                        break;
+                    }
+                case 5: {
+                        message.context = $root.zho.AgentContext.decode(reader, reader.uint32());
+                        break;
+                    }
+                case 6: {
+                        message.timestamp = reader.int64();
+                        break;
+                    }
+                default:
+                    reader.skipType(tag & 7);
+                    break;
+                }
+            }
+            return message;
+        };
+
+        /**
+         * Decodes an AgentRequest message from the specified reader or buffer, length delimited.
+         * @function decodeDelimited
+         * @memberof zho.AgentRequest
+         * @static
+         * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+         * @returns {zho.AgentRequest} AgentRequest
+         * @throws {Error} If the payload is not a reader or valid buffer
+         * @throws {$protobuf.util.ProtocolError} If required fields are missing
+         */
+        AgentRequest.decodeDelimited = function decodeDelimited(reader) {
+            if (!(reader instanceof $Reader))
+                reader = new $Reader(reader);
+            return this.decode(reader, reader.uint32());
+        };
+
+        /**
+         * Verifies an AgentRequest message.
+         * @function verify
+         * @memberof zho.AgentRequest
+         * @static
+         * @param {Object.<string,*>} message Plain object to verify
+         * @returns {string|null} `null` if valid, otherwise the reason why it is not
+         */
+        AgentRequest.verify = function verify(message) {
+            if (typeof message !== "object" || message === null)
+                return "object expected";
+            if (message.id != null && message.hasOwnProperty("id"))
+                if (!$util.isString(message.id))
+                    return "id: string expected";
+            if (message.source != null && message.hasOwnProperty("source"))
+                switch (message.source) {
+                default:
+                    return "source: enum value expected";
+                case 0:
+                case 1:
+                case 2:
+                case 3:
+                case 4:
+                    break;
+                }
+            if (message.naturalLanguage != null && message.hasOwnProperty("naturalLanguage"))
+                if (!$util.isString(message.naturalLanguage))
+                    return "naturalLanguage: string expected";
+            if (message.intent != null && message.hasOwnProperty("intent")) {
+                let error = $root.zho.StructuredIntent.verify(message.intent);
+                if (error)
+                    return "intent." + error;
+            }
+            if (message.context != null && message.hasOwnProperty("context")) {
+                let error = $root.zho.AgentContext.verify(message.context);
+                if (error)
+                    return "context." + error;
+            }
+            if (message.timestamp != null && message.hasOwnProperty("timestamp"))
+                if (!$util.isInteger(message.timestamp) && !(message.timestamp && $util.isInteger(message.timestamp.low) && $util.isInteger(message.timestamp.high)))
+                    return "timestamp: integer|Long expected";
+            return null;
+        };
+
+        /**
+         * Creates an AgentRequest message from a plain object. Also converts values to their respective internal types.
+         * @function fromObject
+         * @memberof zho.AgentRequest
+         * @static
+         * @param {Object.<string,*>} object Plain object
+         * @returns {zho.AgentRequest} AgentRequest
+         */
+        AgentRequest.fromObject = function fromObject(object) {
+            if (object instanceof $root.zho.AgentRequest)
+                return object;
+            let message = new $root.zho.AgentRequest();
+            if (object.id != null)
+                message.id = String(object.id);
+            switch (object.source) {
+            default:
+                if (typeof object.source === "number") {
+                    message.source = object.source;
+                    break;
+                }
+                break;
+            case "SOURCE_UI":
+            case 0:
+                message.source = 0;
+                break;
+            case "SOURCE_ZENOH":
+            case 1:
+                message.source = 1;
+                break;
+            case "SOURCE_WEBSOCKET":
+            case 2:
+                message.source = 2;
+                break;
+            case "SOURCE_API":
+            case 3:
+                message.source = 3;
+                break;
+            case "SOURCE_MINIMAP":
+            case 4:
+                message.source = 4;
+                break;
+            }
+            if (object.naturalLanguage != null)
+                message.naturalLanguage = String(object.naturalLanguage);
+            if (object.intent != null) {
+                if (typeof object.intent !== "object")
+                    throw TypeError(".zho.AgentRequest.intent: object expected");
+                message.intent = $root.zho.StructuredIntent.fromObject(object.intent);
+            }
+            if (object.context != null) {
+                if (typeof object.context !== "object")
+                    throw TypeError(".zho.AgentRequest.context: object expected");
+                message.context = $root.zho.AgentContext.fromObject(object.context);
+            }
+            if (object.timestamp != null)
+                if ($util.Long)
+                    (message.timestamp = $util.Long.fromValue(object.timestamp)).unsigned = false;
+                else if (typeof object.timestamp === "string")
+                    message.timestamp = parseInt(object.timestamp, 10);
+                else if (typeof object.timestamp === "number")
+                    message.timestamp = object.timestamp;
+                else if (typeof object.timestamp === "object")
+                    message.timestamp = new $util.LongBits(object.timestamp.low >>> 0, object.timestamp.high >>> 0).toNumber();
+            return message;
+        };
+
+        /**
+         * Creates a plain object from an AgentRequest message. Also converts values to other types if specified.
+         * @function toObject
+         * @memberof zho.AgentRequest
+         * @static
+         * @param {zho.AgentRequest} message AgentRequest
+         * @param {$protobuf.IConversionOptions} [options] Conversion options
+         * @returns {Object.<string,*>} Plain object
+         */
+        AgentRequest.toObject = function toObject(message, options) {
+            if (!options)
+                options = {};
+            let object = {};
+            if (options.defaults) {
+                object.id = "";
+                object.source = options.enums === String ? "SOURCE_UI" : 0;
+                object.naturalLanguage = "";
+                object.intent = null;
+                object.context = null;
+                if ($util.Long) {
+                    let long = new $util.Long(0, 0, false);
+                    object.timestamp = options.longs === String ? long.toString() : options.longs === Number ? long.toNumber() : long;
+                } else
+                    object.timestamp = options.longs === String ? "0" : 0;
+            }
+            if (message.id != null && message.hasOwnProperty("id"))
+                object.id = message.id;
+            if (message.source != null && message.hasOwnProperty("source"))
+                object.source = options.enums === String ? $root.zho.AgentRequestSource[message.source] === undefined ? message.source : $root.zho.AgentRequestSource[message.source] : message.source;
+            if (message.naturalLanguage != null && message.hasOwnProperty("naturalLanguage"))
+                object.naturalLanguage = message.naturalLanguage;
+            if (message.intent != null && message.hasOwnProperty("intent"))
+                object.intent = $root.zho.StructuredIntent.toObject(message.intent, options);
+            if (message.context != null && message.hasOwnProperty("context"))
+                object.context = $root.zho.AgentContext.toObject(message.context, options);
+            if (message.timestamp != null && message.hasOwnProperty("timestamp"))
+                if (typeof message.timestamp === "number")
+                    object.timestamp = options.longs === String ? String(message.timestamp) : message.timestamp;
+                else
+                    object.timestamp = options.longs === String ? $util.Long.prototype.toString.call(message.timestamp) : options.longs === Number ? new $util.LongBits(message.timestamp.low >>> 0, message.timestamp.high >>> 0).toNumber() : message.timestamp;
+            return object;
+        };
+
+        /**
+         * Converts this AgentRequest to JSON.
+         * @function toJSON
+         * @memberof zho.AgentRequest
+         * @instance
+         * @returns {Object.<string,*>} JSON object
+         */
+        AgentRequest.prototype.toJSON = function toJSON() {
+            return this.constructor.toObject(this, $protobuf.util.toJSONOptions);
+        };
+
+        /**
+         * Gets the default type url for AgentRequest
+         * @function getTypeUrl
+         * @memberof zho.AgentRequest
+         * @static
+         * @param {string} [typeUrlPrefix] your custom typeUrlPrefix(default "type.googleapis.com")
+         * @returns {string} The default type url
+         */
+        AgentRequest.getTypeUrl = function getTypeUrl(typeUrlPrefix) {
+            if (typeUrlPrefix === undefined) {
+                typeUrlPrefix = "type.googleapis.com";
+            }
+            return typeUrlPrefix + "/zho.AgentRequest";
+        };
+
+        return AgentRequest;
+    })();
+
+    /**
+     * AgentEventType enum.
+     * @name zho.AgentEventType
+     * @enum {number}
+     * @property {number} AGENT_THINKING=0 AGENT_THINKING value
+     * @property {number} AGENT_WORKFLOW_SELECTED=1 AGENT_WORKFLOW_SELECTED value
+     * @property {number} AGENT_WORKFLOW_GENERATED=2 AGENT_WORKFLOW_GENERATED value
+     * @property {number} AGENT_NODE_STARTED=3 AGENT_NODE_STARTED value
+     * @property {number} AGENT_NODE_COMPLETED=4 AGENT_NODE_COMPLETED value
+     * @property {number} AGENT_APPROVAL_NEEDED=5 AGENT_APPROVAL_NEEDED value
+     * @property {number} AGENT_COMPLETED=6 AGENT_COMPLETED value
+     * @property {number} AGENT_FAILED=7 AGENT_FAILED value
+     */
+    zho.AgentEventType = (function() {
+        const valuesById = {}, values = Object.create(valuesById);
+        values[valuesById[0] = "AGENT_THINKING"] = 0;
+        values[valuesById[1] = "AGENT_WORKFLOW_SELECTED"] = 1;
+        values[valuesById[2] = "AGENT_WORKFLOW_GENERATED"] = 2;
+        values[valuesById[3] = "AGENT_NODE_STARTED"] = 3;
+        values[valuesById[4] = "AGENT_NODE_COMPLETED"] = 4;
+        values[valuesById[5] = "AGENT_APPROVAL_NEEDED"] = 5;
+        values[valuesById[6] = "AGENT_COMPLETED"] = 6;
+        values[valuesById[7] = "AGENT_FAILED"] = 7;
+        return values;
+    })();
+
+    zho.AgentEvent = (function() {
+
+        /**
+         * Properties of an AgentEvent.
+         * @memberof zho
+         * @interface IAgentEvent
+         * @property {string|null} [requestId] AgentEvent requestId
+         * @property {zho.AgentEventType|null} [eventType] AgentEvent eventType
+         * @property {string|null} [message] AgentEvent message
+         * @property {string|null} [workflowId] AgentEvent workflowId
+         * @property {string|null} [nodeId] AgentEvent nodeId
+         * @property {string|null} [nodeStatus] AgentEvent nodeStatus
+         * @property {number|Long|null} [timestamp] AgentEvent timestamp
+         */
+
+        /**
+         * Constructs a new AgentEvent.
+         * @memberof zho
+         * @classdesc Represents an AgentEvent.
+         * @implements IAgentEvent
+         * @constructor
+         * @param {zho.IAgentEvent=} [properties] Properties to set
+         */
+        function AgentEvent(properties) {
+            if (properties)
+                for (let keys = Object.keys(properties), i = 0; i < keys.length; ++i)
+                    if (properties[keys[i]] != null)
+                        this[keys[i]] = properties[keys[i]];
+        }
+
+        /**
+         * AgentEvent requestId.
+         * @member {string} requestId
+         * @memberof zho.AgentEvent
+         * @instance
+         */
+        AgentEvent.prototype.requestId = "";
+
+        /**
+         * AgentEvent eventType.
+         * @member {zho.AgentEventType} eventType
+         * @memberof zho.AgentEvent
+         * @instance
+         */
+        AgentEvent.prototype.eventType = 0;
+
+        /**
+         * AgentEvent message.
+         * @member {string} message
+         * @memberof zho.AgentEvent
+         * @instance
+         */
+        AgentEvent.prototype.message = "";
+
+        /**
+         * AgentEvent workflowId.
+         * @member {string} workflowId
+         * @memberof zho.AgentEvent
+         * @instance
+         */
+        AgentEvent.prototype.workflowId = "";
+
+        /**
+         * AgentEvent nodeId.
+         * @member {string} nodeId
+         * @memberof zho.AgentEvent
+         * @instance
+         */
+        AgentEvent.prototype.nodeId = "";
+
+        /**
+         * AgentEvent nodeStatus.
+         * @member {string} nodeStatus
+         * @memberof zho.AgentEvent
+         * @instance
+         */
+        AgentEvent.prototype.nodeStatus = "";
+
+        /**
+         * AgentEvent timestamp.
+         * @member {number|Long} timestamp
+         * @memberof zho.AgentEvent
+         * @instance
+         */
+        AgentEvent.prototype.timestamp = $util.Long ? $util.Long.fromBits(0,0,false) : 0;
+
+        /**
+         * Creates a new AgentEvent instance using the specified properties.
+         * @function create
+         * @memberof zho.AgentEvent
+         * @static
+         * @param {zho.IAgentEvent=} [properties] Properties to set
+         * @returns {zho.AgentEvent} AgentEvent instance
+         */
+        AgentEvent.create = function create(properties) {
+            return new AgentEvent(properties);
+        };
+
+        /**
+         * Encodes the specified AgentEvent message. Does not implicitly {@link zho.AgentEvent.verify|verify} messages.
+         * @function encode
+         * @memberof zho.AgentEvent
+         * @static
+         * @param {zho.IAgentEvent} message AgentEvent message or plain object to encode
+         * @param {$protobuf.Writer} [writer] Writer to encode to
+         * @returns {$protobuf.Writer} Writer
+         */
+        AgentEvent.encode = function encode(message, writer) {
+            if (!writer)
+                writer = $Writer.create();
+            if (message.requestId != null && Object.hasOwnProperty.call(message, "requestId"))
+                writer.uint32(/* id 1, wireType 2 =*/10).string(message.requestId);
+            if (message.eventType != null && Object.hasOwnProperty.call(message, "eventType"))
+                writer.uint32(/* id 2, wireType 0 =*/16).int32(message.eventType);
+            if (message.message != null && Object.hasOwnProperty.call(message, "message"))
+                writer.uint32(/* id 3, wireType 2 =*/26).string(message.message);
+            if (message.workflowId != null && Object.hasOwnProperty.call(message, "workflowId"))
+                writer.uint32(/* id 4, wireType 2 =*/34).string(message.workflowId);
+            if (message.nodeId != null && Object.hasOwnProperty.call(message, "nodeId"))
+                writer.uint32(/* id 5, wireType 2 =*/42).string(message.nodeId);
+            if (message.nodeStatus != null && Object.hasOwnProperty.call(message, "nodeStatus"))
+                writer.uint32(/* id 6, wireType 2 =*/50).string(message.nodeStatus);
+            if (message.timestamp != null && Object.hasOwnProperty.call(message, "timestamp"))
+                writer.uint32(/* id 7, wireType 0 =*/56).int64(message.timestamp);
+            return writer;
+        };
+
+        /**
+         * Encodes the specified AgentEvent message, length delimited. Does not implicitly {@link zho.AgentEvent.verify|verify} messages.
+         * @function encodeDelimited
+         * @memberof zho.AgentEvent
+         * @static
+         * @param {zho.IAgentEvent} message AgentEvent message or plain object to encode
+         * @param {$protobuf.Writer} [writer] Writer to encode to
+         * @returns {$protobuf.Writer} Writer
+         */
+        AgentEvent.encodeDelimited = function encodeDelimited(message, writer) {
+            return this.encode(message, writer).ldelim();
+        };
+
+        /**
+         * Decodes an AgentEvent message from the specified reader or buffer.
+         * @function decode
+         * @memberof zho.AgentEvent
+         * @static
+         * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+         * @param {number} [length] Message length if known beforehand
+         * @returns {zho.AgentEvent} AgentEvent
+         * @throws {Error} If the payload is not a reader or valid buffer
+         * @throws {$protobuf.util.ProtocolError} If required fields are missing
+         */
+        AgentEvent.decode = function decode(reader, length, error) {
+            if (!(reader instanceof $Reader))
+                reader = $Reader.create(reader);
+            let end = length === undefined ? reader.len : reader.pos + length, message = new $root.zho.AgentEvent();
+            while (reader.pos < end) {
+                let tag = reader.uint32();
+                if (tag === error)
+                    break;
+                switch (tag >>> 3) {
+                case 1: {
+                        message.requestId = reader.string();
+                        break;
+                    }
+                case 2: {
+                        message.eventType = reader.int32();
+                        break;
+                    }
+                case 3: {
+                        message.message = reader.string();
+                        break;
+                    }
+                case 4: {
+                        message.workflowId = reader.string();
+                        break;
+                    }
+                case 5: {
+                        message.nodeId = reader.string();
+                        break;
+                    }
+                case 6: {
+                        message.nodeStatus = reader.string();
+                        break;
+                    }
+                case 7: {
+                        message.timestamp = reader.int64();
+                        break;
+                    }
+                default:
+                    reader.skipType(tag & 7);
+                    break;
+                }
+            }
+            return message;
+        };
+
+        /**
+         * Decodes an AgentEvent message from the specified reader or buffer, length delimited.
+         * @function decodeDelimited
+         * @memberof zho.AgentEvent
+         * @static
+         * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+         * @returns {zho.AgentEvent} AgentEvent
+         * @throws {Error} If the payload is not a reader or valid buffer
+         * @throws {$protobuf.util.ProtocolError} If required fields are missing
+         */
+        AgentEvent.decodeDelimited = function decodeDelimited(reader) {
+            if (!(reader instanceof $Reader))
+                reader = new $Reader(reader);
+            return this.decode(reader, reader.uint32());
+        };
+
+        /**
+         * Verifies an AgentEvent message.
+         * @function verify
+         * @memberof zho.AgentEvent
+         * @static
+         * @param {Object.<string,*>} message Plain object to verify
+         * @returns {string|null} `null` if valid, otherwise the reason why it is not
+         */
+        AgentEvent.verify = function verify(message) {
+            if (typeof message !== "object" || message === null)
+                return "object expected";
+            if (message.requestId != null && message.hasOwnProperty("requestId"))
+                if (!$util.isString(message.requestId))
+                    return "requestId: string expected";
+            if (message.eventType != null && message.hasOwnProperty("eventType"))
+                switch (message.eventType) {
+                default:
+                    return "eventType: enum value expected";
+                case 0:
+                case 1:
+                case 2:
+                case 3:
+                case 4:
+                case 5:
+                case 6:
+                case 7:
+                    break;
+                }
+            if (message.message != null && message.hasOwnProperty("message"))
+                if (!$util.isString(message.message))
+                    return "message: string expected";
+            if (message.workflowId != null && message.hasOwnProperty("workflowId"))
+                if (!$util.isString(message.workflowId))
+                    return "workflowId: string expected";
+            if (message.nodeId != null && message.hasOwnProperty("nodeId"))
+                if (!$util.isString(message.nodeId))
+                    return "nodeId: string expected";
+            if (message.nodeStatus != null && message.hasOwnProperty("nodeStatus"))
+                if (!$util.isString(message.nodeStatus))
+                    return "nodeStatus: string expected";
+            if (message.timestamp != null && message.hasOwnProperty("timestamp"))
+                if (!$util.isInteger(message.timestamp) && !(message.timestamp && $util.isInteger(message.timestamp.low) && $util.isInteger(message.timestamp.high)))
+                    return "timestamp: integer|Long expected";
+            return null;
+        };
+
+        /**
+         * Creates an AgentEvent message from a plain object. Also converts values to their respective internal types.
+         * @function fromObject
+         * @memberof zho.AgentEvent
+         * @static
+         * @param {Object.<string,*>} object Plain object
+         * @returns {zho.AgentEvent} AgentEvent
+         */
+        AgentEvent.fromObject = function fromObject(object) {
+            if (object instanceof $root.zho.AgentEvent)
+                return object;
+            let message = new $root.zho.AgentEvent();
+            if (object.requestId != null)
+                message.requestId = String(object.requestId);
+            switch (object.eventType) {
+            default:
+                if (typeof object.eventType === "number") {
+                    message.eventType = object.eventType;
+                    break;
+                }
+                break;
+            case "AGENT_THINKING":
+            case 0:
+                message.eventType = 0;
+                break;
+            case "AGENT_WORKFLOW_SELECTED":
+            case 1:
+                message.eventType = 1;
+                break;
+            case "AGENT_WORKFLOW_GENERATED":
+            case 2:
+                message.eventType = 2;
+                break;
+            case "AGENT_NODE_STARTED":
+            case 3:
+                message.eventType = 3;
+                break;
+            case "AGENT_NODE_COMPLETED":
+            case 4:
+                message.eventType = 4;
+                break;
+            case "AGENT_APPROVAL_NEEDED":
+            case 5:
+                message.eventType = 5;
+                break;
+            case "AGENT_COMPLETED":
+            case 6:
+                message.eventType = 6;
+                break;
+            case "AGENT_FAILED":
+            case 7:
+                message.eventType = 7;
+                break;
+            }
+            if (object.message != null)
+                message.message = String(object.message);
+            if (object.workflowId != null)
+                message.workflowId = String(object.workflowId);
+            if (object.nodeId != null)
+                message.nodeId = String(object.nodeId);
+            if (object.nodeStatus != null)
+                message.nodeStatus = String(object.nodeStatus);
+            if (object.timestamp != null)
+                if ($util.Long)
+                    (message.timestamp = $util.Long.fromValue(object.timestamp)).unsigned = false;
+                else if (typeof object.timestamp === "string")
+                    message.timestamp = parseInt(object.timestamp, 10);
+                else if (typeof object.timestamp === "number")
+                    message.timestamp = object.timestamp;
+                else if (typeof object.timestamp === "object")
+                    message.timestamp = new $util.LongBits(object.timestamp.low >>> 0, object.timestamp.high >>> 0).toNumber();
+            return message;
+        };
+
+        /**
+         * Creates a plain object from an AgentEvent message. Also converts values to other types if specified.
+         * @function toObject
+         * @memberof zho.AgentEvent
+         * @static
+         * @param {zho.AgentEvent} message AgentEvent
+         * @param {$protobuf.IConversionOptions} [options] Conversion options
+         * @returns {Object.<string,*>} Plain object
+         */
+        AgentEvent.toObject = function toObject(message, options) {
+            if (!options)
+                options = {};
+            let object = {};
+            if (options.defaults) {
+                object.requestId = "";
+                object.eventType = options.enums === String ? "AGENT_THINKING" : 0;
+                object.message = "";
+                object.workflowId = "";
+                object.nodeId = "";
+                object.nodeStatus = "";
+                if ($util.Long) {
+                    let long = new $util.Long(0, 0, false);
+                    object.timestamp = options.longs === String ? long.toString() : options.longs === Number ? long.toNumber() : long;
+                } else
+                    object.timestamp = options.longs === String ? "0" : 0;
+            }
+            if (message.requestId != null && message.hasOwnProperty("requestId"))
+                object.requestId = message.requestId;
+            if (message.eventType != null && message.hasOwnProperty("eventType"))
+                object.eventType = options.enums === String ? $root.zho.AgentEventType[message.eventType] === undefined ? message.eventType : $root.zho.AgentEventType[message.eventType] : message.eventType;
+            if (message.message != null && message.hasOwnProperty("message"))
+                object.message = message.message;
+            if (message.workflowId != null && message.hasOwnProperty("workflowId"))
+                object.workflowId = message.workflowId;
+            if (message.nodeId != null && message.hasOwnProperty("nodeId"))
+                object.nodeId = message.nodeId;
+            if (message.nodeStatus != null && message.hasOwnProperty("nodeStatus"))
+                object.nodeStatus = message.nodeStatus;
+            if (message.timestamp != null && message.hasOwnProperty("timestamp"))
+                if (typeof message.timestamp === "number")
+                    object.timestamp = options.longs === String ? String(message.timestamp) : message.timestamp;
+                else
+                    object.timestamp = options.longs === String ? $util.Long.prototype.toString.call(message.timestamp) : options.longs === Number ? new $util.LongBits(message.timestamp.low >>> 0, message.timestamp.high >>> 0).toNumber() : message.timestamp;
+            return object;
+        };
+
+        /**
+         * Converts this AgentEvent to JSON.
+         * @function toJSON
+         * @memberof zho.AgentEvent
+         * @instance
+         * @returns {Object.<string,*>} JSON object
+         */
+        AgentEvent.prototype.toJSON = function toJSON() {
+            return this.constructor.toObject(this, $protobuf.util.toJSONOptions);
+        };
+
+        /**
+         * Gets the default type url for AgentEvent
+         * @function getTypeUrl
+         * @memberof zho.AgentEvent
+         * @static
+         * @param {string} [typeUrlPrefix] your custom typeUrlPrefix(default "type.googleapis.com")
+         * @returns {string} The default type url
+         */
+        AgentEvent.getTypeUrl = function getTypeUrl(typeUrlPrefix) {
+            if (typeUrlPrefix === undefined) {
+                typeUrlPrefix = "type.googleapis.com";
+            }
+            return typeUrlPrefix + "/zho.AgentEvent";
+        };
+
+        return AgentEvent;
+    })();
+
+    /**
+     * TaskPhase enum.
+     * @name zho.TaskPhase
+     * @enum {number}
+     * @property {number} PHASE_CREATED=0 PHASE_CREATED value
+     * @property {number} PHASE_PLANNING=1 PHASE_PLANNING value
+     * @property {number} PHASE_AWAITING_APPROVAL=2 PHASE_AWAITING_APPROVAL value
+     * @property {number} PHASE_APPROVED=3 PHASE_APPROVED value
+     * @property {number} PHASE_EXECUTING=4 PHASE_EXECUTING value
+     * @property {number} PHASE_COMPLETED=5 PHASE_COMPLETED value
+     * @property {number} PHASE_FAILED=6 PHASE_FAILED value
+     * @property {number} PHASE_REJECTED=7 PHASE_REJECTED value
+     */
+    zho.TaskPhase = (function() {
+        const valuesById = {}, values = Object.create(valuesById);
+        values[valuesById[0] = "PHASE_CREATED"] = 0;
+        values[valuesById[1] = "PHASE_PLANNING"] = 1;
+        values[valuesById[2] = "PHASE_AWAITING_APPROVAL"] = 2;
+        values[valuesById[3] = "PHASE_APPROVED"] = 3;
+        values[valuesById[4] = "PHASE_EXECUTING"] = 4;
+        values[valuesById[5] = "PHASE_COMPLETED"] = 5;
+        values[valuesById[6] = "PHASE_FAILED"] = 6;
+        values[valuesById[7] = "PHASE_REJECTED"] = 7;
+        return values;
+    })();
+
+    /**
+     * AllocationTarget enum.
+     * @name zho.AllocationTarget
+     * @enum {number}
+     * @property {number} ALLOC_HUMAN=0 ALLOC_HUMAN value
+     * @property {number} ALLOC_MACHINE=1 ALLOC_MACHINE value
+     * @property {number} ALLOC_COLLABORATIVE=2 ALLOC_COLLABORATIVE value
+     */
+    zho.AllocationTarget = (function() {
+        const valuesById = {}, values = Object.create(valuesById);
+        values[valuesById[0] = "ALLOC_HUMAN"] = 0;
+        values[valuesById[1] = "ALLOC_MACHINE"] = 1;
+        values[valuesById[2] = "ALLOC_COLLABORATIVE"] = 2;
+        return values;
+    })();
+
+    zho.TaskEntity = (function() {
+
+        /**
+         * Properties of a TaskEntity.
+         * @memberof zho
+         * @interface ITaskEntity
+         * @property {string|null} [entityId] TaskEntity entityId
+         * @property {zho.TaskEntity.TaskRole|null} [role] TaskEntity role
+         * @property {zho.EntityCategory|null} [category] TaskEntity category
+         * @property {string|null} [displayName] TaskEntity displayName
+         */
+
+        /**
+         * Constructs a new TaskEntity.
+         * @memberof zho
+         * @classdesc Represents a TaskEntity.
+         * @implements ITaskEntity
+         * @constructor
+         * @param {zho.ITaskEntity=} [properties] Properties to set
+         */
+        function TaskEntity(properties) {
+            if (properties)
+                for (let keys = Object.keys(properties), i = 0; i < keys.length; ++i)
+                    if (properties[keys[i]] != null)
+                        this[keys[i]] = properties[keys[i]];
+        }
+
+        /**
+         * TaskEntity entityId.
+         * @member {string} entityId
+         * @memberof zho.TaskEntity
+         * @instance
+         */
+        TaskEntity.prototype.entityId = "";
+
+        /**
+         * TaskEntity role.
+         * @member {zho.TaskEntity.TaskRole} role
+         * @memberof zho.TaskEntity
+         * @instance
+         */
+        TaskEntity.prototype.role = 0;
+
+        /**
+         * TaskEntity category.
+         * @member {zho.EntityCategory} category
+         * @memberof zho.TaskEntity
+         * @instance
+         */
+        TaskEntity.prototype.category = 0;
+
+        /**
+         * TaskEntity displayName.
+         * @member {string} displayName
+         * @memberof zho.TaskEntity
+         * @instance
+         */
+        TaskEntity.prototype.displayName = "";
+
+        /**
+         * Creates a new TaskEntity instance using the specified properties.
+         * @function create
+         * @memberof zho.TaskEntity
+         * @static
+         * @param {zho.ITaskEntity=} [properties] Properties to set
+         * @returns {zho.TaskEntity} TaskEntity instance
+         */
+        TaskEntity.create = function create(properties) {
+            return new TaskEntity(properties);
+        };
+
+        /**
+         * Encodes the specified TaskEntity message. Does not implicitly {@link zho.TaskEntity.verify|verify} messages.
+         * @function encode
+         * @memberof zho.TaskEntity
+         * @static
+         * @param {zho.ITaskEntity} message TaskEntity message or plain object to encode
+         * @param {$protobuf.Writer} [writer] Writer to encode to
+         * @returns {$protobuf.Writer} Writer
+         */
+        TaskEntity.encode = function encode(message, writer) {
+            if (!writer)
+                writer = $Writer.create();
+            if (message.entityId != null && Object.hasOwnProperty.call(message, "entityId"))
+                writer.uint32(/* id 1, wireType 2 =*/10).string(message.entityId);
+            if (message.role != null && Object.hasOwnProperty.call(message, "role"))
+                writer.uint32(/* id 2, wireType 0 =*/16).int32(message.role);
+            if (message.category != null && Object.hasOwnProperty.call(message, "category"))
+                writer.uint32(/* id 3, wireType 0 =*/24).int32(message.category);
+            if (message.displayName != null && Object.hasOwnProperty.call(message, "displayName"))
+                writer.uint32(/* id 4, wireType 2 =*/34).string(message.displayName);
+            return writer;
+        };
+
+        /**
+         * Encodes the specified TaskEntity message, length delimited. Does not implicitly {@link zho.TaskEntity.verify|verify} messages.
+         * @function encodeDelimited
+         * @memberof zho.TaskEntity
+         * @static
+         * @param {zho.ITaskEntity} message TaskEntity message or plain object to encode
+         * @param {$protobuf.Writer} [writer] Writer to encode to
+         * @returns {$protobuf.Writer} Writer
+         */
+        TaskEntity.encodeDelimited = function encodeDelimited(message, writer) {
+            return this.encode(message, writer).ldelim();
+        };
+
+        /**
+         * Decodes a TaskEntity message from the specified reader or buffer.
+         * @function decode
+         * @memberof zho.TaskEntity
+         * @static
+         * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+         * @param {number} [length] Message length if known beforehand
+         * @returns {zho.TaskEntity} TaskEntity
+         * @throws {Error} If the payload is not a reader or valid buffer
+         * @throws {$protobuf.util.ProtocolError} If required fields are missing
+         */
+        TaskEntity.decode = function decode(reader, length, error) {
+            if (!(reader instanceof $Reader))
+                reader = $Reader.create(reader);
+            let end = length === undefined ? reader.len : reader.pos + length, message = new $root.zho.TaskEntity();
+            while (reader.pos < end) {
+                let tag = reader.uint32();
+                if (tag === error)
+                    break;
+                switch (tag >>> 3) {
+                case 1: {
+                        message.entityId = reader.string();
+                        break;
+                    }
+                case 2: {
+                        message.role = reader.int32();
+                        break;
+                    }
+                case 3: {
+                        message.category = reader.int32();
+                        break;
+                    }
+                case 4: {
+                        message.displayName = reader.string();
+                        break;
+                    }
+                default:
+                    reader.skipType(tag & 7);
+                    break;
+                }
+            }
+            return message;
+        };
+
+        /**
+         * Decodes a TaskEntity message from the specified reader or buffer, length delimited.
+         * @function decodeDelimited
+         * @memberof zho.TaskEntity
+         * @static
+         * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+         * @returns {zho.TaskEntity} TaskEntity
+         * @throws {Error} If the payload is not a reader or valid buffer
+         * @throws {$protobuf.util.ProtocolError} If required fields are missing
+         */
+        TaskEntity.decodeDelimited = function decodeDelimited(reader) {
+            if (!(reader instanceof $Reader))
+                reader = new $Reader(reader);
+            return this.decode(reader, reader.uint32());
+        };
+
+        /**
+         * Verifies a TaskEntity message.
+         * @function verify
+         * @memberof zho.TaskEntity
+         * @static
+         * @param {Object.<string,*>} message Plain object to verify
+         * @returns {string|null} `null` if valid, otherwise the reason why it is not
+         */
+        TaskEntity.verify = function verify(message) {
+            if (typeof message !== "object" || message === null)
+                return "object expected";
+            if (message.entityId != null && message.hasOwnProperty("entityId"))
+                if (!$util.isString(message.entityId))
+                    return "entityId: string expected";
+            if (message.role != null && message.hasOwnProperty("role"))
+                switch (message.role) {
+                default:
+                    return "role: enum value expected";
+                case 0:
+                case 1:
+                case 2:
+                    break;
+                }
+            if (message.category != null && message.hasOwnProperty("category"))
+                switch (message.category) {
+                default:
+                    return "category: enum value expected";
+                case 0:
+                case 1:
+                case 2:
+                    break;
+                }
+            if (message.displayName != null && message.hasOwnProperty("displayName"))
+                if (!$util.isString(message.displayName))
+                    return "displayName: string expected";
+            return null;
+        };
+
+        /**
+         * Creates a TaskEntity message from a plain object. Also converts values to their respective internal types.
+         * @function fromObject
+         * @memberof zho.TaskEntity
+         * @static
+         * @param {Object.<string,*>} object Plain object
+         * @returns {zho.TaskEntity} TaskEntity
+         */
+        TaskEntity.fromObject = function fromObject(object) {
+            if (object instanceof $root.zho.TaskEntity)
+                return object;
+            let message = new $root.zho.TaskEntity();
+            if (object.entityId != null)
+                message.entityId = String(object.entityId);
+            switch (object.role) {
+            default:
+                if (typeof object.role === "number") {
+                    message.role = object.role;
+                    break;
+                }
+                break;
+            case "ROLE_PRIMARY":
+            case 0:
+                message.role = 0;
+                break;
+            case "ROLE_SECONDARY":
+            case 1:
+                message.role = 1;
+                break;
+            case "ROLE_OBSERVER":
+            case 2:
+                message.role = 2;
+                break;
+            }
+            switch (object.category) {
+            default:
+                if (typeof object.category === "number") {
+                    message.category = object.category;
+                    break;
+                }
+                break;
+            case "ENTITY_HUMAN":
+            case 0:
+                message.category = 0;
+                break;
+            case "ENTITY_MACHINE":
+            case 1:
+                message.category = 1;
+                break;
+            case "ENTITY_OBJECT":
+            case 2:
+                message.category = 2;
+                break;
+            }
+            if (object.displayName != null)
+                message.displayName = String(object.displayName);
+            return message;
+        };
+
+        /**
+         * Creates a plain object from a TaskEntity message. Also converts values to other types if specified.
+         * @function toObject
+         * @memberof zho.TaskEntity
+         * @static
+         * @param {zho.TaskEntity} message TaskEntity
+         * @param {$protobuf.IConversionOptions} [options] Conversion options
+         * @returns {Object.<string,*>} Plain object
+         */
+        TaskEntity.toObject = function toObject(message, options) {
+            if (!options)
+                options = {};
+            let object = {};
+            if (options.defaults) {
+                object.entityId = "";
+                object.role = options.enums === String ? "ROLE_PRIMARY" : 0;
+                object.category = options.enums === String ? "ENTITY_HUMAN" : 0;
+                object.displayName = "";
+            }
+            if (message.entityId != null && message.hasOwnProperty("entityId"))
+                object.entityId = message.entityId;
+            if (message.role != null && message.hasOwnProperty("role"))
+                object.role = options.enums === String ? $root.zho.TaskEntity.TaskRole[message.role] === undefined ? message.role : $root.zho.TaskEntity.TaskRole[message.role] : message.role;
+            if (message.category != null && message.hasOwnProperty("category"))
+                object.category = options.enums === String ? $root.zho.EntityCategory[message.category] === undefined ? message.category : $root.zho.EntityCategory[message.category] : message.category;
+            if (message.displayName != null && message.hasOwnProperty("displayName"))
+                object.displayName = message.displayName;
+            return object;
+        };
+
+        /**
+         * Converts this TaskEntity to JSON.
+         * @function toJSON
+         * @memberof zho.TaskEntity
+         * @instance
+         * @returns {Object.<string,*>} JSON object
+         */
+        TaskEntity.prototype.toJSON = function toJSON() {
+            return this.constructor.toObject(this, $protobuf.util.toJSONOptions);
+        };
+
+        /**
+         * Gets the default type url for TaskEntity
+         * @function getTypeUrl
+         * @memberof zho.TaskEntity
+         * @static
+         * @param {string} [typeUrlPrefix] your custom typeUrlPrefix(default "type.googleapis.com")
+         * @returns {string} The default type url
+         */
+        TaskEntity.getTypeUrl = function getTypeUrl(typeUrlPrefix) {
+            if (typeUrlPrefix === undefined) {
+                typeUrlPrefix = "type.googleapis.com";
+            }
+            return typeUrlPrefix + "/zho.TaskEntity";
+        };
+
+        /**
+         * TaskRole enum.
+         * @name zho.TaskEntity.TaskRole
+         * @enum {number}
+         * @property {number} ROLE_PRIMARY=0 ROLE_PRIMARY value
+         * @property {number} ROLE_SECONDARY=1 ROLE_SECONDARY value
+         * @property {number} ROLE_OBSERVER=2 ROLE_OBSERVER value
+         */
+        TaskEntity.TaskRole = (function() {
+            const valuesById = {}, values = Object.create(valuesById);
+            values[valuesById[0] = "ROLE_PRIMARY"] = 0;
+            values[valuesById[1] = "ROLE_SECONDARY"] = 1;
+            values[valuesById[2] = "ROLE_OBSERVER"] = 2;
+            return values;
+        })();
+
+        return TaskEntity;
+    })();
+
+    zho.TaskExecutionState = (function() {
+
+        /**
+         * Properties of a TaskExecutionState.
+         * @memberof zho
+         * @interface ITaskExecutionState
+         * @property {number|Long|null} [startedAt] TaskExecutionState startedAt
+         * @property {number|Long|null} [completedAt] TaskExecutionState completedAt
+         * @property {number|Long|null} [estimatedDurationSec] TaskExecutionState estimatedDurationSec
+         * @property {number|Long|null} [actualDurationSec] TaskExecutionState actualDurationSec
+         * @property {number|null} [progress] TaskExecutionState progress
+         * @property {zho.TaskExecutionState.ExecutionOutcome|null} [outcome] TaskExecutionState outcome
+         */
+
+        /**
+         * Constructs a new TaskExecutionState.
+         * @memberof zho
+         * @classdesc Represents a TaskExecutionState.
+         * @implements ITaskExecutionState
+         * @constructor
+         * @param {zho.ITaskExecutionState=} [properties] Properties to set
+         */
+        function TaskExecutionState(properties) {
+            if (properties)
+                for (let keys = Object.keys(properties), i = 0; i < keys.length; ++i)
+                    if (properties[keys[i]] != null)
+                        this[keys[i]] = properties[keys[i]];
+        }
+
+        /**
+         * TaskExecutionState startedAt.
+         * @member {number|Long} startedAt
+         * @memberof zho.TaskExecutionState
+         * @instance
+         */
+        TaskExecutionState.prototype.startedAt = $util.Long ? $util.Long.fromBits(0,0,false) : 0;
+
+        /**
+         * TaskExecutionState completedAt.
+         * @member {number|Long} completedAt
+         * @memberof zho.TaskExecutionState
+         * @instance
+         */
+        TaskExecutionState.prototype.completedAt = $util.Long ? $util.Long.fromBits(0,0,false) : 0;
+
+        /**
+         * TaskExecutionState estimatedDurationSec.
+         * @member {number|Long} estimatedDurationSec
+         * @memberof zho.TaskExecutionState
+         * @instance
+         */
+        TaskExecutionState.prototype.estimatedDurationSec = $util.Long ? $util.Long.fromBits(0,0,false) : 0;
+
+        /**
+         * TaskExecutionState actualDurationSec.
+         * @member {number|Long} actualDurationSec
+         * @memberof zho.TaskExecutionState
+         * @instance
+         */
+        TaskExecutionState.prototype.actualDurationSec = $util.Long ? $util.Long.fromBits(0,0,false) : 0;
+
+        /**
+         * TaskExecutionState progress.
+         * @member {number} progress
+         * @memberof zho.TaskExecutionState
+         * @instance
+         */
+        TaskExecutionState.prototype.progress = 0;
+
+        /**
+         * TaskExecutionState outcome.
+         * @member {zho.TaskExecutionState.ExecutionOutcome} outcome
+         * @memberof zho.TaskExecutionState
+         * @instance
+         */
+        TaskExecutionState.prototype.outcome = 0;
+
+        /**
+         * Creates a new TaskExecutionState instance using the specified properties.
+         * @function create
+         * @memberof zho.TaskExecutionState
+         * @static
+         * @param {zho.ITaskExecutionState=} [properties] Properties to set
+         * @returns {zho.TaskExecutionState} TaskExecutionState instance
+         */
+        TaskExecutionState.create = function create(properties) {
+            return new TaskExecutionState(properties);
+        };
+
+        /**
+         * Encodes the specified TaskExecutionState message. Does not implicitly {@link zho.TaskExecutionState.verify|verify} messages.
+         * @function encode
+         * @memberof zho.TaskExecutionState
+         * @static
+         * @param {zho.ITaskExecutionState} message TaskExecutionState message or plain object to encode
+         * @param {$protobuf.Writer} [writer] Writer to encode to
+         * @returns {$protobuf.Writer} Writer
+         */
+        TaskExecutionState.encode = function encode(message, writer) {
+            if (!writer)
+                writer = $Writer.create();
+            if (message.startedAt != null && Object.hasOwnProperty.call(message, "startedAt"))
+                writer.uint32(/* id 1, wireType 0 =*/8).int64(message.startedAt);
+            if (message.completedAt != null && Object.hasOwnProperty.call(message, "completedAt"))
+                writer.uint32(/* id 2, wireType 0 =*/16).int64(message.completedAt);
+            if (message.estimatedDurationSec != null && Object.hasOwnProperty.call(message, "estimatedDurationSec"))
+                writer.uint32(/* id 3, wireType 0 =*/24).int64(message.estimatedDurationSec);
+            if (message.actualDurationSec != null && Object.hasOwnProperty.call(message, "actualDurationSec"))
+                writer.uint32(/* id 4, wireType 0 =*/32).int64(message.actualDurationSec);
+            if (message.progress != null && Object.hasOwnProperty.call(message, "progress"))
+                writer.uint32(/* id 5, wireType 5 =*/45).float(message.progress);
+            if (message.outcome != null && Object.hasOwnProperty.call(message, "outcome"))
+                writer.uint32(/* id 6, wireType 0 =*/48).int32(message.outcome);
+            return writer;
+        };
+
+        /**
+         * Encodes the specified TaskExecutionState message, length delimited. Does not implicitly {@link zho.TaskExecutionState.verify|verify} messages.
+         * @function encodeDelimited
+         * @memberof zho.TaskExecutionState
+         * @static
+         * @param {zho.ITaskExecutionState} message TaskExecutionState message or plain object to encode
+         * @param {$protobuf.Writer} [writer] Writer to encode to
+         * @returns {$protobuf.Writer} Writer
+         */
+        TaskExecutionState.encodeDelimited = function encodeDelimited(message, writer) {
+            return this.encode(message, writer).ldelim();
+        };
+
+        /**
+         * Decodes a TaskExecutionState message from the specified reader or buffer.
+         * @function decode
+         * @memberof zho.TaskExecutionState
+         * @static
+         * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+         * @param {number} [length] Message length if known beforehand
+         * @returns {zho.TaskExecutionState} TaskExecutionState
+         * @throws {Error} If the payload is not a reader or valid buffer
+         * @throws {$protobuf.util.ProtocolError} If required fields are missing
+         */
+        TaskExecutionState.decode = function decode(reader, length, error) {
+            if (!(reader instanceof $Reader))
+                reader = $Reader.create(reader);
+            let end = length === undefined ? reader.len : reader.pos + length, message = new $root.zho.TaskExecutionState();
+            while (reader.pos < end) {
+                let tag = reader.uint32();
+                if (tag === error)
+                    break;
+                switch (tag >>> 3) {
+                case 1: {
+                        message.startedAt = reader.int64();
+                        break;
+                    }
+                case 2: {
+                        message.completedAt = reader.int64();
+                        break;
+                    }
+                case 3: {
+                        message.estimatedDurationSec = reader.int64();
+                        break;
+                    }
+                case 4: {
+                        message.actualDurationSec = reader.int64();
+                        break;
+                    }
+                case 5: {
+                        message.progress = reader.float();
+                        break;
+                    }
+                case 6: {
+                        message.outcome = reader.int32();
+                        break;
+                    }
+                default:
+                    reader.skipType(tag & 7);
+                    break;
+                }
+            }
+            return message;
+        };
+
+        /**
+         * Decodes a TaskExecutionState message from the specified reader or buffer, length delimited.
+         * @function decodeDelimited
+         * @memberof zho.TaskExecutionState
+         * @static
+         * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+         * @returns {zho.TaskExecutionState} TaskExecutionState
+         * @throws {Error} If the payload is not a reader or valid buffer
+         * @throws {$protobuf.util.ProtocolError} If required fields are missing
+         */
+        TaskExecutionState.decodeDelimited = function decodeDelimited(reader) {
+            if (!(reader instanceof $Reader))
+                reader = new $Reader(reader);
+            return this.decode(reader, reader.uint32());
+        };
+
+        /**
+         * Verifies a TaskExecutionState message.
+         * @function verify
+         * @memberof zho.TaskExecutionState
+         * @static
+         * @param {Object.<string,*>} message Plain object to verify
+         * @returns {string|null} `null` if valid, otherwise the reason why it is not
+         */
+        TaskExecutionState.verify = function verify(message) {
+            if (typeof message !== "object" || message === null)
+                return "object expected";
+            if (message.startedAt != null && message.hasOwnProperty("startedAt"))
+                if (!$util.isInteger(message.startedAt) && !(message.startedAt && $util.isInteger(message.startedAt.low) && $util.isInteger(message.startedAt.high)))
+                    return "startedAt: integer|Long expected";
+            if (message.completedAt != null && message.hasOwnProperty("completedAt"))
+                if (!$util.isInteger(message.completedAt) && !(message.completedAt && $util.isInteger(message.completedAt.low) && $util.isInteger(message.completedAt.high)))
+                    return "completedAt: integer|Long expected";
+            if (message.estimatedDurationSec != null && message.hasOwnProperty("estimatedDurationSec"))
+                if (!$util.isInteger(message.estimatedDurationSec) && !(message.estimatedDurationSec && $util.isInteger(message.estimatedDurationSec.low) && $util.isInteger(message.estimatedDurationSec.high)))
+                    return "estimatedDurationSec: integer|Long expected";
+            if (message.actualDurationSec != null && message.hasOwnProperty("actualDurationSec"))
+                if (!$util.isInteger(message.actualDurationSec) && !(message.actualDurationSec && $util.isInteger(message.actualDurationSec.low) && $util.isInteger(message.actualDurationSec.high)))
+                    return "actualDurationSec: integer|Long expected";
+            if (message.progress != null && message.hasOwnProperty("progress"))
+                if (typeof message.progress !== "number")
+                    return "progress: number expected";
+            if (message.outcome != null && message.hasOwnProperty("outcome"))
+                switch (message.outcome) {
+                default:
+                    return "outcome: enum value expected";
+                case 0:
+                case 1:
+                case 2:
+                    break;
+                }
+            return null;
+        };
+
+        /**
+         * Creates a TaskExecutionState message from a plain object. Also converts values to their respective internal types.
+         * @function fromObject
+         * @memberof zho.TaskExecutionState
+         * @static
+         * @param {Object.<string,*>} object Plain object
+         * @returns {zho.TaskExecutionState} TaskExecutionState
+         */
+        TaskExecutionState.fromObject = function fromObject(object) {
+            if (object instanceof $root.zho.TaskExecutionState)
+                return object;
+            let message = new $root.zho.TaskExecutionState();
+            if (object.startedAt != null)
+                if ($util.Long)
+                    (message.startedAt = $util.Long.fromValue(object.startedAt)).unsigned = false;
+                else if (typeof object.startedAt === "string")
+                    message.startedAt = parseInt(object.startedAt, 10);
+                else if (typeof object.startedAt === "number")
+                    message.startedAt = object.startedAt;
+                else if (typeof object.startedAt === "object")
+                    message.startedAt = new $util.LongBits(object.startedAt.low >>> 0, object.startedAt.high >>> 0).toNumber();
+            if (object.completedAt != null)
+                if ($util.Long)
+                    (message.completedAt = $util.Long.fromValue(object.completedAt)).unsigned = false;
+                else if (typeof object.completedAt === "string")
+                    message.completedAt = parseInt(object.completedAt, 10);
+                else if (typeof object.completedAt === "number")
+                    message.completedAt = object.completedAt;
+                else if (typeof object.completedAt === "object")
+                    message.completedAt = new $util.LongBits(object.completedAt.low >>> 0, object.completedAt.high >>> 0).toNumber();
+            if (object.estimatedDurationSec != null)
+                if ($util.Long)
+                    (message.estimatedDurationSec = $util.Long.fromValue(object.estimatedDurationSec)).unsigned = false;
+                else if (typeof object.estimatedDurationSec === "string")
+                    message.estimatedDurationSec = parseInt(object.estimatedDurationSec, 10);
+                else if (typeof object.estimatedDurationSec === "number")
+                    message.estimatedDurationSec = object.estimatedDurationSec;
+                else if (typeof object.estimatedDurationSec === "object")
+                    message.estimatedDurationSec = new $util.LongBits(object.estimatedDurationSec.low >>> 0, object.estimatedDurationSec.high >>> 0).toNumber();
+            if (object.actualDurationSec != null)
+                if ($util.Long)
+                    (message.actualDurationSec = $util.Long.fromValue(object.actualDurationSec)).unsigned = false;
+                else if (typeof object.actualDurationSec === "string")
+                    message.actualDurationSec = parseInt(object.actualDurationSec, 10);
+                else if (typeof object.actualDurationSec === "number")
+                    message.actualDurationSec = object.actualDurationSec;
+                else if (typeof object.actualDurationSec === "object")
+                    message.actualDurationSec = new $util.LongBits(object.actualDurationSec.low >>> 0, object.actualDurationSec.high >>> 0).toNumber();
+            if (object.progress != null)
+                message.progress = Number(object.progress);
+            switch (object.outcome) {
+            default:
+                if (typeof object.outcome === "number") {
+                    message.outcome = object.outcome;
+                    break;
+                }
+                break;
+            case "EXEC_SUCCESS":
+            case 0:
+                message.outcome = 0;
+                break;
+            case "EXEC_PARTIAL":
+            case 1:
+                message.outcome = 1;
+                break;
+            case "EXEC_FAILED":
+            case 2:
+                message.outcome = 2;
+                break;
+            }
+            return message;
+        };
+
+        /**
+         * Creates a plain object from a TaskExecutionState message. Also converts values to other types if specified.
+         * @function toObject
+         * @memberof zho.TaskExecutionState
+         * @static
+         * @param {zho.TaskExecutionState} message TaskExecutionState
+         * @param {$protobuf.IConversionOptions} [options] Conversion options
+         * @returns {Object.<string,*>} Plain object
+         */
+        TaskExecutionState.toObject = function toObject(message, options) {
+            if (!options)
+                options = {};
+            let object = {};
+            if (options.defaults) {
+                if ($util.Long) {
+                    let long = new $util.Long(0, 0, false);
+                    object.startedAt = options.longs === String ? long.toString() : options.longs === Number ? long.toNumber() : long;
+                } else
+                    object.startedAt = options.longs === String ? "0" : 0;
+                if ($util.Long) {
+                    let long = new $util.Long(0, 0, false);
+                    object.completedAt = options.longs === String ? long.toString() : options.longs === Number ? long.toNumber() : long;
+                } else
+                    object.completedAt = options.longs === String ? "0" : 0;
+                if ($util.Long) {
+                    let long = new $util.Long(0, 0, false);
+                    object.estimatedDurationSec = options.longs === String ? long.toString() : options.longs === Number ? long.toNumber() : long;
+                } else
+                    object.estimatedDurationSec = options.longs === String ? "0" : 0;
+                if ($util.Long) {
+                    let long = new $util.Long(0, 0, false);
+                    object.actualDurationSec = options.longs === String ? long.toString() : options.longs === Number ? long.toNumber() : long;
+                } else
+                    object.actualDurationSec = options.longs === String ? "0" : 0;
+                object.progress = 0;
+                object.outcome = options.enums === String ? "EXEC_SUCCESS" : 0;
+            }
+            if (message.startedAt != null && message.hasOwnProperty("startedAt"))
+                if (typeof message.startedAt === "number")
+                    object.startedAt = options.longs === String ? String(message.startedAt) : message.startedAt;
+                else
+                    object.startedAt = options.longs === String ? $util.Long.prototype.toString.call(message.startedAt) : options.longs === Number ? new $util.LongBits(message.startedAt.low >>> 0, message.startedAt.high >>> 0).toNumber() : message.startedAt;
+            if (message.completedAt != null && message.hasOwnProperty("completedAt"))
+                if (typeof message.completedAt === "number")
+                    object.completedAt = options.longs === String ? String(message.completedAt) : message.completedAt;
+                else
+                    object.completedAt = options.longs === String ? $util.Long.prototype.toString.call(message.completedAt) : options.longs === Number ? new $util.LongBits(message.completedAt.low >>> 0, message.completedAt.high >>> 0).toNumber() : message.completedAt;
+            if (message.estimatedDurationSec != null && message.hasOwnProperty("estimatedDurationSec"))
+                if (typeof message.estimatedDurationSec === "number")
+                    object.estimatedDurationSec = options.longs === String ? String(message.estimatedDurationSec) : message.estimatedDurationSec;
+                else
+                    object.estimatedDurationSec = options.longs === String ? $util.Long.prototype.toString.call(message.estimatedDurationSec) : options.longs === Number ? new $util.LongBits(message.estimatedDurationSec.low >>> 0, message.estimatedDurationSec.high >>> 0).toNumber() : message.estimatedDurationSec;
+            if (message.actualDurationSec != null && message.hasOwnProperty("actualDurationSec"))
+                if (typeof message.actualDurationSec === "number")
+                    object.actualDurationSec = options.longs === String ? String(message.actualDurationSec) : message.actualDurationSec;
+                else
+                    object.actualDurationSec = options.longs === String ? $util.Long.prototype.toString.call(message.actualDurationSec) : options.longs === Number ? new $util.LongBits(message.actualDurationSec.low >>> 0, message.actualDurationSec.high >>> 0).toNumber() : message.actualDurationSec;
+            if (message.progress != null && message.hasOwnProperty("progress"))
+                object.progress = options.json && !isFinite(message.progress) ? String(message.progress) : message.progress;
+            if (message.outcome != null && message.hasOwnProperty("outcome"))
+                object.outcome = options.enums === String ? $root.zho.TaskExecutionState.ExecutionOutcome[message.outcome] === undefined ? message.outcome : $root.zho.TaskExecutionState.ExecutionOutcome[message.outcome] : message.outcome;
+            return object;
+        };
+
+        /**
+         * Converts this TaskExecutionState to JSON.
+         * @function toJSON
+         * @memberof zho.TaskExecutionState
+         * @instance
+         * @returns {Object.<string,*>} JSON object
+         */
+        TaskExecutionState.prototype.toJSON = function toJSON() {
+            return this.constructor.toObject(this, $protobuf.util.toJSONOptions);
+        };
+
+        /**
+         * Gets the default type url for TaskExecutionState
+         * @function getTypeUrl
+         * @memberof zho.TaskExecutionState
+         * @static
+         * @param {string} [typeUrlPrefix] your custom typeUrlPrefix(default "type.googleapis.com")
+         * @returns {string} The default type url
+         */
+        TaskExecutionState.getTypeUrl = function getTypeUrl(typeUrlPrefix) {
+            if (typeUrlPrefix === undefined) {
+                typeUrlPrefix = "type.googleapis.com";
+            }
+            return typeUrlPrefix + "/zho.TaskExecutionState";
+        };
+
+        /**
+         * ExecutionOutcome enum.
+         * @name zho.TaskExecutionState.ExecutionOutcome
+         * @enum {number}
+         * @property {number} EXEC_SUCCESS=0 EXEC_SUCCESS value
+         * @property {number} EXEC_PARTIAL=1 EXEC_PARTIAL value
+         * @property {number} EXEC_FAILED=2 EXEC_FAILED value
+         */
+        TaskExecutionState.ExecutionOutcome = (function() {
+            const valuesById = {}, values = Object.create(valuesById);
+            values[valuesById[0] = "EXEC_SUCCESS"] = 0;
+            values[valuesById[1] = "EXEC_PARTIAL"] = 1;
+            values[valuesById[2] = "EXEC_FAILED"] = 2;
+            return values;
+        })();
+
+        return TaskExecutionState;
+    })();
+
+    zho.StepRecord = (function() {
+
+        /**
+         * Properties of a StepRecord.
+         * @memberof zho
+         * @interface IStepRecord
+         * @property {string|null} [stepId] StepRecord stepId
+         * @property {string|null} [stepName] StepRecord stepName
+         * @property {number|Long|null} [startedAt] StepRecord startedAt
+         * @property {number|Long|null} [completedAt] StepRecord completedAt
+         * @property {boolean|null} [success] StepRecord success
+         */
+
+        /**
+         * Constructs a new StepRecord.
+         * @memberof zho
+         * @classdesc Represents a StepRecord.
+         * @implements IStepRecord
+         * @constructor
+         * @param {zho.IStepRecord=} [properties] Properties to set
+         */
+        function StepRecord(properties) {
+            if (properties)
+                for (let keys = Object.keys(properties), i = 0; i < keys.length; ++i)
+                    if (properties[keys[i]] != null)
+                        this[keys[i]] = properties[keys[i]];
+        }
+
+        /**
+         * StepRecord stepId.
+         * @member {string} stepId
+         * @memberof zho.StepRecord
+         * @instance
+         */
+        StepRecord.prototype.stepId = "";
+
+        /**
+         * StepRecord stepName.
+         * @member {string} stepName
+         * @memberof zho.StepRecord
+         * @instance
+         */
+        StepRecord.prototype.stepName = "";
+
+        /**
+         * StepRecord startedAt.
+         * @member {number|Long} startedAt
+         * @memberof zho.StepRecord
+         * @instance
+         */
+        StepRecord.prototype.startedAt = $util.Long ? $util.Long.fromBits(0,0,false) : 0;
+
+        /**
+         * StepRecord completedAt.
+         * @member {number|Long} completedAt
+         * @memberof zho.StepRecord
+         * @instance
+         */
+        StepRecord.prototype.completedAt = $util.Long ? $util.Long.fromBits(0,0,false) : 0;
+
+        /**
+         * StepRecord success.
+         * @member {boolean} success
+         * @memberof zho.StepRecord
+         * @instance
+         */
+        StepRecord.prototype.success = false;
+
+        /**
+         * Creates a new StepRecord instance using the specified properties.
+         * @function create
+         * @memberof zho.StepRecord
+         * @static
+         * @param {zho.IStepRecord=} [properties] Properties to set
+         * @returns {zho.StepRecord} StepRecord instance
+         */
+        StepRecord.create = function create(properties) {
+            return new StepRecord(properties);
+        };
+
+        /**
+         * Encodes the specified StepRecord message. Does not implicitly {@link zho.StepRecord.verify|verify} messages.
+         * @function encode
+         * @memberof zho.StepRecord
+         * @static
+         * @param {zho.IStepRecord} message StepRecord message or plain object to encode
+         * @param {$protobuf.Writer} [writer] Writer to encode to
+         * @returns {$protobuf.Writer} Writer
+         */
+        StepRecord.encode = function encode(message, writer) {
+            if (!writer)
+                writer = $Writer.create();
+            if (message.stepId != null && Object.hasOwnProperty.call(message, "stepId"))
+                writer.uint32(/* id 1, wireType 2 =*/10).string(message.stepId);
+            if (message.stepName != null && Object.hasOwnProperty.call(message, "stepName"))
+                writer.uint32(/* id 2, wireType 2 =*/18).string(message.stepName);
+            if (message.startedAt != null && Object.hasOwnProperty.call(message, "startedAt"))
+                writer.uint32(/* id 3, wireType 0 =*/24).int64(message.startedAt);
+            if (message.completedAt != null && Object.hasOwnProperty.call(message, "completedAt"))
+                writer.uint32(/* id 4, wireType 0 =*/32).int64(message.completedAt);
+            if (message.success != null && Object.hasOwnProperty.call(message, "success"))
+                writer.uint32(/* id 5, wireType 0 =*/40).bool(message.success);
+            return writer;
+        };
+
+        /**
+         * Encodes the specified StepRecord message, length delimited. Does not implicitly {@link zho.StepRecord.verify|verify} messages.
+         * @function encodeDelimited
+         * @memberof zho.StepRecord
+         * @static
+         * @param {zho.IStepRecord} message StepRecord message or plain object to encode
+         * @param {$protobuf.Writer} [writer] Writer to encode to
+         * @returns {$protobuf.Writer} Writer
+         */
+        StepRecord.encodeDelimited = function encodeDelimited(message, writer) {
+            return this.encode(message, writer).ldelim();
+        };
+
+        /**
+         * Decodes a StepRecord message from the specified reader or buffer.
+         * @function decode
+         * @memberof zho.StepRecord
+         * @static
+         * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+         * @param {number} [length] Message length if known beforehand
+         * @returns {zho.StepRecord} StepRecord
+         * @throws {Error} If the payload is not a reader or valid buffer
+         * @throws {$protobuf.util.ProtocolError} If required fields are missing
+         */
+        StepRecord.decode = function decode(reader, length, error) {
+            if (!(reader instanceof $Reader))
+                reader = $Reader.create(reader);
+            let end = length === undefined ? reader.len : reader.pos + length, message = new $root.zho.StepRecord();
+            while (reader.pos < end) {
+                let tag = reader.uint32();
+                if (tag === error)
+                    break;
+                switch (tag >>> 3) {
+                case 1: {
+                        message.stepId = reader.string();
+                        break;
+                    }
+                case 2: {
+                        message.stepName = reader.string();
+                        break;
+                    }
+                case 3: {
+                        message.startedAt = reader.int64();
+                        break;
+                    }
+                case 4: {
+                        message.completedAt = reader.int64();
+                        break;
+                    }
+                case 5: {
+                        message.success = reader.bool();
+                        break;
+                    }
+                default:
+                    reader.skipType(tag & 7);
+                    break;
+                }
+            }
+            return message;
+        };
+
+        /**
+         * Decodes a StepRecord message from the specified reader or buffer, length delimited.
+         * @function decodeDelimited
+         * @memberof zho.StepRecord
+         * @static
+         * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+         * @returns {zho.StepRecord} StepRecord
+         * @throws {Error} If the payload is not a reader or valid buffer
+         * @throws {$protobuf.util.ProtocolError} If required fields are missing
+         */
+        StepRecord.decodeDelimited = function decodeDelimited(reader) {
+            if (!(reader instanceof $Reader))
+                reader = new $Reader(reader);
+            return this.decode(reader, reader.uint32());
+        };
+
+        /**
+         * Verifies a StepRecord message.
+         * @function verify
+         * @memberof zho.StepRecord
+         * @static
+         * @param {Object.<string,*>} message Plain object to verify
+         * @returns {string|null} `null` if valid, otherwise the reason why it is not
+         */
+        StepRecord.verify = function verify(message) {
+            if (typeof message !== "object" || message === null)
+                return "object expected";
+            if (message.stepId != null && message.hasOwnProperty("stepId"))
+                if (!$util.isString(message.stepId))
+                    return "stepId: string expected";
+            if (message.stepName != null && message.hasOwnProperty("stepName"))
+                if (!$util.isString(message.stepName))
+                    return "stepName: string expected";
+            if (message.startedAt != null && message.hasOwnProperty("startedAt"))
+                if (!$util.isInteger(message.startedAt) && !(message.startedAt && $util.isInteger(message.startedAt.low) && $util.isInteger(message.startedAt.high)))
+                    return "startedAt: integer|Long expected";
+            if (message.completedAt != null && message.hasOwnProperty("completedAt"))
+                if (!$util.isInteger(message.completedAt) && !(message.completedAt && $util.isInteger(message.completedAt.low) && $util.isInteger(message.completedAt.high)))
+                    return "completedAt: integer|Long expected";
+            if (message.success != null && message.hasOwnProperty("success"))
+                if (typeof message.success !== "boolean")
+                    return "success: boolean expected";
+            return null;
+        };
+
+        /**
+         * Creates a StepRecord message from a plain object. Also converts values to their respective internal types.
+         * @function fromObject
+         * @memberof zho.StepRecord
+         * @static
+         * @param {Object.<string,*>} object Plain object
+         * @returns {zho.StepRecord} StepRecord
+         */
+        StepRecord.fromObject = function fromObject(object) {
+            if (object instanceof $root.zho.StepRecord)
+                return object;
+            let message = new $root.zho.StepRecord();
+            if (object.stepId != null)
+                message.stepId = String(object.stepId);
+            if (object.stepName != null)
+                message.stepName = String(object.stepName);
+            if (object.startedAt != null)
+                if ($util.Long)
+                    (message.startedAt = $util.Long.fromValue(object.startedAt)).unsigned = false;
+                else if (typeof object.startedAt === "string")
+                    message.startedAt = parseInt(object.startedAt, 10);
+                else if (typeof object.startedAt === "number")
+                    message.startedAt = object.startedAt;
+                else if (typeof object.startedAt === "object")
+                    message.startedAt = new $util.LongBits(object.startedAt.low >>> 0, object.startedAt.high >>> 0).toNumber();
+            if (object.completedAt != null)
+                if ($util.Long)
+                    (message.completedAt = $util.Long.fromValue(object.completedAt)).unsigned = false;
+                else if (typeof object.completedAt === "string")
+                    message.completedAt = parseInt(object.completedAt, 10);
+                else if (typeof object.completedAt === "number")
+                    message.completedAt = object.completedAt;
+                else if (typeof object.completedAt === "object")
+                    message.completedAt = new $util.LongBits(object.completedAt.low >>> 0, object.completedAt.high >>> 0).toNumber();
+            if (object.success != null)
+                message.success = Boolean(object.success);
+            return message;
+        };
+
+        /**
+         * Creates a plain object from a StepRecord message. Also converts values to other types if specified.
+         * @function toObject
+         * @memberof zho.StepRecord
+         * @static
+         * @param {zho.StepRecord} message StepRecord
+         * @param {$protobuf.IConversionOptions} [options] Conversion options
+         * @returns {Object.<string,*>} Plain object
+         */
+        StepRecord.toObject = function toObject(message, options) {
+            if (!options)
+                options = {};
+            let object = {};
+            if (options.defaults) {
+                object.stepId = "";
+                object.stepName = "";
+                if ($util.Long) {
+                    let long = new $util.Long(0, 0, false);
+                    object.startedAt = options.longs === String ? long.toString() : options.longs === Number ? long.toNumber() : long;
+                } else
+                    object.startedAt = options.longs === String ? "0" : 0;
+                if ($util.Long) {
+                    let long = new $util.Long(0, 0, false);
+                    object.completedAt = options.longs === String ? long.toString() : options.longs === Number ? long.toNumber() : long;
+                } else
+                    object.completedAt = options.longs === String ? "0" : 0;
+                object.success = false;
+            }
+            if (message.stepId != null && message.hasOwnProperty("stepId"))
+                object.stepId = message.stepId;
+            if (message.stepName != null && message.hasOwnProperty("stepName"))
+                object.stepName = message.stepName;
+            if (message.startedAt != null && message.hasOwnProperty("startedAt"))
+                if (typeof message.startedAt === "number")
+                    object.startedAt = options.longs === String ? String(message.startedAt) : message.startedAt;
+                else
+                    object.startedAt = options.longs === String ? $util.Long.prototype.toString.call(message.startedAt) : options.longs === Number ? new $util.LongBits(message.startedAt.low >>> 0, message.startedAt.high >>> 0).toNumber() : message.startedAt;
+            if (message.completedAt != null && message.hasOwnProperty("completedAt"))
+                if (typeof message.completedAt === "number")
+                    object.completedAt = options.longs === String ? String(message.completedAt) : message.completedAt;
+                else
+                    object.completedAt = options.longs === String ? $util.Long.prototype.toString.call(message.completedAt) : options.longs === Number ? new $util.LongBits(message.completedAt.low >>> 0, message.completedAt.high >>> 0).toNumber() : message.completedAt;
+            if (message.success != null && message.hasOwnProperty("success"))
+                object.success = message.success;
+            return object;
+        };
+
+        /**
+         * Converts this StepRecord to JSON.
+         * @function toJSON
+         * @memberof zho.StepRecord
+         * @instance
+         * @returns {Object.<string,*>} JSON object
+         */
+        StepRecord.prototype.toJSON = function toJSON() {
+            return this.constructor.toObject(this, $protobuf.util.toJSONOptions);
+        };
+
+        /**
+         * Gets the default type url for StepRecord
+         * @function getTypeUrl
+         * @memberof zho.StepRecord
+         * @static
+         * @param {string} [typeUrlPrefix] your custom typeUrlPrefix(default "type.googleapis.com")
+         * @returns {string} The default type url
+         */
+        StepRecord.getTypeUrl = function getTypeUrl(typeUrlPrefix) {
+            if (typeUrlPrefix === undefined) {
+                typeUrlPrefix = "type.googleapis.com";
+            }
+            return typeUrlPrefix + "/zho.StepRecord";
+        };
+
+        return StepRecord;
+    })();
+
+    zho.AllocationRecord = (function() {
+
+        /**
+         * Properties of an AllocationRecord.
+         * @memberof zho
+         * @interface IAllocationRecord
+         * @property {zho.AllocationTarget|null} [overallAllocation] AllocationRecord overallAllocation
+         * @property {Array.<zho.IInterventionRecord>|null} [humanInterventions] AllocationRecord humanInterventions
+         * @property {Array.<zho.IStepRecord>|null} [machineSteps] AllocationRecord machineSteps
+         */
+
+        /**
+         * Constructs a new AllocationRecord.
+         * @memberof zho
+         * @classdesc Represents an AllocationRecord.
+         * @implements IAllocationRecord
+         * @constructor
+         * @param {zho.IAllocationRecord=} [properties] Properties to set
+         */
+        function AllocationRecord(properties) {
+            this.humanInterventions = [];
+            this.machineSteps = [];
+            if (properties)
+                for (let keys = Object.keys(properties), i = 0; i < keys.length; ++i)
+                    if (properties[keys[i]] != null)
+                        this[keys[i]] = properties[keys[i]];
+        }
+
+        /**
+         * AllocationRecord overallAllocation.
+         * @member {zho.AllocationTarget} overallAllocation
+         * @memberof zho.AllocationRecord
+         * @instance
+         */
+        AllocationRecord.prototype.overallAllocation = 0;
+
+        /**
+         * AllocationRecord humanInterventions.
+         * @member {Array.<zho.IInterventionRecord>} humanInterventions
+         * @memberof zho.AllocationRecord
+         * @instance
+         */
+        AllocationRecord.prototype.humanInterventions = $util.emptyArray;
+
+        /**
+         * AllocationRecord machineSteps.
+         * @member {Array.<zho.IStepRecord>} machineSteps
+         * @memberof zho.AllocationRecord
+         * @instance
+         */
+        AllocationRecord.prototype.machineSteps = $util.emptyArray;
+
+        /**
+         * Creates a new AllocationRecord instance using the specified properties.
+         * @function create
+         * @memberof zho.AllocationRecord
+         * @static
+         * @param {zho.IAllocationRecord=} [properties] Properties to set
+         * @returns {zho.AllocationRecord} AllocationRecord instance
+         */
+        AllocationRecord.create = function create(properties) {
+            return new AllocationRecord(properties);
+        };
+
+        /**
+         * Encodes the specified AllocationRecord message. Does not implicitly {@link zho.AllocationRecord.verify|verify} messages.
+         * @function encode
+         * @memberof zho.AllocationRecord
+         * @static
+         * @param {zho.IAllocationRecord} message AllocationRecord message or plain object to encode
+         * @param {$protobuf.Writer} [writer] Writer to encode to
+         * @returns {$protobuf.Writer} Writer
+         */
+        AllocationRecord.encode = function encode(message, writer) {
+            if (!writer)
+                writer = $Writer.create();
+            if (message.overallAllocation != null && Object.hasOwnProperty.call(message, "overallAllocation"))
+                writer.uint32(/* id 1, wireType 0 =*/8).int32(message.overallAllocation);
+            if (message.humanInterventions != null && message.humanInterventions.length)
+                for (let i = 0; i < message.humanInterventions.length; ++i)
+                    $root.zho.InterventionRecord.encode(message.humanInterventions[i], writer.uint32(/* id 2, wireType 2 =*/18).fork()).ldelim();
+            if (message.machineSteps != null && message.machineSteps.length)
+                for (let i = 0; i < message.machineSteps.length; ++i)
+                    $root.zho.StepRecord.encode(message.machineSteps[i], writer.uint32(/* id 3, wireType 2 =*/26).fork()).ldelim();
+            return writer;
+        };
+
+        /**
+         * Encodes the specified AllocationRecord message, length delimited. Does not implicitly {@link zho.AllocationRecord.verify|verify} messages.
+         * @function encodeDelimited
+         * @memberof zho.AllocationRecord
+         * @static
+         * @param {zho.IAllocationRecord} message AllocationRecord message or plain object to encode
+         * @param {$protobuf.Writer} [writer] Writer to encode to
+         * @returns {$protobuf.Writer} Writer
+         */
+        AllocationRecord.encodeDelimited = function encodeDelimited(message, writer) {
+            return this.encode(message, writer).ldelim();
+        };
+
+        /**
+         * Decodes an AllocationRecord message from the specified reader or buffer.
+         * @function decode
+         * @memberof zho.AllocationRecord
+         * @static
+         * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+         * @param {number} [length] Message length if known beforehand
+         * @returns {zho.AllocationRecord} AllocationRecord
+         * @throws {Error} If the payload is not a reader or valid buffer
+         * @throws {$protobuf.util.ProtocolError} If required fields are missing
+         */
+        AllocationRecord.decode = function decode(reader, length, error) {
+            if (!(reader instanceof $Reader))
+                reader = $Reader.create(reader);
+            let end = length === undefined ? reader.len : reader.pos + length, message = new $root.zho.AllocationRecord();
+            while (reader.pos < end) {
+                let tag = reader.uint32();
+                if (tag === error)
+                    break;
+                switch (tag >>> 3) {
+                case 1: {
+                        message.overallAllocation = reader.int32();
+                        break;
+                    }
+                case 2: {
+                        if (!(message.humanInterventions && message.humanInterventions.length))
+                            message.humanInterventions = [];
+                        message.humanInterventions.push($root.zho.InterventionRecord.decode(reader, reader.uint32()));
+                        break;
+                    }
+                case 3: {
+                        if (!(message.machineSteps && message.machineSteps.length))
+                            message.machineSteps = [];
+                        message.machineSteps.push($root.zho.StepRecord.decode(reader, reader.uint32()));
+                        break;
+                    }
+                default:
+                    reader.skipType(tag & 7);
+                    break;
+                }
+            }
+            return message;
+        };
+
+        /**
+         * Decodes an AllocationRecord message from the specified reader or buffer, length delimited.
+         * @function decodeDelimited
+         * @memberof zho.AllocationRecord
+         * @static
+         * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+         * @returns {zho.AllocationRecord} AllocationRecord
+         * @throws {Error} If the payload is not a reader or valid buffer
+         * @throws {$protobuf.util.ProtocolError} If required fields are missing
+         */
+        AllocationRecord.decodeDelimited = function decodeDelimited(reader) {
+            if (!(reader instanceof $Reader))
+                reader = new $Reader(reader);
+            return this.decode(reader, reader.uint32());
+        };
+
+        /**
+         * Verifies an AllocationRecord message.
+         * @function verify
+         * @memberof zho.AllocationRecord
+         * @static
+         * @param {Object.<string,*>} message Plain object to verify
+         * @returns {string|null} `null` if valid, otherwise the reason why it is not
+         */
+        AllocationRecord.verify = function verify(message) {
+            if (typeof message !== "object" || message === null)
+                return "object expected";
+            if (message.overallAllocation != null && message.hasOwnProperty("overallAllocation"))
+                switch (message.overallAllocation) {
+                default:
+                    return "overallAllocation: enum value expected";
+                case 0:
+                case 1:
+                case 2:
+                    break;
+                }
+            if (message.humanInterventions != null && message.hasOwnProperty("humanInterventions")) {
+                if (!Array.isArray(message.humanInterventions))
+                    return "humanInterventions: array expected";
+                for (let i = 0; i < message.humanInterventions.length; ++i) {
+                    let error = $root.zho.InterventionRecord.verify(message.humanInterventions[i]);
+                    if (error)
+                        return "humanInterventions." + error;
+                }
+            }
+            if (message.machineSteps != null && message.hasOwnProperty("machineSteps")) {
+                if (!Array.isArray(message.machineSteps))
+                    return "machineSteps: array expected";
+                for (let i = 0; i < message.machineSteps.length; ++i) {
+                    let error = $root.zho.StepRecord.verify(message.machineSteps[i]);
+                    if (error)
+                        return "machineSteps." + error;
+                }
+            }
+            return null;
+        };
+
+        /**
+         * Creates an AllocationRecord message from a plain object. Also converts values to their respective internal types.
+         * @function fromObject
+         * @memberof zho.AllocationRecord
+         * @static
+         * @param {Object.<string,*>} object Plain object
+         * @returns {zho.AllocationRecord} AllocationRecord
+         */
+        AllocationRecord.fromObject = function fromObject(object) {
+            if (object instanceof $root.zho.AllocationRecord)
+                return object;
+            let message = new $root.zho.AllocationRecord();
+            switch (object.overallAllocation) {
+            default:
+                if (typeof object.overallAllocation === "number") {
+                    message.overallAllocation = object.overallAllocation;
+                    break;
+                }
+                break;
+            case "ALLOC_HUMAN":
+            case 0:
+                message.overallAllocation = 0;
+                break;
+            case "ALLOC_MACHINE":
+            case 1:
+                message.overallAllocation = 1;
+                break;
+            case "ALLOC_COLLABORATIVE":
+            case 2:
+                message.overallAllocation = 2;
+                break;
+            }
+            if (object.humanInterventions) {
+                if (!Array.isArray(object.humanInterventions))
+                    throw TypeError(".zho.AllocationRecord.humanInterventions: array expected");
+                message.humanInterventions = [];
+                for (let i = 0; i < object.humanInterventions.length; ++i) {
+                    if (typeof object.humanInterventions[i] !== "object")
+                        throw TypeError(".zho.AllocationRecord.humanInterventions: object expected");
+                    message.humanInterventions[i] = $root.zho.InterventionRecord.fromObject(object.humanInterventions[i]);
+                }
+            }
+            if (object.machineSteps) {
+                if (!Array.isArray(object.machineSteps))
+                    throw TypeError(".zho.AllocationRecord.machineSteps: array expected");
+                message.machineSteps = [];
+                for (let i = 0; i < object.machineSteps.length; ++i) {
+                    if (typeof object.machineSteps[i] !== "object")
+                        throw TypeError(".zho.AllocationRecord.machineSteps: object expected");
+                    message.machineSteps[i] = $root.zho.StepRecord.fromObject(object.machineSteps[i]);
+                }
+            }
+            return message;
+        };
+
+        /**
+         * Creates a plain object from an AllocationRecord message. Also converts values to other types if specified.
+         * @function toObject
+         * @memberof zho.AllocationRecord
+         * @static
+         * @param {zho.AllocationRecord} message AllocationRecord
+         * @param {$protobuf.IConversionOptions} [options] Conversion options
+         * @returns {Object.<string,*>} Plain object
+         */
+        AllocationRecord.toObject = function toObject(message, options) {
+            if (!options)
+                options = {};
+            let object = {};
+            if (options.arrays || options.defaults) {
+                object.humanInterventions = [];
+                object.machineSteps = [];
+            }
+            if (options.defaults)
+                object.overallAllocation = options.enums === String ? "ALLOC_HUMAN" : 0;
+            if (message.overallAllocation != null && message.hasOwnProperty("overallAllocation"))
+                object.overallAllocation = options.enums === String ? $root.zho.AllocationTarget[message.overallAllocation] === undefined ? message.overallAllocation : $root.zho.AllocationTarget[message.overallAllocation] : message.overallAllocation;
+            if (message.humanInterventions && message.humanInterventions.length) {
+                object.humanInterventions = [];
+                for (let j = 0; j < message.humanInterventions.length; ++j)
+                    object.humanInterventions[j] = $root.zho.InterventionRecord.toObject(message.humanInterventions[j], options);
+            }
+            if (message.machineSteps && message.machineSteps.length) {
+                object.machineSteps = [];
+                for (let j = 0; j < message.machineSteps.length; ++j)
+                    object.machineSteps[j] = $root.zho.StepRecord.toObject(message.machineSteps[j], options);
+            }
+            return object;
+        };
+
+        /**
+         * Converts this AllocationRecord to JSON.
+         * @function toJSON
+         * @memberof zho.AllocationRecord
+         * @instance
+         * @returns {Object.<string,*>} JSON object
+         */
+        AllocationRecord.prototype.toJSON = function toJSON() {
+            return this.constructor.toObject(this, $protobuf.util.toJSONOptions);
+        };
+
+        /**
+         * Gets the default type url for AllocationRecord
+         * @function getTypeUrl
+         * @memberof zho.AllocationRecord
+         * @static
+         * @param {string} [typeUrlPrefix] your custom typeUrlPrefix(default "type.googleapis.com")
+         * @returns {string} The default type url
+         */
+        AllocationRecord.getTypeUrl = function getTypeUrl(typeUrlPrefix) {
+            if (typeUrlPrefix === undefined) {
+                typeUrlPrefix = "type.googleapis.com";
+            }
+            return typeUrlPrefix + "/zho.AllocationRecord";
+        };
+
+        return AllocationRecord;
+    })();
+
+    zho.TaskContextProto = (function() {
+
+        /**
+         * Properties of a TaskContextProto.
+         * @memberof zho
+         * @interface ITaskContextProto
+         * @property {string|null} [id] TaskContextProto id
+         * @property {string|null} [templateId] TaskContextProto templateId
+         * @property {string|null} [taskType] TaskContextProto taskType
+         * @property {string|null} [taskName] TaskContextProto taskName
+         * @property {zho.TaskPhase|null} [phase] TaskContextProto phase
+         * @property {number|Long|null} [createdAt] TaskContextProto createdAt
+         * @property {number|Long|null} [updatedAt] TaskContextProto updatedAt
+         * @property {Array.<zho.ITaskEntity>|null} [entities] TaskContextProto entities
+         * @property {Object.<string,string>|null} [input] TaskContextProto input
+         * @property {Object.<string,string>|null} [planResult] TaskContextProto planResult
+         * @property {zho.ITaskDecisionRecord|null} [decision] TaskContextProto decision
+         * @property {zho.ITaskExecutionState|null} [execution] TaskContextProto execution
+         * @property {zho.IAllocationRecord|null} [allocation] TaskContextProto allocation
+         * @property {Object.<string,string>|null} [contextFeatures] TaskContextProto contextFeatures
+         */
+
+        /**
+         * Constructs a new TaskContextProto.
+         * @memberof zho
+         * @classdesc Represents a TaskContextProto.
+         * @implements ITaskContextProto
+         * @constructor
+         * @param {zho.ITaskContextProto=} [properties] Properties to set
+         */
+        function TaskContextProto(properties) {
+            this.entities = [];
+            this.input = {};
+            this.planResult = {};
+            this.contextFeatures = {};
+            if (properties)
+                for (let keys = Object.keys(properties), i = 0; i < keys.length; ++i)
+                    if (properties[keys[i]] != null)
+                        this[keys[i]] = properties[keys[i]];
+        }
+
+        /**
+         * TaskContextProto id.
+         * @member {string} id
+         * @memberof zho.TaskContextProto
+         * @instance
+         */
+        TaskContextProto.prototype.id = "";
+
+        /**
+         * TaskContextProto templateId.
+         * @member {string} templateId
+         * @memberof zho.TaskContextProto
+         * @instance
+         */
+        TaskContextProto.prototype.templateId = "";
+
+        /**
+         * TaskContextProto taskType.
+         * @member {string} taskType
+         * @memberof zho.TaskContextProto
+         * @instance
+         */
+        TaskContextProto.prototype.taskType = "";
+
+        /**
+         * TaskContextProto taskName.
+         * @member {string} taskName
+         * @memberof zho.TaskContextProto
+         * @instance
+         */
+        TaskContextProto.prototype.taskName = "";
+
+        /**
+         * TaskContextProto phase.
+         * @member {zho.TaskPhase} phase
+         * @memberof zho.TaskContextProto
+         * @instance
+         */
+        TaskContextProto.prototype.phase = 0;
+
+        /**
+         * TaskContextProto createdAt.
+         * @member {number|Long} createdAt
+         * @memberof zho.TaskContextProto
+         * @instance
+         */
+        TaskContextProto.prototype.createdAt = $util.Long ? $util.Long.fromBits(0,0,false) : 0;
+
+        /**
+         * TaskContextProto updatedAt.
+         * @member {number|Long} updatedAt
+         * @memberof zho.TaskContextProto
+         * @instance
+         */
+        TaskContextProto.prototype.updatedAt = $util.Long ? $util.Long.fromBits(0,0,false) : 0;
+
+        /**
+         * TaskContextProto entities.
+         * @member {Array.<zho.ITaskEntity>} entities
+         * @memberof zho.TaskContextProto
+         * @instance
+         */
+        TaskContextProto.prototype.entities = $util.emptyArray;
+
+        /**
+         * TaskContextProto input.
+         * @member {Object.<string,string>} input
+         * @memberof zho.TaskContextProto
+         * @instance
+         */
+        TaskContextProto.prototype.input = $util.emptyObject;
+
+        /**
+         * TaskContextProto planResult.
+         * @member {Object.<string,string>} planResult
+         * @memberof zho.TaskContextProto
+         * @instance
+         */
+        TaskContextProto.prototype.planResult = $util.emptyObject;
+
+        /**
+         * TaskContextProto decision.
+         * @member {zho.ITaskDecisionRecord|null|undefined} decision
+         * @memberof zho.TaskContextProto
+         * @instance
+         */
+        TaskContextProto.prototype.decision = null;
+
+        /**
+         * TaskContextProto execution.
+         * @member {zho.ITaskExecutionState|null|undefined} execution
+         * @memberof zho.TaskContextProto
+         * @instance
+         */
+        TaskContextProto.prototype.execution = null;
+
+        /**
+         * TaskContextProto allocation.
+         * @member {zho.IAllocationRecord|null|undefined} allocation
+         * @memberof zho.TaskContextProto
+         * @instance
+         */
+        TaskContextProto.prototype.allocation = null;
+
+        /**
+         * TaskContextProto contextFeatures.
+         * @member {Object.<string,string>} contextFeatures
+         * @memberof zho.TaskContextProto
+         * @instance
+         */
+        TaskContextProto.prototype.contextFeatures = $util.emptyObject;
+
+        /**
+         * Creates a new TaskContextProto instance using the specified properties.
+         * @function create
+         * @memberof zho.TaskContextProto
+         * @static
+         * @param {zho.ITaskContextProto=} [properties] Properties to set
+         * @returns {zho.TaskContextProto} TaskContextProto instance
+         */
+        TaskContextProto.create = function create(properties) {
+            return new TaskContextProto(properties);
+        };
+
+        /**
+         * Encodes the specified TaskContextProto message. Does not implicitly {@link zho.TaskContextProto.verify|verify} messages.
+         * @function encode
+         * @memberof zho.TaskContextProto
+         * @static
+         * @param {zho.ITaskContextProto} message TaskContextProto message or plain object to encode
+         * @param {$protobuf.Writer} [writer] Writer to encode to
+         * @returns {$protobuf.Writer} Writer
+         */
+        TaskContextProto.encode = function encode(message, writer) {
+            if (!writer)
+                writer = $Writer.create();
+            if (message.id != null && Object.hasOwnProperty.call(message, "id"))
+                writer.uint32(/* id 1, wireType 2 =*/10).string(message.id);
+            if (message.templateId != null && Object.hasOwnProperty.call(message, "templateId"))
+                writer.uint32(/* id 2, wireType 2 =*/18).string(message.templateId);
+            if (message.taskType != null && Object.hasOwnProperty.call(message, "taskType"))
+                writer.uint32(/* id 3, wireType 2 =*/26).string(message.taskType);
+            if (message.taskName != null && Object.hasOwnProperty.call(message, "taskName"))
+                writer.uint32(/* id 4, wireType 2 =*/34).string(message.taskName);
+            if (message.phase != null && Object.hasOwnProperty.call(message, "phase"))
+                writer.uint32(/* id 5, wireType 0 =*/40).int32(message.phase);
+            if (message.createdAt != null && Object.hasOwnProperty.call(message, "createdAt"))
+                writer.uint32(/* id 6, wireType 0 =*/48).int64(message.createdAt);
+            if (message.updatedAt != null && Object.hasOwnProperty.call(message, "updatedAt"))
+                writer.uint32(/* id 7, wireType 0 =*/56).int64(message.updatedAt);
+            if (message.entities != null && message.entities.length)
+                for (let i = 0; i < message.entities.length; ++i)
+                    $root.zho.TaskEntity.encode(message.entities[i], writer.uint32(/* id 8, wireType 2 =*/66).fork()).ldelim();
+            if (message.input != null && Object.hasOwnProperty.call(message, "input"))
+                for (let keys = Object.keys(message.input), i = 0; i < keys.length; ++i)
+                    writer.uint32(/* id 9, wireType 2 =*/74).fork().uint32(/* id 1, wireType 2 =*/10).string(keys[i]).uint32(/* id 2, wireType 2 =*/18).string(message.input[keys[i]]).ldelim();
+            if (message.planResult != null && Object.hasOwnProperty.call(message, "planResult"))
+                for (let keys = Object.keys(message.planResult), i = 0; i < keys.length; ++i)
+                    writer.uint32(/* id 10, wireType 2 =*/82).fork().uint32(/* id 1, wireType 2 =*/10).string(keys[i]).uint32(/* id 2, wireType 2 =*/18).string(message.planResult[keys[i]]).ldelim();
+            if (message.decision != null && Object.hasOwnProperty.call(message, "decision"))
+                $root.zho.TaskDecisionRecord.encode(message.decision, writer.uint32(/* id 11, wireType 2 =*/90).fork()).ldelim();
+            if (message.execution != null && Object.hasOwnProperty.call(message, "execution"))
+                $root.zho.TaskExecutionState.encode(message.execution, writer.uint32(/* id 12, wireType 2 =*/98).fork()).ldelim();
+            if (message.allocation != null && Object.hasOwnProperty.call(message, "allocation"))
+                $root.zho.AllocationRecord.encode(message.allocation, writer.uint32(/* id 13, wireType 2 =*/106).fork()).ldelim();
+            if (message.contextFeatures != null && Object.hasOwnProperty.call(message, "contextFeatures"))
+                for (let keys = Object.keys(message.contextFeatures), i = 0; i < keys.length; ++i)
+                    writer.uint32(/* id 14, wireType 2 =*/114).fork().uint32(/* id 1, wireType 2 =*/10).string(keys[i]).uint32(/* id 2, wireType 2 =*/18).string(message.contextFeatures[keys[i]]).ldelim();
+            return writer;
+        };
+
+        /**
+         * Encodes the specified TaskContextProto message, length delimited. Does not implicitly {@link zho.TaskContextProto.verify|verify} messages.
+         * @function encodeDelimited
+         * @memberof zho.TaskContextProto
+         * @static
+         * @param {zho.ITaskContextProto} message TaskContextProto message or plain object to encode
+         * @param {$protobuf.Writer} [writer] Writer to encode to
+         * @returns {$protobuf.Writer} Writer
+         */
+        TaskContextProto.encodeDelimited = function encodeDelimited(message, writer) {
+            return this.encode(message, writer).ldelim();
+        };
+
+        /**
+         * Decodes a TaskContextProto message from the specified reader or buffer.
+         * @function decode
+         * @memberof zho.TaskContextProto
+         * @static
+         * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+         * @param {number} [length] Message length if known beforehand
+         * @returns {zho.TaskContextProto} TaskContextProto
+         * @throws {Error} If the payload is not a reader or valid buffer
+         * @throws {$protobuf.util.ProtocolError} If required fields are missing
+         */
+        TaskContextProto.decode = function decode(reader, length, error) {
+            if (!(reader instanceof $Reader))
+                reader = $Reader.create(reader);
+            let end = length === undefined ? reader.len : reader.pos + length, message = new $root.zho.TaskContextProto(), key, value;
+            while (reader.pos < end) {
+                let tag = reader.uint32();
+                if (tag === error)
+                    break;
+                switch (tag >>> 3) {
+                case 1: {
+                        message.id = reader.string();
+                        break;
+                    }
+                case 2: {
+                        message.templateId = reader.string();
+                        break;
+                    }
+                case 3: {
+                        message.taskType = reader.string();
+                        break;
+                    }
+                case 4: {
+                        message.taskName = reader.string();
+                        break;
+                    }
+                case 5: {
+                        message.phase = reader.int32();
+                        break;
+                    }
+                case 6: {
+                        message.createdAt = reader.int64();
+                        break;
+                    }
+                case 7: {
+                        message.updatedAt = reader.int64();
+                        break;
+                    }
+                case 8: {
+                        if (!(message.entities && message.entities.length))
+                            message.entities = [];
+                        message.entities.push($root.zho.TaskEntity.decode(reader, reader.uint32()));
+                        break;
+                    }
+                case 9: {
+                        if (message.input === $util.emptyObject)
+                            message.input = {};
+                        let end2 = reader.uint32() + reader.pos;
+                        key = "";
+                        value = "";
+                        while (reader.pos < end2) {
+                            let tag2 = reader.uint32();
+                            switch (tag2 >>> 3) {
+                            case 1:
+                                key = reader.string();
+                                break;
+                            case 2:
+                                value = reader.string();
+                                break;
+                            default:
+                                reader.skipType(tag2 & 7);
+                                break;
+                            }
+                        }
+                        message.input[key] = value;
+                        break;
+                    }
+                case 10: {
+                        if (message.planResult === $util.emptyObject)
+                            message.planResult = {};
+                        let end2 = reader.uint32() + reader.pos;
+                        key = "";
+                        value = "";
+                        while (reader.pos < end2) {
+                            let tag2 = reader.uint32();
+                            switch (tag2 >>> 3) {
+                            case 1:
+                                key = reader.string();
+                                break;
+                            case 2:
+                                value = reader.string();
+                                break;
+                            default:
+                                reader.skipType(tag2 & 7);
+                                break;
+                            }
+                        }
+                        message.planResult[key] = value;
+                        break;
+                    }
+                case 11: {
+                        message.decision = $root.zho.TaskDecisionRecord.decode(reader, reader.uint32());
+                        break;
+                    }
+                case 12: {
+                        message.execution = $root.zho.TaskExecutionState.decode(reader, reader.uint32());
+                        break;
+                    }
+                case 13: {
+                        message.allocation = $root.zho.AllocationRecord.decode(reader, reader.uint32());
+                        break;
+                    }
+                case 14: {
+                        if (message.contextFeatures === $util.emptyObject)
+                            message.contextFeatures = {};
+                        let end2 = reader.uint32() + reader.pos;
+                        key = "";
+                        value = "";
+                        while (reader.pos < end2) {
+                            let tag2 = reader.uint32();
+                            switch (tag2 >>> 3) {
+                            case 1:
+                                key = reader.string();
+                                break;
+                            case 2:
+                                value = reader.string();
+                                break;
+                            default:
+                                reader.skipType(tag2 & 7);
+                                break;
+                            }
+                        }
+                        message.contextFeatures[key] = value;
+                        break;
+                    }
+                default:
+                    reader.skipType(tag & 7);
+                    break;
+                }
+            }
+            return message;
+        };
+
+        /**
+         * Decodes a TaskContextProto message from the specified reader or buffer, length delimited.
+         * @function decodeDelimited
+         * @memberof zho.TaskContextProto
+         * @static
+         * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+         * @returns {zho.TaskContextProto} TaskContextProto
+         * @throws {Error} If the payload is not a reader or valid buffer
+         * @throws {$protobuf.util.ProtocolError} If required fields are missing
+         */
+        TaskContextProto.decodeDelimited = function decodeDelimited(reader) {
+            if (!(reader instanceof $Reader))
+                reader = new $Reader(reader);
+            return this.decode(reader, reader.uint32());
+        };
+
+        /**
+         * Verifies a TaskContextProto message.
+         * @function verify
+         * @memberof zho.TaskContextProto
+         * @static
+         * @param {Object.<string,*>} message Plain object to verify
+         * @returns {string|null} `null` if valid, otherwise the reason why it is not
+         */
+        TaskContextProto.verify = function verify(message) {
+            if (typeof message !== "object" || message === null)
+                return "object expected";
+            if (message.id != null && message.hasOwnProperty("id"))
+                if (!$util.isString(message.id))
+                    return "id: string expected";
+            if (message.templateId != null && message.hasOwnProperty("templateId"))
+                if (!$util.isString(message.templateId))
+                    return "templateId: string expected";
+            if (message.taskType != null && message.hasOwnProperty("taskType"))
+                if (!$util.isString(message.taskType))
+                    return "taskType: string expected";
+            if (message.taskName != null && message.hasOwnProperty("taskName"))
+                if (!$util.isString(message.taskName))
+                    return "taskName: string expected";
+            if (message.phase != null && message.hasOwnProperty("phase"))
+                switch (message.phase) {
+                default:
+                    return "phase: enum value expected";
+                case 0:
+                case 1:
+                case 2:
+                case 3:
+                case 4:
+                case 5:
+                case 6:
+                case 7:
+                    break;
+                }
+            if (message.createdAt != null && message.hasOwnProperty("createdAt"))
+                if (!$util.isInteger(message.createdAt) && !(message.createdAt && $util.isInteger(message.createdAt.low) && $util.isInteger(message.createdAt.high)))
+                    return "createdAt: integer|Long expected";
+            if (message.updatedAt != null && message.hasOwnProperty("updatedAt"))
+                if (!$util.isInteger(message.updatedAt) && !(message.updatedAt && $util.isInteger(message.updatedAt.low) && $util.isInteger(message.updatedAt.high)))
+                    return "updatedAt: integer|Long expected";
+            if (message.entities != null && message.hasOwnProperty("entities")) {
+                if (!Array.isArray(message.entities))
+                    return "entities: array expected";
+                for (let i = 0; i < message.entities.length; ++i) {
+                    let error = $root.zho.TaskEntity.verify(message.entities[i]);
+                    if (error)
+                        return "entities." + error;
+                }
+            }
+            if (message.input != null && message.hasOwnProperty("input")) {
+                if (!$util.isObject(message.input))
+                    return "input: object expected";
+                let key = Object.keys(message.input);
+                for (let i = 0; i < key.length; ++i)
+                    if (!$util.isString(message.input[key[i]]))
+                        return "input: string{k:string} expected";
+            }
+            if (message.planResult != null && message.hasOwnProperty("planResult")) {
+                if (!$util.isObject(message.planResult))
+                    return "planResult: object expected";
+                let key = Object.keys(message.planResult);
+                for (let i = 0; i < key.length; ++i)
+                    if (!$util.isString(message.planResult[key[i]]))
+                        return "planResult: string{k:string} expected";
+            }
+            if (message.decision != null && message.hasOwnProperty("decision")) {
+                let error = $root.zho.TaskDecisionRecord.verify(message.decision);
+                if (error)
+                    return "decision." + error;
+            }
+            if (message.execution != null && message.hasOwnProperty("execution")) {
+                let error = $root.zho.TaskExecutionState.verify(message.execution);
+                if (error)
+                    return "execution." + error;
+            }
+            if (message.allocation != null && message.hasOwnProperty("allocation")) {
+                let error = $root.zho.AllocationRecord.verify(message.allocation);
+                if (error)
+                    return "allocation." + error;
+            }
+            if (message.contextFeatures != null && message.hasOwnProperty("contextFeatures")) {
+                if (!$util.isObject(message.contextFeatures))
+                    return "contextFeatures: object expected";
+                let key = Object.keys(message.contextFeatures);
+                for (let i = 0; i < key.length; ++i)
+                    if (!$util.isString(message.contextFeatures[key[i]]))
+                        return "contextFeatures: string{k:string} expected";
+            }
+            return null;
+        };
+
+        /**
+         * Creates a TaskContextProto message from a plain object. Also converts values to their respective internal types.
+         * @function fromObject
+         * @memberof zho.TaskContextProto
+         * @static
+         * @param {Object.<string,*>} object Plain object
+         * @returns {zho.TaskContextProto} TaskContextProto
+         */
+        TaskContextProto.fromObject = function fromObject(object) {
+            if (object instanceof $root.zho.TaskContextProto)
+                return object;
+            let message = new $root.zho.TaskContextProto();
+            if (object.id != null)
+                message.id = String(object.id);
+            if (object.templateId != null)
+                message.templateId = String(object.templateId);
+            if (object.taskType != null)
+                message.taskType = String(object.taskType);
+            if (object.taskName != null)
+                message.taskName = String(object.taskName);
+            switch (object.phase) {
+            default:
+                if (typeof object.phase === "number") {
+                    message.phase = object.phase;
+                    break;
+                }
+                break;
+            case "PHASE_CREATED":
+            case 0:
+                message.phase = 0;
+                break;
+            case "PHASE_PLANNING":
+            case 1:
+                message.phase = 1;
+                break;
+            case "PHASE_AWAITING_APPROVAL":
+            case 2:
+                message.phase = 2;
+                break;
+            case "PHASE_APPROVED":
+            case 3:
+                message.phase = 3;
+                break;
+            case "PHASE_EXECUTING":
+            case 4:
+                message.phase = 4;
+                break;
+            case "PHASE_COMPLETED":
+            case 5:
+                message.phase = 5;
+                break;
+            case "PHASE_FAILED":
+            case 6:
+                message.phase = 6;
+                break;
+            case "PHASE_REJECTED":
+            case 7:
+                message.phase = 7;
+                break;
+            }
+            if (object.createdAt != null)
+                if ($util.Long)
+                    (message.createdAt = $util.Long.fromValue(object.createdAt)).unsigned = false;
+                else if (typeof object.createdAt === "string")
+                    message.createdAt = parseInt(object.createdAt, 10);
+                else if (typeof object.createdAt === "number")
+                    message.createdAt = object.createdAt;
+                else if (typeof object.createdAt === "object")
+                    message.createdAt = new $util.LongBits(object.createdAt.low >>> 0, object.createdAt.high >>> 0).toNumber();
+            if (object.updatedAt != null)
+                if ($util.Long)
+                    (message.updatedAt = $util.Long.fromValue(object.updatedAt)).unsigned = false;
+                else if (typeof object.updatedAt === "string")
+                    message.updatedAt = parseInt(object.updatedAt, 10);
+                else if (typeof object.updatedAt === "number")
+                    message.updatedAt = object.updatedAt;
+                else if (typeof object.updatedAt === "object")
+                    message.updatedAt = new $util.LongBits(object.updatedAt.low >>> 0, object.updatedAt.high >>> 0).toNumber();
+            if (object.entities) {
+                if (!Array.isArray(object.entities))
+                    throw TypeError(".zho.TaskContextProto.entities: array expected");
+                message.entities = [];
+                for (let i = 0; i < object.entities.length; ++i) {
+                    if (typeof object.entities[i] !== "object")
+                        throw TypeError(".zho.TaskContextProto.entities: object expected");
+                    message.entities[i] = $root.zho.TaskEntity.fromObject(object.entities[i]);
+                }
+            }
+            if (object.input) {
+                if (typeof object.input !== "object")
+                    throw TypeError(".zho.TaskContextProto.input: object expected");
+                message.input = {};
+                for (let keys = Object.keys(object.input), i = 0; i < keys.length; ++i)
+                    message.input[keys[i]] = String(object.input[keys[i]]);
+            }
+            if (object.planResult) {
+                if (typeof object.planResult !== "object")
+                    throw TypeError(".zho.TaskContextProto.planResult: object expected");
+                message.planResult = {};
+                for (let keys = Object.keys(object.planResult), i = 0; i < keys.length; ++i)
+                    message.planResult[keys[i]] = String(object.planResult[keys[i]]);
+            }
+            if (object.decision != null) {
+                if (typeof object.decision !== "object")
+                    throw TypeError(".zho.TaskContextProto.decision: object expected");
+                message.decision = $root.zho.TaskDecisionRecord.fromObject(object.decision);
+            }
+            if (object.execution != null) {
+                if (typeof object.execution !== "object")
+                    throw TypeError(".zho.TaskContextProto.execution: object expected");
+                message.execution = $root.zho.TaskExecutionState.fromObject(object.execution);
+            }
+            if (object.allocation != null) {
+                if (typeof object.allocation !== "object")
+                    throw TypeError(".zho.TaskContextProto.allocation: object expected");
+                message.allocation = $root.zho.AllocationRecord.fromObject(object.allocation);
+            }
+            if (object.contextFeatures) {
+                if (typeof object.contextFeatures !== "object")
+                    throw TypeError(".zho.TaskContextProto.contextFeatures: object expected");
+                message.contextFeatures = {};
+                for (let keys = Object.keys(object.contextFeatures), i = 0; i < keys.length; ++i)
+                    message.contextFeatures[keys[i]] = String(object.contextFeatures[keys[i]]);
+            }
+            return message;
+        };
+
+        /**
+         * Creates a plain object from a TaskContextProto message. Also converts values to other types if specified.
+         * @function toObject
+         * @memberof zho.TaskContextProto
+         * @static
+         * @param {zho.TaskContextProto} message TaskContextProto
+         * @param {$protobuf.IConversionOptions} [options] Conversion options
+         * @returns {Object.<string,*>} Plain object
+         */
+        TaskContextProto.toObject = function toObject(message, options) {
+            if (!options)
+                options = {};
+            let object = {};
+            if (options.arrays || options.defaults)
+                object.entities = [];
+            if (options.objects || options.defaults) {
+                object.input = {};
+                object.planResult = {};
+                object.contextFeatures = {};
+            }
+            if (options.defaults) {
+                object.id = "";
+                object.templateId = "";
+                object.taskType = "";
+                object.taskName = "";
+                object.phase = options.enums === String ? "PHASE_CREATED" : 0;
+                if ($util.Long) {
+                    let long = new $util.Long(0, 0, false);
+                    object.createdAt = options.longs === String ? long.toString() : options.longs === Number ? long.toNumber() : long;
+                } else
+                    object.createdAt = options.longs === String ? "0" : 0;
+                if ($util.Long) {
+                    let long = new $util.Long(0, 0, false);
+                    object.updatedAt = options.longs === String ? long.toString() : options.longs === Number ? long.toNumber() : long;
+                } else
+                    object.updatedAt = options.longs === String ? "0" : 0;
+                object.decision = null;
+                object.execution = null;
+                object.allocation = null;
+            }
+            if (message.id != null && message.hasOwnProperty("id"))
+                object.id = message.id;
+            if (message.templateId != null && message.hasOwnProperty("templateId"))
+                object.templateId = message.templateId;
+            if (message.taskType != null && message.hasOwnProperty("taskType"))
+                object.taskType = message.taskType;
+            if (message.taskName != null && message.hasOwnProperty("taskName"))
+                object.taskName = message.taskName;
+            if (message.phase != null && message.hasOwnProperty("phase"))
+                object.phase = options.enums === String ? $root.zho.TaskPhase[message.phase] === undefined ? message.phase : $root.zho.TaskPhase[message.phase] : message.phase;
+            if (message.createdAt != null && message.hasOwnProperty("createdAt"))
+                if (typeof message.createdAt === "number")
+                    object.createdAt = options.longs === String ? String(message.createdAt) : message.createdAt;
+                else
+                    object.createdAt = options.longs === String ? $util.Long.prototype.toString.call(message.createdAt) : options.longs === Number ? new $util.LongBits(message.createdAt.low >>> 0, message.createdAt.high >>> 0).toNumber() : message.createdAt;
+            if (message.updatedAt != null && message.hasOwnProperty("updatedAt"))
+                if (typeof message.updatedAt === "number")
+                    object.updatedAt = options.longs === String ? String(message.updatedAt) : message.updatedAt;
+                else
+                    object.updatedAt = options.longs === String ? $util.Long.prototype.toString.call(message.updatedAt) : options.longs === Number ? new $util.LongBits(message.updatedAt.low >>> 0, message.updatedAt.high >>> 0).toNumber() : message.updatedAt;
+            if (message.entities && message.entities.length) {
+                object.entities = [];
+                for (let j = 0; j < message.entities.length; ++j)
+                    object.entities[j] = $root.zho.TaskEntity.toObject(message.entities[j], options);
+            }
+            let keys2;
+            if (message.input && (keys2 = Object.keys(message.input)).length) {
+                object.input = {};
+                for (let j = 0; j < keys2.length; ++j)
+                    object.input[keys2[j]] = message.input[keys2[j]];
+            }
+            if (message.planResult && (keys2 = Object.keys(message.planResult)).length) {
+                object.planResult = {};
+                for (let j = 0; j < keys2.length; ++j)
+                    object.planResult[keys2[j]] = message.planResult[keys2[j]];
+            }
+            if (message.decision != null && message.hasOwnProperty("decision"))
+                object.decision = $root.zho.TaskDecisionRecord.toObject(message.decision, options);
+            if (message.execution != null && message.hasOwnProperty("execution"))
+                object.execution = $root.zho.TaskExecutionState.toObject(message.execution, options);
+            if (message.allocation != null && message.hasOwnProperty("allocation"))
+                object.allocation = $root.zho.AllocationRecord.toObject(message.allocation, options);
+            if (message.contextFeatures && (keys2 = Object.keys(message.contextFeatures)).length) {
+                object.contextFeatures = {};
+                for (let j = 0; j < keys2.length; ++j)
+                    object.contextFeatures[keys2[j]] = message.contextFeatures[keys2[j]];
+            }
+            return object;
+        };
+
+        /**
+         * Converts this TaskContextProto to JSON.
+         * @function toJSON
+         * @memberof zho.TaskContextProto
+         * @instance
+         * @returns {Object.<string,*>} JSON object
+         */
+        TaskContextProto.prototype.toJSON = function toJSON() {
+            return this.constructor.toObject(this, $protobuf.util.toJSONOptions);
+        };
+
+        /**
+         * Gets the default type url for TaskContextProto
+         * @function getTypeUrl
+         * @memberof zho.TaskContextProto
+         * @static
+         * @param {string} [typeUrlPrefix] your custom typeUrlPrefix(default "type.googleapis.com")
+         * @returns {string} The default type url
+         */
+        TaskContextProto.getTypeUrl = function getTypeUrl(typeUrlPrefix) {
+            if (typeUrlPrefix === undefined) {
+                typeUrlPrefix = "type.googleapis.com";
+            }
+            return typeUrlPrefix + "/zho.TaskContextProto";
+        };
+
+        return TaskContextProto;
+    })();
+
+    /**
+     * TaskContextEventType enum.
+     * @name zho.TaskContextEventType
+     * @enum {number}
+     * @property {number} TC_CREATED=0 TC_CREATED value
+     * @property {number} TC_PHASE_CHANGED=1 TC_PHASE_CHANGED value
+     * @property {number} TC_DECISION_MADE=2 TC_DECISION_MADE value
+     * @property {number} TC_EXECUTION_STARTED=3 TC_EXECUTION_STARTED value
+     * @property {number} TC_PROGRESS_UPDATED=4 TC_PROGRESS_UPDATED value
+     * @property {number} TC_COMPLETED=5 TC_COMPLETED value
+     */
+    zho.TaskContextEventType = (function() {
+        const valuesById = {}, values = Object.create(valuesById);
+        values[valuesById[0] = "TC_CREATED"] = 0;
+        values[valuesById[1] = "TC_PHASE_CHANGED"] = 1;
+        values[valuesById[2] = "TC_DECISION_MADE"] = 2;
+        values[valuesById[3] = "TC_EXECUTION_STARTED"] = 3;
+        values[valuesById[4] = "TC_PROGRESS_UPDATED"] = 4;
+        values[valuesById[5] = "TC_COMPLETED"] = 5;
+        return values;
+    })();
+
+    zho.TaskContextEvent = (function() {
+
+        /**
+         * Properties of a TaskContextEvent.
+         * @memberof zho
+         * @interface ITaskContextEvent
+         * @property {string|null} [taskContextId] TaskContextEvent taskContextId
+         * @property {zho.TaskContextEventType|null} [eventType] TaskContextEvent eventType
+         * @property {zho.ITaskContextProto|null} [taskContext] TaskContextEvent taskContext
+         * @property {number|Long|null} [timestamp] TaskContextEvent timestamp
+         */
+
+        /**
+         * Constructs a new TaskContextEvent.
+         * @memberof zho
+         * @classdesc Represents a TaskContextEvent.
+         * @implements ITaskContextEvent
+         * @constructor
+         * @param {zho.ITaskContextEvent=} [properties] Properties to set
+         */
+        function TaskContextEvent(properties) {
+            if (properties)
+                for (let keys = Object.keys(properties), i = 0; i < keys.length; ++i)
+                    if (properties[keys[i]] != null)
+                        this[keys[i]] = properties[keys[i]];
+        }
+
+        /**
+         * TaskContextEvent taskContextId.
+         * @member {string} taskContextId
+         * @memberof zho.TaskContextEvent
+         * @instance
+         */
+        TaskContextEvent.prototype.taskContextId = "";
+
+        /**
+         * TaskContextEvent eventType.
+         * @member {zho.TaskContextEventType} eventType
+         * @memberof zho.TaskContextEvent
+         * @instance
+         */
+        TaskContextEvent.prototype.eventType = 0;
+
+        /**
+         * TaskContextEvent taskContext.
+         * @member {zho.ITaskContextProto|null|undefined} taskContext
+         * @memberof zho.TaskContextEvent
+         * @instance
+         */
+        TaskContextEvent.prototype.taskContext = null;
+
+        /**
+         * TaskContextEvent timestamp.
+         * @member {number|Long} timestamp
+         * @memberof zho.TaskContextEvent
+         * @instance
+         */
+        TaskContextEvent.prototype.timestamp = $util.Long ? $util.Long.fromBits(0,0,false) : 0;
+
+        /**
+         * Creates a new TaskContextEvent instance using the specified properties.
+         * @function create
+         * @memberof zho.TaskContextEvent
+         * @static
+         * @param {zho.ITaskContextEvent=} [properties] Properties to set
+         * @returns {zho.TaskContextEvent} TaskContextEvent instance
+         */
+        TaskContextEvent.create = function create(properties) {
+            return new TaskContextEvent(properties);
+        };
+
+        /**
+         * Encodes the specified TaskContextEvent message. Does not implicitly {@link zho.TaskContextEvent.verify|verify} messages.
+         * @function encode
+         * @memberof zho.TaskContextEvent
+         * @static
+         * @param {zho.ITaskContextEvent} message TaskContextEvent message or plain object to encode
+         * @param {$protobuf.Writer} [writer] Writer to encode to
+         * @returns {$protobuf.Writer} Writer
+         */
+        TaskContextEvent.encode = function encode(message, writer) {
+            if (!writer)
+                writer = $Writer.create();
+            if (message.taskContextId != null && Object.hasOwnProperty.call(message, "taskContextId"))
+                writer.uint32(/* id 1, wireType 2 =*/10).string(message.taskContextId);
+            if (message.eventType != null && Object.hasOwnProperty.call(message, "eventType"))
+                writer.uint32(/* id 2, wireType 0 =*/16).int32(message.eventType);
+            if (message.taskContext != null && Object.hasOwnProperty.call(message, "taskContext"))
+                $root.zho.TaskContextProto.encode(message.taskContext, writer.uint32(/* id 3, wireType 2 =*/26).fork()).ldelim();
+            if (message.timestamp != null && Object.hasOwnProperty.call(message, "timestamp"))
+                writer.uint32(/* id 4, wireType 0 =*/32).int64(message.timestamp);
+            return writer;
+        };
+
+        /**
+         * Encodes the specified TaskContextEvent message, length delimited. Does not implicitly {@link zho.TaskContextEvent.verify|verify} messages.
+         * @function encodeDelimited
+         * @memberof zho.TaskContextEvent
+         * @static
+         * @param {zho.ITaskContextEvent} message TaskContextEvent message or plain object to encode
+         * @param {$protobuf.Writer} [writer] Writer to encode to
+         * @returns {$protobuf.Writer} Writer
+         */
+        TaskContextEvent.encodeDelimited = function encodeDelimited(message, writer) {
+            return this.encode(message, writer).ldelim();
+        };
+
+        /**
+         * Decodes a TaskContextEvent message from the specified reader or buffer.
+         * @function decode
+         * @memberof zho.TaskContextEvent
+         * @static
+         * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+         * @param {number} [length] Message length if known beforehand
+         * @returns {zho.TaskContextEvent} TaskContextEvent
+         * @throws {Error} If the payload is not a reader or valid buffer
+         * @throws {$protobuf.util.ProtocolError} If required fields are missing
+         */
+        TaskContextEvent.decode = function decode(reader, length, error) {
+            if (!(reader instanceof $Reader))
+                reader = $Reader.create(reader);
+            let end = length === undefined ? reader.len : reader.pos + length, message = new $root.zho.TaskContextEvent();
+            while (reader.pos < end) {
+                let tag = reader.uint32();
+                if (tag === error)
+                    break;
+                switch (tag >>> 3) {
+                case 1: {
+                        message.taskContextId = reader.string();
+                        break;
+                    }
+                case 2: {
+                        message.eventType = reader.int32();
+                        break;
+                    }
+                case 3: {
+                        message.taskContext = $root.zho.TaskContextProto.decode(reader, reader.uint32());
+                        break;
+                    }
+                case 4: {
+                        message.timestamp = reader.int64();
+                        break;
+                    }
+                default:
+                    reader.skipType(tag & 7);
+                    break;
+                }
+            }
+            return message;
+        };
+
+        /**
+         * Decodes a TaskContextEvent message from the specified reader or buffer, length delimited.
+         * @function decodeDelimited
+         * @memberof zho.TaskContextEvent
+         * @static
+         * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+         * @returns {zho.TaskContextEvent} TaskContextEvent
+         * @throws {Error} If the payload is not a reader or valid buffer
+         * @throws {$protobuf.util.ProtocolError} If required fields are missing
+         */
+        TaskContextEvent.decodeDelimited = function decodeDelimited(reader) {
+            if (!(reader instanceof $Reader))
+                reader = new $Reader(reader);
+            return this.decode(reader, reader.uint32());
+        };
+
+        /**
+         * Verifies a TaskContextEvent message.
+         * @function verify
+         * @memberof zho.TaskContextEvent
+         * @static
+         * @param {Object.<string,*>} message Plain object to verify
+         * @returns {string|null} `null` if valid, otherwise the reason why it is not
+         */
+        TaskContextEvent.verify = function verify(message) {
+            if (typeof message !== "object" || message === null)
+                return "object expected";
+            if (message.taskContextId != null && message.hasOwnProperty("taskContextId"))
+                if (!$util.isString(message.taskContextId))
+                    return "taskContextId: string expected";
+            if (message.eventType != null && message.hasOwnProperty("eventType"))
+                switch (message.eventType) {
+                default:
+                    return "eventType: enum value expected";
+                case 0:
+                case 1:
+                case 2:
+                case 3:
+                case 4:
+                case 5:
+                    break;
+                }
+            if (message.taskContext != null && message.hasOwnProperty("taskContext")) {
+                let error = $root.zho.TaskContextProto.verify(message.taskContext);
+                if (error)
+                    return "taskContext." + error;
+            }
+            if (message.timestamp != null && message.hasOwnProperty("timestamp"))
+                if (!$util.isInteger(message.timestamp) && !(message.timestamp && $util.isInteger(message.timestamp.low) && $util.isInteger(message.timestamp.high)))
+                    return "timestamp: integer|Long expected";
+            return null;
+        };
+
+        /**
+         * Creates a TaskContextEvent message from a plain object. Also converts values to their respective internal types.
+         * @function fromObject
+         * @memberof zho.TaskContextEvent
+         * @static
+         * @param {Object.<string,*>} object Plain object
+         * @returns {zho.TaskContextEvent} TaskContextEvent
+         */
+        TaskContextEvent.fromObject = function fromObject(object) {
+            if (object instanceof $root.zho.TaskContextEvent)
+                return object;
+            let message = new $root.zho.TaskContextEvent();
+            if (object.taskContextId != null)
+                message.taskContextId = String(object.taskContextId);
+            switch (object.eventType) {
+            default:
+                if (typeof object.eventType === "number") {
+                    message.eventType = object.eventType;
+                    break;
+                }
+                break;
+            case "TC_CREATED":
+            case 0:
+                message.eventType = 0;
+                break;
+            case "TC_PHASE_CHANGED":
+            case 1:
+                message.eventType = 1;
+                break;
+            case "TC_DECISION_MADE":
+            case 2:
+                message.eventType = 2;
+                break;
+            case "TC_EXECUTION_STARTED":
+            case 3:
+                message.eventType = 3;
+                break;
+            case "TC_PROGRESS_UPDATED":
+            case 4:
+                message.eventType = 4;
+                break;
+            case "TC_COMPLETED":
+            case 5:
+                message.eventType = 5;
+                break;
+            }
+            if (object.taskContext != null) {
+                if (typeof object.taskContext !== "object")
+                    throw TypeError(".zho.TaskContextEvent.taskContext: object expected");
+                message.taskContext = $root.zho.TaskContextProto.fromObject(object.taskContext);
+            }
+            if (object.timestamp != null)
+                if ($util.Long)
+                    (message.timestamp = $util.Long.fromValue(object.timestamp)).unsigned = false;
+                else if (typeof object.timestamp === "string")
+                    message.timestamp = parseInt(object.timestamp, 10);
+                else if (typeof object.timestamp === "number")
+                    message.timestamp = object.timestamp;
+                else if (typeof object.timestamp === "object")
+                    message.timestamp = new $util.LongBits(object.timestamp.low >>> 0, object.timestamp.high >>> 0).toNumber();
+            return message;
+        };
+
+        /**
+         * Creates a plain object from a TaskContextEvent message. Also converts values to other types if specified.
+         * @function toObject
+         * @memberof zho.TaskContextEvent
+         * @static
+         * @param {zho.TaskContextEvent} message TaskContextEvent
+         * @param {$protobuf.IConversionOptions} [options] Conversion options
+         * @returns {Object.<string,*>} Plain object
+         */
+        TaskContextEvent.toObject = function toObject(message, options) {
+            if (!options)
+                options = {};
+            let object = {};
+            if (options.defaults) {
+                object.taskContextId = "";
+                object.eventType = options.enums === String ? "TC_CREATED" : 0;
+                object.taskContext = null;
+                if ($util.Long) {
+                    let long = new $util.Long(0, 0, false);
+                    object.timestamp = options.longs === String ? long.toString() : options.longs === Number ? long.toNumber() : long;
+                } else
+                    object.timestamp = options.longs === String ? "0" : 0;
+            }
+            if (message.taskContextId != null && message.hasOwnProperty("taskContextId"))
+                object.taskContextId = message.taskContextId;
+            if (message.eventType != null && message.hasOwnProperty("eventType"))
+                object.eventType = options.enums === String ? $root.zho.TaskContextEventType[message.eventType] === undefined ? message.eventType : $root.zho.TaskContextEventType[message.eventType] : message.eventType;
+            if (message.taskContext != null && message.hasOwnProperty("taskContext"))
+                object.taskContext = $root.zho.TaskContextProto.toObject(message.taskContext, options);
+            if (message.timestamp != null && message.hasOwnProperty("timestamp"))
+                if (typeof message.timestamp === "number")
+                    object.timestamp = options.longs === String ? String(message.timestamp) : message.timestamp;
+                else
+                    object.timestamp = options.longs === String ? $util.Long.prototype.toString.call(message.timestamp) : options.longs === Number ? new $util.LongBits(message.timestamp.low >>> 0, message.timestamp.high >>> 0).toNumber() : message.timestamp;
+            return object;
+        };
+
+        /**
+         * Converts this TaskContextEvent to JSON.
+         * @function toJSON
+         * @memberof zho.TaskContextEvent
+         * @instance
+         * @returns {Object.<string,*>} JSON object
+         */
+        TaskContextEvent.prototype.toJSON = function toJSON() {
+            return this.constructor.toObject(this, $protobuf.util.toJSONOptions);
+        };
+
+        /**
+         * Gets the default type url for TaskContextEvent
+         * @function getTypeUrl
+         * @memberof zho.TaskContextEvent
+         * @static
+         * @param {string} [typeUrlPrefix] your custom typeUrlPrefix(default "type.googleapis.com")
+         * @returns {string} The default type url
+         */
+        TaskContextEvent.getTypeUrl = function getTypeUrl(typeUrlPrefix) {
+            if (typeUrlPrefix === undefined) {
+                typeUrlPrefix = "type.googleapis.com";
+            }
+            return typeUrlPrefix + "/zho.TaskContextEvent";
+        };
+
+        return TaskContextEvent;
+    })();
+
+    zho.WorkflowNodeEvent = (function() {
+
+        /**
+         * Properties of a WorkflowNodeEvent.
+         * @memberof zho
+         * @interface IWorkflowNodeEvent
+         * @property {string|null} [executionId] WorkflowNodeEvent executionId
+         * @property {string|null} [nodeId] WorkflowNodeEvent nodeId
+         * @property {string|null} [nodeName] WorkflowNodeEvent nodeName
+         * @property {zho.WorkflowNodeEvent.WorkflowNodeStatus|null} [status] WorkflowNodeEvent status
+         * @property {string|null} [output] WorkflowNodeEvent output
+         * @property {string|null} [workflowName] WorkflowNodeEvent workflowName
+         * @property {string|null} [entityDisplayName] WorkflowNodeEvent entityDisplayName
+         * @property {string|null} [taskContextId] WorkflowNodeEvent taskContextId
+         */
+
+        /**
+         * Constructs a new WorkflowNodeEvent.
+         * @memberof zho
+         * @classdesc Represents a WorkflowNodeEvent.
+         * @implements IWorkflowNodeEvent
+         * @constructor
+         * @param {zho.IWorkflowNodeEvent=} [properties] Properties to set
+         */
+        function WorkflowNodeEvent(properties) {
+            if (properties)
+                for (let keys = Object.keys(properties), i = 0; i < keys.length; ++i)
+                    if (properties[keys[i]] != null)
+                        this[keys[i]] = properties[keys[i]];
+        }
+
+        /**
+         * WorkflowNodeEvent executionId.
+         * @member {string} executionId
+         * @memberof zho.WorkflowNodeEvent
+         * @instance
+         */
+        WorkflowNodeEvent.prototype.executionId = "";
+
+        /**
+         * WorkflowNodeEvent nodeId.
+         * @member {string} nodeId
+         * @memberof zho.WorkflowNodeEvent
+         * @instance
+         */
+        WorkflowNodeEvent.prototype.nodeId = "";
+
+        /**
+         * WorkflowNodeEvent nodeName.
+         * @member {string} nodeName
+         * @memberof zho.WorkflowNodeEvent
+         * @instance
+         */
+        WorkflowNodeEvent.prototype.nodeName = "";
+
+        /**
+         * WorkflowNodeEvent status.
+         * @member {zho.WorkflowNodeEvent.WorkflowNodeStatus} status
+         * @memberof zho.WorkflowNodeEvent
+         * @instance
+         */
+        WorkflowNodeEvent.prototype.status = 0;
+
+        /**
+         * WorkflowNodeEvent output.
+         * @member {string} output
+         * @memberof zho.WorkflowNodeEvent
+         * @instance
+         */
+        WorkflowNodeEvent.prototype.output = "";
+
+        /**
+         * WorkflowNodeEvent workflowName.
+         * @member {string} workflowName
+         * @memberof zho.WorkflowNodeEvent
+         * @instance
+         */
+        WorkflowNodeEvent.prototype.workflowName = "";
+
+        /**
+         * WorkflowNodeEvent entityDisplayName.
+         * @member {string} entityDisplayName
+         * @memberof zho.WorkflowNodeEvent
+         * @instance
+         */
+        WorkflowNodeEvent.prototype.entityDisplayName = "";
+
+        /**
+         * WorkflowNodeEvent taskContextId.
+         * @member {string} taskContextId
+         * @memberof zho.WorkflowNodeEvent
+         * @instance
+         */
+        WorkflowNodeEvent.prototype.taskContextId = "";
+
+        /**
+         * Creates a new WorkflowNodeEvent instance using the specified properties.
+         * @function create
+         * @memberof zho.WorkflowNodeEvent
+         * @static
+         * @param {zho.IWorkflowNodeEvent=} [properties] Properties to set
+         * @returns {zho.WorkflowNodeEvent} WorkflowNodeEvent instance
+         */
+        WorkflowNodeEvent.create = function create(properties) {
+            return new WorkflowNodeEvent(properties);
+        };
+
+        /**
+         * Encodes the specified WorkflowNodeEvent message. Does not implicitly {@link zho.WorkflowNodeEvent.verify|verify} messages.
+         * @function encode
+         * @memberof zho.WorkflowNodeEvent
+         * @static
+         * @param {zho.IWorkflowNodeEvent} message WorkflowNodeEvent message or plain object to encode
+         * @param {$protobuf.Writer} [writer] Writer to encode to
+         * @returns {$protobuf.Writer} Writer
+         */
+        WorkflowNodeEvent.encode = function encode(message, writer) {
+            if (!writer)
+                writer = $Writer.create();
+            if (message.executionId != null && Object.hasOwnProperty.call(message, "executionId"))
+                writer.uint32(/* id 1, wireType 2 =*/10).string(message.executionId);
+            if (message.nodeId != null && Object.hasOwnProperty.call(message, "nodeId"))
+                writer.uint32(/* id 2, wireType 2 =*/18).string(message.nodeId);
+            if (message.nodeName != null && Object.hasOwnProperty.call(message, "nodeName"))
+                writer.uint32(/* id 3, wireType 2 =*/26).string(message.nodeName);
+            if (message.status != null && Object.hasOwnProperty.call(message, "status"))
+                writer.uint32(/* id 4, wireType 0 =*/32).int32(message.status);
+            if (message.output != null && Object.hasOwnProperty.call(message, "output"))
+                writer.uint32(/* id 5, wireType 2 =*/42).string(message.output);
+            if (message.workflowName != null && Object.hasOwnProperty.call(message, "workflowName"))
+                writer.uint32(/* id 6, wireType 2 =*/50).string(message.workflowName);
+            if (message.entityDisplayName != null && Object.hasOwnProperty.call(message, "entityDisplayName"))
+                writer.uint32(/* id 7, wireType 2 =*/58).string(message.entityDisplayName);
+            if (message.taskContextId != null && Object.hasOwnProperty.call(message, "taskContextId"))
+                writer.uint32(/* id 8, wireType 2 =*/66).string(message.taskContextId);
+            return writer;
+        };
+
+        /**
+         * Encodes the specified WorkflowNodeEvent message, length delimited. Does not implicitly {@link zho.WorkflowNodeEvent.verify|verify} messages.
+         * @function encodeDelimited
+         * @memberof zho.WorkflowNodeEvent
+         * @static
+         * @param {zho.IWorkflowNodeEvent} message WorkflowNodeEvent message or plain object to encode
+         * @param {$protobuf.Writer} [writer] Writer to encode to
+         * @returns {$protobuf.Writer} Writer
+         */
+        WorkflowNodeEvent.encodeDelimited = function encodeDelimited(message, writer) {
+            return this.encode(message, writer).ldelim();
+        };
+
+        /**
+         * Decodes a WorkflowNodeEvent message from the specified reader or buffer.
+         * @function decode
+         * @memberof zho.WorkflowNodeEvent
+         * @static
+         * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+         * @param {number} [length] Message length if known beforehand
+         * @returns {zho.WorkflowNodeEvent} WorkflowNodeEvent
+         * @throws {Error} If the payload is not a reader or valid buffer
+         * @throws {$protobuf.util.ProtocolError} If required fields are missing
+         */
+        WorkflowNodeEvent.decode = function decode(reader, length, error) {
+            if (!(reader instanceof $Reader))
+                reader = $Reader.create(reader);
+            let end = length === undefined ? reader.len : reader.pos + length, message = new $root.zho.WorkflowNodeEvent();
+            while (reader.pos < end) {
+                let tag = reader.uint32();
+                if (tag === error)
+                    break;
+                switch (tag >>> 3) {
+                case 1: {
+                        message.executionId = reader.string();
+                        break;
+                    }
+                case 2: {
+                        message.nodeId = reader.string();
+                        break;
+                    }
+                case 3: {
+                        message.nodeName = reader.string();
+                        break;
+                    }
+                case 4: {
+                        message.status = reader.int32();
+                        break;
+                    }
+                case 5: {
+                        message.output = reader.string();
+                        break;
+                    }
+                case 6: {
+                        message.workflowName = reader.string();
+                        break;
+                    }
+                case 7: {
+                        message.entityDisplayName = reader.string();
+                        break;
+                    }
+                case 8: {
+                        message.taskContextId = reader.string();
+                        break;
+                    }
+                default:
+                    reader.skipType(tag & 7);
+                    break;
+                }
+            }
+            return message;
+        };
+
+        /**
+         * Decodes a WorkflowNodeEvent message from the specified reader or buffer, length delimited.
+         * @function decodeDelimited
+         * @memberof zho.WorkflowNodeEvent
+         * @static
+         * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+         * @returns {zho.WorkflowNodeEvent} WorkflowNodeEvent
+         * @throws {Error} If the payload is not a reader or valid buffer
+         * @throws {$protobuf.util.ProtocolError} If required fields are missing
+         */
+        WorkflowNodeEvent.decodeDelimited = function decodeDelimited(reader) {
+            if (!(reader instanceof $Reader))
+                reader = new $Reader(reader);
+            return this.decode(reader, reader.uint32());
+        };
+
+        /**
+         * Verifies a WorkflowNodeEvent message.
+         * @function verify
+         * @memberof zho.WorkflowNodeEvent
+         * @static
+         * @param {Object.<string,*>} message Plain object to verify
+         * @returns {string|null} `null` if valid, otherwise the reason why it is not
+         */
+        WorkflowNodeEvent.verify = function verify(message) {
+            if (typeof message !== "object" || message === null)
+                return "object expected";
+            if (message.executionId != null && message.hasOwnProperty("executionId"))
+                if (!$util.isString(message.executionId))
+                    return "executionId: string expected";
+            if (message.nodeId != null && message.hasOwnProperty("nodeId"))
+                if (!$util.isString(message.nodeId))
+                    return "nodeId: string expected";
+            if (message.nodeName != null && message.hasOwnProperty("nodeName"))
+                if (!$util.isString(message.nodeName))
+                    return "nodeName: string expected";
+            if (message.status != null && message.hasOwnProperty("status"))
+                switch (message.status) {
+                default:
+                    return "status: enum value expected";
+                case 0:
+                case 1:
+                case 2:
+                    break;
+                }
+            if (message.output != null && message.hasOwnProperty("output"))
+                if (!$util.isString(message.output))
+                    return "output: string expected";
+            if (message.workflowName != null && message.hasOwnProperty("workflowName"))
+                if (!$util.isString(message.workflowName))
+                    return "workflowName: string expected";
+            if (message.entityDisplayName != null && message.hasOwnProperty("entityDisplayName"))
+                if (!$util.isString(message.entityDisplayName))
+                    return "entityDisplayName: string expected";
+            if (message.taskContextId != null && message.hasOwnProperty("taskContextId"))
+                if (!$util.isString(message.taskContextId))
+                    return "taskContextId: string expected";
+            return null;
+        };
+
+        /**
+         * Creates a WorkflowNodeEvent message from a plain object. Also converts values to their respective internal types.
+         * @function fromObject
+         * @memberof zho.WorkflowNodeEvent
+         * @static
+         * @param {Object.<string,*>} object Plain object
+         * @returns {zho.WorkflowNodeEvent} WorkflowNodeEvent
+         */
+        WorkflowNodeEvent.fromObject = function fromObject(object) {
+            if (object instanceof $root.zho.WorkflowNodeEvent)
+                return object;
+            let message = new $root.zho.WorkflowNodeEvent();
+            if (object.executionId != null)
+                message.executionId = String(object.executionId);
+            if (object.nodeId != null)
+                message.nodeId = String(object.nodeId);
+            if (object.nodeName != null)
+                message.nodeName = String(object.nodeName);
+            switch (object.status) {
+            default:
+                if (typeof object.status === "number") {
+                    message.status = object.status;
+                    break;
+                }
+                break;
+            case "WN_STARTED":
+            case 0:
+                message.status = 0;
+                break;
+            case "WN_COMPLETED":
+            case 1:
+                message.status = 1;
+                break;
+            case "WN_FAILED":
+            case 2:
+                message.status = 2;
+                break;
+            }
+            if (object.output != null)
+                message.output = String(object.output);
+            if (object.workflowName != null)
+                message.workflowName = String(object.workflowName);
+            if (object.entityDisplayName != null)
+                message.entityDisplayName = String(object.entityDisplayName);
+            if (object.taskContextId != null)
+                message.taskContextId = String(object.taskContextId);
+            return message;
+        };
+
+        /**
+         * Creates a plain object from a WorkflowNodeEvent message. Also converts values to other types if specified.
+         * @function toObject
+         * @memberof zho.WorkflowNodeEvent
+         * @static
+         * @param {zho.WorkflowNodeEvent} message WorkflowNodeEvent
+         * @param {$protobuf.IConversionOptions} [options] Conversion options
+         * @returns {Object.<string,*>} Plain object
+         */
+        WorkflowNodeEvent.toObject = function toObject(message, options) {
+            if (!options)
+                options = {};
+            let object = {};
+            if (options.defaults) {
+                object.executionId = "";
+                object.nodeId = "";
+                object.nodeName = "";
+                object.status = options.enums === String ? "WN_STARTED" : 0;
+                object.output = "";
+                object.workflowName = "";
+                object.entityDisplayName = "";
+                object.taskContextId = "";
+            }
+            if (message.executionId != null && message.hasOwnProperty("executionId"))
+                object.executionId = message.executionId;
+            if (message.nodeId != null && message.hasOwnProperty("nodeId"))
+                object.nodeId = message.nodeId;
+            if (message.nodeName != null && message.hasOwnProperty("nodeName"))
+                object.nodeName = message.nodeName;
+            if (message.status != null && message.hasOwnProperty("status"))
+                object.status = options.enums === String ? $root.zho.WorkflowNodeEvent.WorkflowNodeStatus[message.status] === undefined ? message.status : $root.zho.WorkflowNodeEvent.WorkflowNodeStatus[message.status] : message.status;
+            if (message.output != null && message.hasOwnProperty("output"))
+                object.output = message.output;
+            if (message.workflowName != null && message.hasOwnProperty("workflowName"))
+                object.workflowName = message.workflowName;
+            if (message.entityDisplayName != null && message.hasOwnProperty("entityDisplayName"))
+                object.entityDisplayName = message.entityDisplayName;
+            if (message.taskContextId != null && message.hasOwnProperty("taskContextId"))
+                object.taskContextId = message.taskContextId;
+            return object;
+        };
+
+        /**
+         * Converts this WorkflowNodeEvent to JSON.
+         * @function toJSON
+         * @memberof zho.WorkflowNodeEvent
+         * @instance
+         * @returns {Object.<string,*>} JSON object
+         */
+        WorkflowNodeEvent.prototype.toJSON = function toJSON() {
+            return this.constructor.toObject(this, $protobuf.util.toJSONOptions);
+        };
+
+        /**
+         * Gets the default type url for WorkflowNodeEvent
+         * @function getTypeUrl
+         * @memberof zho.WorkflowNodeEvent
+         * @static
+         * @param {string} [typeUrlPrefix] your custom typeUrlPrefix(default "type.googleapis.com")
+         * @returns {string} The default type url
+         */
+        WorkflowNodeEvent.getTypeUrl = function getTypeUrl(typeUrlPrefix) {
+            if (typeUrlPrefix === undefined) {
+                typeUrlPrefix = "type.googleapis.com";
+            }
+            return typeUrlPrefix + "/zho.WorkflowNodeEvent";
+        };
+
+        /**
+         * WorkflowNodeStatus enum.
+         * @name zho.WorkflowNodeEvent.WorkflowNodeStatus
+         * @enum {number}
+         * @property {number} WN_STARTED=0 WN_STARTED value
+         * @property {number} WN_COMPLETED=1 WN_COMPLETED value
+         * @property {number} WN_FAILED=2 WN_FAILED value
+         */
+        WorkflowNodeEvent.WorkflowNodeStatus = (function() {
+            const valuesById = {}, values = Object.create(valuesById);
+            values[valuesById[0] = "WN_STARTED"] = 0;
+            values[valuesById[1] = "WN_COMPLETED"] = 1;
+            values[valuesById[2] = "WN_FAILED"] = 2;
+            return values;
+        })();
+
+        return WorkflowNodeEvent;
+    })();
+
+    zho.WorkflowInterrupt = (function() {
+
+        /**
+         * Properties of a WorkflowInterrupt.
+         * @memberof zho
+         * @interface IWorkflowInterrupt
+         * @property {string|null} [executionId] WorkflowInterrupt executionId
+         * @property {string|null} [workflowName] WorkflowInterrupt workflowName
+         * @property {string|null} [entityId] WorkflowInterrupt entityId
+         * @property {string|null} [entityDisplayName] WorkflowInterrupt entityDisplayName
+         * @property {string|null} [interruptData] WorkflowInterrupt interruptData
+         * @property {string|null} [taskContextId] WorkflowInterrupt taskContextId
+         */
+
+        /**
+         * Constructs a new WorkflowInterrupt.
+         * @memberof zho
+         * @classdesc Represents a WorkflowInterrupt.
+         * @implements IWorkflowInterrupt
+         * @constructor
+         * @param {zho.IWorkflowInterrupt=} [properties] Properties to set
+         */
+        function WorkflowInterrupt(properties) {
+            if (properties)
+                for (let keys = Object.keys(properties), i = 0; i < keys.length; ++i)
+                    if (properties[keys[i]] != null)
+                        this[keys[i]] = properties[keys[i]];
+        }
+
+        /**
+         * WorkflowInterrupt executionId.
+         * @member {string} executionId
+         * @memberof zho.WorkflowInterrupt
+         * @instance
+         */
+        WorkflowInterrupt.prototype.executionId = "";
+
+        /**
+         * WorkflowInterrupt workflowName.
+         * @member {string} workflowName
+         * @memberof zho.WorkflowInterrupt
+         * @instance
+         */
+        WorkflowInterrupt.prototype.workflowName = "";
+
+        /**
+         * WorkflowInterrupt entityId.
+         * @member {string} entityId
+         * @memberof zho.WorkflowInterrupt
+         * @instance
+         */
+        WorkflowInterrupt.prototype.entityId = "";
+
+        /**
+         * WorkflowInterrupt entityDisplayName.
+         * @member {string} entityDisplayName
+         * @memberof zho.WorkflowInterrupt
+         * @instance
+         */
+        WorkflowInterrupt.prototype.entityDisplayName = "";
+
+        /**
+         * WorkflowInterrupt interruptData.
+         * @member {string} interruptData
+         * @memberof zho.WorkflowInterrupt
+         * @instance
+         */
+        WorkflowInterrupt.prototype.interruptData = "";
+
+        /**
+         * WorkflowInterrupt taskContextId.
+         * @member {string} taskContextId
+         * @memberof zho.WorkflowInterrupt
+         * @instance
+         */
+        WorkflowInterrupt.prototype.taskContextId = "";
+
+        /**
+         * Creates a new WorkflowInterrupt instance using the specified properties.
+         * @function create
+         * @memberof zho.WorkflowInterrupt
+         * @static
+         * @param {zho.IWorkflowInterrupt=} [properties] Properties to set
+         * @returns {zho.WorkflowInterrupt} WorkflowInterrupt instance
+         */
+        WorkflowInterrupt.create = function create(properties) {
+            return new WorkflowInterrupt(properties);
+        };
+
+        /**
+         * Encodes the specified WorkflowInterrupt message. Does not implicitly {@link zho.WorkflowInterrupt.verify|verify} messages.
+         * @function encode
+         * @memberof zho.WorkflowInterrupt
+         * @static
+         * @param {zho.IWorkflowInterrupt} message WorkflowInterrupt message or plain object to encode
+         * @param {$protobuf.Writer} [writer] Writer to encode to
+         * @returns {$protobuf.Writer} Writer
+         */
+        WorkflowInterrupt.encode = function encode(message, writer) {
+            if (!writer)
+                writer = $Writer.create();
+            if (message.executionId != null && Object.hasOwnProperty.call(message, "executionId"))
+                writer.uint32(/* id 1, wireType 2 =*/10).string(message.executionId);
+            if (message.workflowName != null && Object.hasOwnProperty.call(message, "workflowName"))
+                writer.uint32(/* id 2, wireType 2 =*/18).string(message.workflowName);
+            if (message.entityId != null && Object.hasOwnProperty.call(message, "entityId"))
+                writer.uint32(/* id 3, wireType 2 =*/26).string(message.entityId);
+            if (message.entityDisplayName != null && Object.hasOwnProperty.call(message, "entityDisplayName"))
+                writer.uint32(/* id 4, wireType 2 =*/34).string(message.entityDisplayName);
+            if (message.interruptData != null && Object.hasOwnProperty.call(message, "interruptData"))
+                writer.uint32(/* id 5, wireType 2 =*/42).string(message.interruptData);
+            if (message.taskContextId != null && Object.hasOwnProperty.call(message, "taskContextId"))
+                writer.uint32(/* id 6, wireType 2 =*/50).string(message.taskContextId);
+            return writer;
+        };
+
+        /**
+         * Encodes the specified WorkflowInterrupt message, length delimited. Does not implicitly {@link zho.WorkflowInterrupt.verify|verify} messages.
+         * @function encodeDelimited
+         * @memberof zho.WorkflowInterrupt
+         * @static
+         * @param {zho.IWorkflowInterrupt} message WorkflowInterrupt message or plain object to encode
+         * @param {$protobuf.Writer} [writer] Writer to encode to
+         * @returns {$protobuf.Writer} Writer
+         */
+        WorkflowInterrupt.encodeDelimited = function encodeDelimited(message, writer) {
+            return this.encode(message, writer).ldelim();
+        };
+
+        /**
+         * Decodes a WorkflowInterrupt message from the specified reader or buffer.
+         * @function decode
+         * @memberof zho.WorkflowInterrupt
+         * @static
+         * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+         * @param {number} [length] Message length if known beforehand
+         * @returns {zho.WorkflowInterrupt} WorkflowInterrupt
+         * @throws {Error} If the payload is not a reader or valid buffer
+         * @throws {$protobuf.util.ProtocolError} If required fields are missing
+         */
+        WorkflowInterrupt.decode = function decode(reader, length, error) {
+            if (!(reader instanceof $Reader))
+                reader = $Reader.create(reader);
+            let end = length === undefined ? reader.len : reader.pos + length, message = new $root.zho.WorkflowInterrupt();
+            while (reader.pos < end) {
+                let tag = reader.uint32();
+                if (tag === error)
+                    break;
+                switch (tag >>> 3) {
+                case 1: {
+                        message.executionId = reader.string();
+                        break;
+                    }
+                case 2: {
+                        message.workflowName = reader.string();
+                        break;
+                    }
+                case 3: {
+                        message.entityId = reader.string();
+                        break;
+                    }
+                case 4: {
+                        message.entityDisplayName = reader.string();
+                        break;
+                    }
+                case 5: {
+                        message.interruptData = reader.string();
+                        break;
+                    }
+                case 6: {
+                        message.taskContextId = reader.string();
+                        break;
+                    }
+                default:
+                    reader.skipType(tag & 7);
+                    break;
+                }
+            }
+            return message;
+        };
+
+        /**
+         * Decodes a WorkflowInterrupt message from the specified reader or buffer, length delimited.
+         * @function decodeDelimited
+         * @memberof zho.WorkflowInterrupt
+         * @static
+         * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+         * @returns {zho.WorkflowInterrupt} WorkflowInterrupt
+         * @throws {Error} If the payload is not a reader or valid buffer
+         * @throws {$protobuf.util.ProtocolError} If required fields are missing
+         */
+        WorkflowInterrupt.decodeDelimited = function decodeDelimited(reader) {
+            if (!(reader instanceof $Reader))
+                reader = new $Reader(reader);
+            return this.decode(reader, reader.uint32());
+        };
+
+        /**
+         * Verifies a WorkflowInterrupt message.
+         * @function verify
+         * @memberof zho.WorkflowInterrupt
+         * @static
+         * @param {Object.<string,*>} message Plain object to verify
+         * @returns {string|null} `null` if valid, otherwise the reason why it is not
+         */
+        WorkflowInterrupt.verify = function verify(message) {
+            if (typeof message !== "object" || message === null)
+                return "object expected";
+            if (message.executionId != null && message.hasOwnProperty("executionId"))
+                if (!$util.isString(message.executionId))
+                    return "executionId: string expected";
+            if (message.workflowName != null && message.hasOwnProperty("workflowName"))
+                if (!$util.isString(message.workflowName))
+                    return "workflowName: string expected";
+            if (message.entityId != null && message.hasOwnProperty("entityId"))
+                if (!$util.isString(message.entityId))
+                    return "entityId: string expected";
+            if (message.entityDisplayName != null && message.hasOwnProperty("entityDisplayName"))
+                if (!$util.isString(message.entityDisplayName))
+                    return "entityDisplayName: string expected";
+            if (message.interruptData != null && message.hasOwnProperty("interruptData"))
+                if (!$util.isString(message.interruptData))
+                    return "interruptData: string expected";
+            if (message.taskContextId != null && message.hasOwnProperty("taskContextId"))
+                if (!$util.isString(message.taskContextId))
+                    return "taskContextId: string expected";
+            return null;
+        };
+
+        /**
+         * Creates a WorkflowInterrupt message from a plain object. Also converts values to their respective internal types.
+         * @function fromObject
+         * @memberof zho.WorkflowInterrupt
+         * @static
+         * @param {Object.<string,*>} object Plain object
+         * @returns {zho.WorkflowInterrupt} WorkflowInterrupt
+         */
+        WorkflowInterrupt.fromObject = function fromObject(object) {
+            if (object instanceof $root.zho.WorkflowInterrupt)
+                return object;
+            let message = new $root.zho.WorkflowInterrupt();
+            if (object.executionId != null)
+                message.executionId = String(object.executionId);
+            if (object.workflowName != null)
+                message.workflowName = String(object.workflowName);
+            if (object.entityId != null)
+                message.entityId = String(object.entityId);
+            if (object.entityDisplayName != null)
+                message.entityDisplayName = String(object.entityDisplayName);
+            if (object.interruptData != null)
+                message.interruptData = String(object.interruptData);
+            if (object.taskContextId != null)
+                message.taskContextId = String(object.taskContextId);
+            return message;
+        };
+
+        /**
+         * Creates a plain object from a WorkflowInterrupt message. Also converts values to other types if specified.
+         * @function toObject
+         * @memberof zho.WorkflowInterrupt
+         * @static
+         * @param {zho.WorkflowInterrupt} message WorkflowInterrupt
+         * @param {$protobuf.IConversionOptions} [options] Conversion options
+         * @returns {Object.<string,*>} Plain object
+         */
+        WorkflowInterrupt.toObject = function toObject(message, options) {
+            if (!options)
+                options = {};
+            let object = {};
+            if (options.defaults) {
+                object.executionId = "";
+                object.workflowName = "";
+                object.entityId = "";
+                object.entityDisplayName = "";
+                object.interruptData = "";
+                object.taskContextId = "";
+            }
+            if (message.executionId != null && message.hasOwnProperty("executionId"))
+                object.executionId = message.executionId;
+            if (message.workflowName != null && message.hasOwnProperty("workflowName"))
+                object.workflowName = message.workflowName;
+            if (message.entityId != null && message.hasOwnProperty("entityId"))
+                object.entityId = message.entityId;
+            if (message.entityDisplayName != null && message.hasOwnProperty("entityDisplayName"))
+                object.entityDisplayName = message.entityDisplayName;
+            if (message.interruptData != null && message.hasOwnProperty("interruptData"))
+                object.interruptData = message.interruptData;
+            if (message.taskContextId != null && message.hasOwnProperty("taskContextId"))
+                object.taskContextId = message.taskContextId;
+            return object;
+        };
+
+        /**
+         * Converts this WorkflowInterrupt to JSON.
+         * @function toJSON
+         * @memberof zho.WorkflowInterrupt
+         * @instance
+         * @returns {Object.<string,*>} JSON object
+         */
+        WorkflowInterrupt.prototype.toJSON = function toJSON() {
+            return this.constructor.toObject(this, $protobuf.util.toJSONOptions);
+        };
+
+        /**
+         * Gets the default type url for WorkflowInterrupt
+         * @function getTypeUrl
+         * @memberof zho.WorkflowInterrupt
+         * @static
+         * @param {string} [typeUrlPrefix] your custom typeUrlPrefix(default "type.googleapis.com")
+         * @returns {string} The default type url
+         */
+        WorkflowInterrupt.getTypeUrl = function getTypeUrl(typeUrlPrefix) {
+            if (typeUrlPrefix === undefined) {
+                typeUrlPrefix = "type.googleapis.com";
+            }
+            return typeUrlPrefix + "/zho.WorkflowInterrupt";
+        };
+
+        return WorkflowInterrupt;
+    })();
+
+    zho.WorkflowCompleteEvent = (function() {
+
+        /**
+         * Properties of a WorkflowCompleteEvent.
+         * @memberof zho
+         * @interface IWorkflowCompleteEvent
+         * @property {string|null} [executionId] WorkflowCompleteEvent executionId
+         * @property {zho.WorkflowCompleteEvent.WorkflowFinalStatus|null} [status] WorkflowCompleteEvent status
+         * @property {string|null} [output] WorkflowCompleteEvent output
+         * @property {string|null} [taskContextId] WorkflowCompleteEvent taskContextId
+         */
+
+        /**
+         * Constructs a new WorkflowCompleteEvent.
+         * @memberof zho
+         * @classdesc Represents a WorkflowCompleteEvent.
+         * @implements IWorkflowCompleteEvent
+         * @constructor
+         * @param {zho.IWorkflowCompleteEvent=} [properties] Properties to set
+         */
+        function WorkflowCompleteEvent(properties) {
+            if (properties)
+                for (let keys = Object.keys(properties), i = 0; i < keys.length; ++i)
+                    if (properties[keys[i]] != null)
+                        this[keys[i]] = properties[keys[i]];
+        }
+
+        /**
+         * WorkflowCompleteEvent executionId.
+         * @member {string} executionId
+         * @memberof zho.WorkflowCompleteEvent
+         * @instance
+         */
+        WorkflowCompleteEvent.prototype.executionId = "";
+
+        /**
+         * WorkflowCompleteEvent status.
+         * @member {zho.WorkflowCompleteEvent.WorkflowFinalStatus} status
+         * @memberof zho.WorkflowCompleteEvent
+         * @instance
+         */
+        WorkflowCompleteEvent.prototype.status = 0;
+
+        /**
+         * WorkflowCompleteEvent output.
+         * @member {string} output
+         * @memberof zho.WorkflowCompleteEvent
+         * @instance
+         */
+        WorkflowCompleteEvent.prototype.output = "";
+
+        /**
+         * WorkflowCompleteEvent taskContextId.
+         * @member {string} taskContextId
+         * @memberof zho.WorkflowCompleteEvent
+         * @instance
+         */
+        WorkflowCompleteEvent.prototype.taskContextId = "";
+
+        /**
+         * Creates a new WorkflowCompleteEvent instance using the specified properties.
+         * @function create
+         * @memberof zho.WorkflowCompleteEvent
+         * @static
+         * @param {zho.IWorkflowCompleteEvent=} [properties] Properties to set
+         * @returns {zho.WorkflowCompleteEvent} WorkflowCompleteEvent instance
+         */
+        WorkflowCompleteEvent.create = function create(properties) {
+            return new WorkflowCompleteEvent(properties);
+        };
+
+        /**
+         * Encodes the specified WorkflowCompleteEvent message. Does not implicitly {@link zho.WorkflowCompleteEvent.verify|verify} messages.
+         * @function encode
+         * @memberof zho.WorkflowCompleteEvent
+         * @static
+         * @param {zho.IWorkflowCompleteEvent} message WorkflowCompleteEvent message or plain object to encode
+         * @param {$protobuf.Writer} [writer] Writer to encode to
+         * @returns {$protobuf.Writer} Writer
+         */
+        WorkflowCompleteEvent.encode = function encode(message, writer) {
+            if (!writer)
+                writer = $Writer.create();
+            if (message.executionId != null && Object.hasOwnProperty.call(message, "executionId"))
+                writer.uint32(/* id 1, wireType 2 =*/10).string(message.executionId);
+            if (message.status != null && Object.hasOwnProperty.call(message, "status"))
+                writer.uint32(/* id 2, wireType 0 =*/16).int32(message.status);
+            if (message.output != null && Object.hasOwnProperty.call(message, "output"))
+                writer.uint32(/* id 3, wireType 2 =*/26).string(message.output);
+            if (message.taskContextId != null && Object.hasOwnProperty.call(message, "taskContextId"))
+                writer.uint32(/* id 4, wireType 2 =*/34).string(message.taskContextId);
+            return writer;
+        };
+
+        /**
+         * Encodes the specified WorkflowCompleteEvent message, length delimited. Does not implicitly {@link zho.WorkflowCompleteEvent.verify|verify} messages.
+         * @function encodeDelimited
+         * @memberof zho.WorkflowCompleteEvent
+         * @static
+         * @param {zho.IWorkflowCompleteEvent} message WorkflowCompleteEvent message or plain object to encode
+         * @param {$protobuf.Writer} [writer] Writer to encode to
+         * @returns {$protobuf.Writer} Writer
+         */
+        WorkflowCompleteEvent.encodeDelimited = function encodeDelimited(message, writer) {
+            return this.encode(message, writer).ldelim();
+        };
+
+        /**
+         * Decodes a WorkflowCompleteEvent message from the specified reader or buffer.
+         * @function decode
+         * @memberof zho.WorkflowCompleteEvent
+         * @static
+         * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+         * @param {number} [length] Message length if known beforehand
+         * @returns {zho.WorkflowCompleteEvent} WorkflowCompleteEvent
+         * @throws {Error} If the payload is not a reader or valid buffer
+         * @throws {$protobuf.util.ProtocolError} If required fields are missing
+         */
+        WorkflowCompleteEvent.decode = function decode(reader, length, error) {
+            if (!(reader instanceof $Reader))
+                reader = $Reader.create(reader);
+            let end = length === undefined ? reader.len : reader.pos + length, message = new $root.zho.WorkflowCompleteEvent();
+            while (reader.pos < end) {
+                let tag = reader.uint32();
+                if (tag === error)
+                    break;
+                switch (tag >>> 3) {
+                case 1: {
+                        message.executionId = reader.string();
+                        break;
+                    }
+                case 2: {
+                        message.status = reader.int32();
+                        break;
+                    }
+                case 3: {
+                        message.output = reader.string();
+                        break;
+                    }
+                case 4: {
+                        message.taskContextId = reader.string();
+                        break;
+                    }
+                default:
+                    reader.skipType(tag & 7);
+                    break;
+                }
+            }
+            return message;
+        };
+
+        /**
+         * Decodes a WorkflowCompleteEvent message from the specified reader or buffer, length delimited.
+         * @function decodeDelimited
+         * @memberof zho.WorkflowCompleteEvent
+         * @static
+         * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+         * @returns {zho.WorkflowCompleteEvent} WorkflowCompleteEvent
+         * @throws {Error} If the payload is not a reader or valid buffer
+         * @throws {$protobuf.util.ProtocolError} If required fields are missing
+         */
+        WorkflowCompleteEvent.decodeDelimited = function decodeDelimited(reader) {
+            if (!(reader instanceof $Reader))
+                reader = new $Reader(reader);
+            return this.decode(reader, reader.uint32());
+        };
+
+        /**
+         * Verifies a WorkflowCompleteEvent message.
+         * @function verify
+         * @memberof zho.WorkflowCompleteEvent
+         * @static
+         * @param {Object.<string,*>} message Plain object to verify
+         * @returns {string|null} `null` if valid, otherwise the reason why it is not
+         */
+        WorkflowCompleteEvent.verify = function verify(message) {
+            if (typeof message !== "object" || message === null)
+                return "object expected";
+            if (message.executionId != null && message.hasOwnProperty("executionId"))
+                if (!$util.isString(message.executionId))
+                    return "executionId: string expected";
+            if (message.status != null && message.hasOwnProperty("status"))
+                switch (message.status) {
+                default:
+                    return "status: enum value expected";
+                case 0:
+                case 1:
+                    break;
+                }
+            if (message.output != null && message.hasOwnProperty("output"))
+                if (!$util.isString(message.output))
+                    return "output: string expected";
+            if (message.taskContextId != null && message.hasOwnProperty("taskContextId"))
+                if (!$util.isString(message.taskContextId))
+                    return "taskContextId: string expected";
+            return null;
+        };
+
+        /**
+         * Creates a WorkflowCompleteEvent message from a plain object. Also converts values to their respective internal types.
+         * @function fromObject
+         * @memberof zho.WorkflowCompleteEvent
+         * @static
+         * @param {Object.<string,*>} object Plain object
+         * @returns {zho.WorkflowCompleteEvent} WorkflowCompleteEvent
+         */
+        WorkflowCompleteEvent.fromObject = function fromObject(object) {
+            if (object instanceof $root.zho.WorkflowCompleteEvent)
+                return object;
+            let message = new $root.zho.WorkflowCompleteEvent();
+            if (object.executionId != null)
+                message.executionId = String(object.executionId);
+            switch (object.status) {
+            default:
+                if (typeof object.status === "number") {
+                    message.status = object.status;
+                    break;
+                }
+                break;
+            case "WF_DONE":
+            case 0:
+                message.status = 0;
+                break;
+            case "WF_ERROR":
+            case 1:
+                message.status = 1;
+                break;
+            }
+            if (object.output != null)
+                message.output = String(object.output);
+            if (object.taskContextId != null)
+                message.taskContextId = String(object.taskContextId);
+            return message;
+        };
+
+        /**
+         * Creates a plain object from a WorkflowCompleteEvent message. Also converts values to other types if specified.
+         * @function toObject
+         * @memberof zho.WorkflowCompleteEvent
+         * @static
+         * @param {zho.WorkflowCompleteEvent} message WorkflowCompleteEvent
+         * @param {$protobuf.IConversionOptions} [options] Conversion options
+         * @returns {Object.<string,*>} Plain object
+         */
+        WorkflowCompleteEvent.toObject = function toObject(message, options) {
+            if (!options)
+                options = {};
+            let object = {};
+            if (options.defaults) {
+                object.executionId = "";
+                object.status = options.enums === String ? "WF_DONE" : 0;
+                object.output = "";
+                object.taskContextId = "";
+            }
+            if (message.executionId != null && message.hasOwnProperty("executionId"))
+                object.executionId = message.executionId;
+            if (message.status != null && message.hasOwnProperty("status"))
+                object.status = options.enums === String ? $root.zho.WorkflowCompleteEvent.WorkflowFinalStatus[message.status] === undefined ? message.status : $root.zho.WorkflowCompleteEvent.WorkflowFinalStatus[message.status] : message.status;
+            if (message.output != null && message.hasOwnProperty("output"))
+                object.output = message.output;
+            if (message.taskContextId != null && message.hasOwnProperty("taskContextId"))
+                object.taskContextId = message.taskContextId;
+            return object;
+        };
+
+        /**
+         * Converts this WorkflowCompleteEvent to JSON.
+         * @function toJSON
+         * @memberof zho.WorkflowCompleteEvent
+         * @instance
+         * @returns {Object.<string,*>} JSON object
+         */
+        WorkflowCompleteEvent.prototype.toJSON = function toJSON() {
+            return this.constructor.toObject(this, $protobuf.util.toJSONOptions);
+        };
+
+        /**
+         * Gets the default type url for WorkflowCompleteEvent
+         * @function getTypeUrl
+         * @memberof zho.WorkflowCompleteEvent
+         * @static
+         * @param {string} [typeUrlPrefix] your custom typeUrlPrefix(default "type.googleapis.com")
+         * @returns {string} The default type url
+         */
+        WorkflowCompleteEvent.getTypeUrl = function getTypeUrl(typeUrlPrefix) {
+            if (typeUrlPrefix === undefined) {
+                typeUrlPrefix = "type.googleapis.com";
+            }
+            return typeUrlPrefix + "/zho.WorkflowCompleteEvent";
+        };
+
+        /**
+         * WorkflowFinalStatus enum.
+         * @name zho.WorkflowCompleteEvent.WorkflowFinalStatus
+         * @enum {number}
+         * @property {number} WF_DONE=0 WF_DONE value
+         * @property {number} WF_ERROR=1 WF_ERROR value
+         */
+        WorkflowCompleteEvent.WorkflowFinalStatus = (function() {
+            const valuesById = {}, values = Object.create(valuesById);
+            values[valuesById[0] = "WF_DONE"] = 0;
+            values[valuesById[1] = "WF_ERROR"] = 1;
+            return values;
+        })();
+
+        return WorkflowCompleteEvent;
+    })();
+
+    zho.SubTaskAssignment = (function() {
+
+        /**
+         * Properties of a SubTaskAssignment.
+         * @memberof zho
+         * @interface ISubTaskAssignment
+         * @property {string|null} [stepId] SubTaskAssignment stepId
+         * @property {zho.SubTaskAssignment.StepAssignee|null} [assignee] SubTaskAssignment assignee
+         * @property {string|null} [entityId] SubTaskAssignment entityId
+         * @property {string|null} [reason] SubTaskAssignment reason
+         */
+
+        /**
+         * Constructs a new SubTaskAssignment.
+         * @memberof zho
+         * @classdesc Represents a SubTaskAssignment.
+         * @implements ISubTaskAssignment
+         * @constructor
+         * @param {zho.ISubTaskAssignment=} [properties] Properties to set
+         */
+        function SubTaskAssignment(properties) {
+            if (properties)
+                for (let keys = Object.keys(properties), i = 0; i < keys.length; ++i)
+                    if (properties[keys[i]] != null)
+                        this[keys[i]] = properties[keys[i]];
+        }
+
+        /**
+         * SubTaskAssignment stepId.
+         * @member {string} stepId
+         * @memberof zho.SubTaskAssignment
+         * @instance
+         */
+        SubTaskAssignment.prototype.stepId = "";
+
+        /**
+         * SubTaskAssignment assignee.
+         * @member {zho.SubTaskAssignment.StepAssignee} assignee
+         * @memberof zho.SubTaskAssignment
+         * @instance
+         */
+        SubTaskAssignment.prototype.assignee = 0;
+
+        /**
+         * SubTaskAssignment entityId.
+         * @member {string} entityId
+         * @memberof zho.SubTaskAssignment
+         * @instance
+         */
+        SubTaskAssignment.prototype.entityId = "";
+
+        /**
+         * SubTaskAssignment reason.
+         * @member {string} reason
+         * @memberof zho.SubTaskAssignment
+         * @instance
+         */
+        SubTaskAssignment.prototype.reason = "";
+
+        /**
+         * Creates a new SubTaskAssignment instance using the specified properties.
+         * @function create
+         * @memberof zho.SubTaskAssignment
+         * @static
+         * @param {zho.ISubTaskAssignment=} [properties] Properties to set
+         * @returns {zho.SubTaskAssignment} SubTaskAssignment instance
+         */
+        SubTaskAssignment.create = function create(properties) {
+            return new SubTaskAssignment(properties);
+        };
+
+        /**
+         * Encodes the specified SubTaskAssignment message. Does not implicitly {@link zho.SubTaskAssignment.verify|verify} messages.
+         * @function encode
+         * @memberof zho.SubTaskAssignment
+         * @static
+         * @param {zho.ISubTaskAssignment} message SubTaskAssignment message or plain object to encode
+         * @param {$protobuf.Writer} [writer] Writer to encode to
+         * @returns {$protobuf.Writer} Writer
+         */
+        SubTaskAssignment.encode = function encode(message, writer) {
+            if (!writer)
+                writer = $Writer.create();
+            if (message.stepId != null && Object.hasOwnProperty.call(message, "stepId"))
+                writer.uint32(/* id 1, wireType 2 =*/10).string(message.stepId);
+            if (message.assignee != null && Object.hasOwnProperty.call(message, "assignee"))
+                writer.uint32(/* id 2, wireType 0 =*/16).int32(message.assignee);
+            if (message.entityId != null && Object.hasOwnProperty.call(message, "entityId"))
+                writer.uint32(/* id 3, wireType 2 =*/26).string(message.entityId);
+            if (message.reason != null && Object.hasOwnProperty.call(message, "reason"))
+                writer.uint32(/* id 4, wireType 2 =*/34).string(message.reason);
+            return writer;
+        };
+
+        /**
+         * Encodes the specified SubTaskAssignment message, length delimited. Does not implicitly {@link zho.SubTaskAssignment.verify|verify} messages.
+         * @function encodeDelimited
+         * @memberof zho.SubTaskAssignment
+         * @static
+         * @param {zho.ISubTaskAssignment} message SubTaskAssignment message or plain object to encode
+         * @param {$protobuf.Writer} [writer] Writer to encode to
+         * @returns {$protobuf.Writer} Writer
+         */
+        SubTaskAssignment.encodeDelimited = function encodeDelimited(message, writer) {
+            return this.encode(message, writer).ldelim();
+        };
+
+        /**
+         * Decodes a SubTaskAssignment message from the specified reader or buffer.
+         * @function decode
+         * @memberof zho.SubTaskAssignment
+         * @static
+         * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+         * @param {number} [length] Message length if known beforehand
+         * @returns {zho.SubTaskAssignment} SubTaskAssignment
+         * @throws {Error} If the payload is not a reader or valid buffer
+         * @throws {$protobuf.util.ProtocolError} If required fields are missing
+         */
+        SubTaskAssignment.decode = function decode(reader, length, error) {
+            if (!(reader instanceof $Reader))
+                reader = $Reader.create(reader);
+            let end = length === undefined ? reader.len : reader.pos + length, message = new $root.zho.SubTaskAssignment();
+            while (reader.pos < end) {
+                let tag = reader.uint32();
+                if (tag === error)
+                    break;
+                switch (tag >>> 3) {
+                case 1: {
+                        message.stepId = reader.string();
+                        break;
+                    }
+                case 2: {
+                        message.assignee = reader.int32();
+                        break;
+                    }
+                case 3: {
+                        message.entityId = reader.string();
+                        break;
+                    }
+                case 4: {
+                        message.reason = reader.string();
+                        break;
+                    }
+                default:
+                    reader.skipType(tag & 7);
+                    break;
+                }
+            }
+            return message;
+        };
+
+        /**
+         * Decodes a SubTaskAssignment message from the specified reader or buffer, length delimited.
+         * @function decodeDelimited
+         * @memberof zho.SubTaskAssignment
+         * @static
+         * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+         * @returns {zho.SubTaskAssignment} SubTaskAssignment
+         * @throws {Error} If the payload is not a reader or valid buffer
+         * @throws {$protobuf.util.ProtocolError} If required fields are missing
+         */
+        SubTaskAssignment.decodeDelimited = function decodeDelimited(reader) {
+            if (!(reader instanceof $Reader))
+                reader = new $Reader(reader);
+            return this.decode(reader, reader.uint32());
+        };
+
+        /**
+         * Verifies a SubTaskAssignment message.
+         * @function verify
+         * @memberof zho.SubTaskAssignment
+         * @static
+         * @param {Object.<string,*>} message Plain object to verify
+         * @returns {string|null} `null` if valid, otherwise the reason why it is not
+         */
+        SubTaskAssignment.verify = function verify(message) {
+            if (typeof message !== "object" || message === null)
+                return "object expected";
+            if (message.stepId != null && message.hasOwnProperty("stepId"))
+                if (!$util.isString(message.stepId))
+                    return "stepId: string expected";
+            if (message.assignee != null && message.hasOwnProperty("assignee"))
+                switch (message.assignee) {
+                default:
+                    return "assignee: enum value expected";
+                case 0:
+                case 1:
+                    break;
+                }
+            if (message.entityId != null && message.hasOwnProperty("entityId"))
+                if (!$util.isString(message.entityId))
+                    return "entityId: string expected";
+            if (message.reason != null && message.hasOwnProperty("reason"))
+                if (!$util.isString(message.reason))
+                    return "reason: string expected";
+            return null;
+        };
+
+        /**
+         * Creates a SubTaskAssignment message from a plain object. Also converts values to their respective internal types.
+         * @function fromObject
+         * @memberof zho.SubTaskAssignment
+         * @static
+         * @param {Object.<string,*>} object Plain object
+         * @returns {zho.SubTaskAssignment} SubTaskAssignment
+         */
+        SubTaskAssignment.fromObject = function fromObject(object) {
+            if (object instanceof $root.zho.SubTaskAssignment)
+                return object;
+            let message = new $root.zho.SubTaskAssignment();
+            if (object.stepId != null)
+                message.stepId = String(object.stepId);
+            switch (object.assignee) {
+            default:
+                if (typeof object.assignee === "number") {
+                    message.assignee = object.assignee;
+                    break;
+                }
+                break;
+            case "SA_HUMAN":
+            case 0:
+                message.assignee = 0;
+                break;
+            case "SA_MACHINE":
+            case 1:
+                message.assignee = 1;
+                break;
+            }
+            if (object.entityId != null)
+                message.entityId = String(object.entityId);
+            if (object.reason != null)
+                message.reason = String(object.reason);
+            return message;
+        };
+
+        /**
+         * Creates a plain object from a SubTaskAssignment message. Also converts values to other types if specified.
+         * @function toObject
+         * @memberof zho.SubTaskAssignment
+         * @static
+         * @param {zho.SubTaskAssignment} message SubTaskAssignment
+         * @param {$protobuf.IConversionOptions} [options] Conversion options
+         * @returns {Object.<string,*>} Plain object
+         */
+        SubTaskAssignment.toObject = function toObject(message, options) {
+            if (!options)
+                options = {};
+            let object = {};
+            if (options.defaults) {
+                object.stepId = "";
+                object.assignee = options.enums === String ? "SA_HUMAN" : 0;
+                object.entityId = "";
+                object.reason = "";
+            }
+            if (message.stepId != null && message.hasOwnProperty("stepId"))
+                object.stepId = message.stepId;
+            if (message.assignee != null && message.hasOwnProperty("assignee"))
+                object.assignee = options.enums === String ? $root.zho.SubTaskAssignment.StepAssignee[message.assignee] === undefined ? message.assignee : $root.zho.SubTaskAssignment.StepAssignee[message.assignee] : message.assignee;
+            if (message.entityId != null && message.hasOwnProperty("entityId"))
+                object.entityId = message.entityId;
+            if (message.reason != null && message.hasOwnProperty("reason"))
+                object.reason = message.reason;
+            return object;
+        };
+
+        /**
+         * Converts this SubTaskAssignment to JSON.
+         * @function toJSON
+         * @memberof zho.SubTaskAssignment
+         * @instance
+         * @returns {Object.<string,*>} JSON object
+         */
+        SubTaskAssignment.prototype.toJSON = function toJSON() {
+            return this.constructor.toObject(this, $protobuf.util.toJSONOptions);
+        };
+
+        /**
+         * Gets the default type url for SubTaskAssignment
+         * @function getTypeUrl
+         * @memberof zho.SubTaskAssignment
+         * @static
+         * @param {string} [typeUrlPrefix] your custom typeUrlPrefix(default "type.googleapis.com")
+         * @returns {string} The default type url
+         */
+        SubTaskAssignment.getTypeUrl = function getTypeUrl(typeUrlPrefix) {
+            if (typeUrlPrefix === undefined) {
+                typeUrlPrefix = "type.googleapis.com";
+            }
+            return typeUrlPrefix + "/zho.SubTaskAssignment";
+        };
+
+        /**
+         * StepAssignee enum.
+         * @name zho.SubTaskAssignment.StepAssignee
+         * @enum {number}
+         * @property {number} SA_HUMAN=0 SA_HUMAN value
+         * @property {number} SA_MACHINE=1 SA_MACHINE value
+         */
+        SubTaskAssignment.StepAssignee = (function() {
+            const valuesById = {}, values = Object.create(valuesById);
+            values[valuesById[0] = "SA_HUMAN"] = 0;
+            values[valuesById[1] = "SA_MACHINE"] = 1;
+            return values;
+        })();
+
+        return SubTaskAssignment;
+    })();
+
+    zho.AllocationDecision = (function() {
+
+        /**
+         * Properties of an AllocationDecision.
+         * @memberof zho
+         * @interface IAllocationDecision
+         * @property {zho.AllocationTarget|null} [overallTarget] AllocationDecision overallTarget
+         * @property {Array.<zho.ISubTaskAssignment>|null} [assignments] AllocationDecision assignments
+         * @property {string|null} [suggestedApprovalMode] AllocationDecision suggestedApprovalMode
+         * @property {number|null} [confidence] AllocationDecision confidence
+         * @property {string|null} [reasoning] AllocationDecision reasoning
+         * @property {string|null} [strategy] AllocationDecision strategy
+         * @property {number|Long|null} [latencyMs] AllocationDecision latencyMs
+         */
+
+        /**
+         * Constructs a new AllocationDecision.
+         * @memberof zho
+         * @classdesc Represents an AllocationDecision.
+         * @implements IAllocationDecision
+         * @constructor
+         * @param {zho.IAllocationDecision=} [properties] Properties to set
+         */
+        function AllocationDecision(properties) {
+            this.assignments = [];
+            if (properties)
+                for (let keys = Object.keys(properties), i = 0; i < keys.length; ++i)
+                    if (properties[keys[i]] != null)
+                        this[keys[i]] = properties[keys[i]];
+        }
+
+        /**
+         * AllocationDecision overallTarget.
+         * @member {zho.AllocationTarget} overallTarget
+         * @memberof zho.AllocationDecision
+         * @instance
+         */
+        AllocationDecision.prototype.overallTarget = 0;
+
+        /**
+         * AllocationDecision assignments.
+         * @member {Array.<zho.ISubTaskAssignment>} assignments
+         * @memberof zho.AllocationDecision
+         * @instance
+         */
+        AllocationDecision.prototype.assignments = $util.emptyArray;
+
+        /**
+         * AllocationDecision suggestedApprovalMode.
+         * @member {string} suggestedApprovalMode
+         * @memberof zho.AllocationDecision
+         * @instance
+         */
+        AllocationDecision.prototype.suggestedApprovalMode = "";
+
+        /**
+         * AllocationDecision confidence.
+         * @member {number} confidence
+         * @memberof zho.AllocationDecision
+         * @instance
+         */
+        AllocationDecision.prototype.confidence = 0;
+
+        /**
+         * AllocationDecision reasoning.
+         * @member {string} reasoning
+         * @memberof zho.AllocationDecision
+         * @instance
+         */
+        AllocationDecision.prototype.reasoning = "";
+
+        /**
+         * AllocationDecision strategy.
+         * @member {string} strategy
+         * @memberof zho.AllocationDecision
+         * @instance
+         */
+        AllocationDecision.prototype.strategy = "";
+
+        /**
+         * AllocationDecision latencyMs.
+         * @member {number|Long} latencyMs
+         * @memberof zho.AllocationDecision
+         * @instance
+         */
+        AllocationDecision.prototype.latencyMs = $util.Long ? $util.Long.fromBits(0,0,false) : 0;
+
+        /**
+         * Creates a new AllocationDecision instance using the specified properties.
+         * @function create
+         * @memberof zho.AllocationDecision
+         * @static
+         * @param {zho.IAllocationDecision=} [properties] Properties to set
+         * @returns {zho.AllocationDecision} AllocationDecision instance
+         */
+        AllocationDecision.create = function create(properties) {
+            return new AllocationDecision(properties);
+        };
+
+        /**
+         * Encodes the specified AllocationDecision message. Does not implicitly {@link zho.AllocationDecision.verify|verify} messages.
+         * @function encode
+         * @memberof zho.AllocationDecision
+         * @static
+         * @param {zho.IAllocationDecision} message AllocationDecision message or plain object to encode
+         * @param {$protobuf.Writer} [writer] Writer to encode to
+         * @returns {$protobuf.Writer} Writer
+         */
+        AllocationDecision.encode = function encode(message, writer) {
+            if (!writer)
+                writer = $Writer.create();
+            if (message.overallTarget != null && Object.hasOwnProperty.call(message, "overallTarget"))
+                writer.uint32(/* id 1, wireType 0 =*/8).int32(message.overallTarget);
+            if (message.assignments != null && message.assignments.length)
+                for (let i = 0; i < message.assignments.length; ++i)
+                    $root.zho.SubTaskAssignment.encode(message.assignments[i], writer.uint32(/* id 2, wireType 2 =*/18).fork()).ldelim();
+            if (message.suggestedApprovalMode != null && Object.hasOwnProperty.call(message, "suggestedApprovalMode"))
+                writer.uint32(/* id 3, wireType 2 =*/26).string(message.suggestedApprovalMode);
+            if (message.confidence != null && Object.hasOwnProperty.call(message, "confidence"))
+                writer.uint32(/* id 4, wireType 5 =*/37).float(message.confidence);
+            if (message.reasoning != null && Object.hasOwnProperty.call(message, "reasoning"))
+                writer.uint32(/* id 5, wireType 2 =*/42).string(message.reasoning);
+            if (message.strategy != null && Object.hasOwnProperty.call(message, "strategy"))
+                writer.uint32(/* id 6, wireType 2 =*/50).string(message.strategy);
+            if (message.latencyMs != null && Object.hasOwnProperty.call(message, "latencyMs"))
+                writer.uint32(/* id 7, wireType 0 =*/56).int64(message.latencyMs);
+            return writer;
+        };
+
+        /**
+         * Encodes the specified AllocationDecision message, length delimited. Does not implicitly {@link zho.AllocationDecision.verify|verify} messages.
+         * @function encodeDelimited
+         * @memberof zho.AllocationDecision
+         * @static
+         * @param {zho.IAllocationDecision} message AllocationDecision message or plain object to encode
+         * @param {$protobuf.Writer} [writer] Writer to encode to
+         * @returns {$protobuf.Writer} Writer
+         */
+        AllocationDecision.encodeDelimited = function encodeDelimited(message, writer) {
+            return this.encode(message, writer).ldelim();
+        };
+
+        /**
+         * Decodes an AllocationDecision message from the specified reader or buffer.
+         * @function decode
+         * @memberof zho.AllocationDecision
+         * @static
+         * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+         * @param {number} [length] Message length if known beforehand
+         * @returns {zho.AllocationDecision} AllocationDecision
+         * @throws {Error} If the payload is not a reader or valid buffer
+         * @throws {$protobuf.util.ProtocolError} If required fields are missing
+         */
+        AllocationDecision.decode = function decode(reader, length, error) {
+            if (!(reader instanceof $Reader))
+                reader = $Reader.create(reader);
+            let end = length === undefined ? reader.len : reader.pos + length, message = new $root.zho.AllocationDecision();
+            while (reader.pos < end) {
+                let tag = reader.uint32();
+                if (tag === error)
+                    break;
+                switch (tag >>> 3) {
+                case 1: {
+                        message.overallTarget = reader.int32();
+                        break;
+                    }
+                case 2: {
+                        if (!(message.assignments && message.assignments.length))
+                            message.assignments = [];
+                        message.assignments.push($root.zho.SubTaskAssignment.decode(reader, reader.uint32()));
+                        break;
+                    }
+                case 3: {
+                        message.suggestedApprovalMode = reader.string();
+                        break;
+                    }
+                case 4: {
+                        message.confidence = reader.float();
+                        break;
+                    }
+                case 5: {
+                        message.reasoning = reader.string();
+                        break;
+                    }
+                case 6: {
+                        message.strategy = reader.string();
+                        break;
+                    }
+                case 7: {
+                        message.latencyMs = reader.int64();
+                        break;
+                    }
+                default:
+                    reader.skipType(tag & 7);
+                    break;
+                }
+            }
+            return message;
+        };
+
+        /**
+         * Decodes an AllocationDecision message from the specified reader or buffer, length delimited.
+         * @function decodeDelimited
+         * @memberof zho.AllocationDecision
+         * @static
+         * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+         * @returns {zho.AllocationDecision} AllocationDecision
+         * @throws {Error} If the payload is not a reader or valid buffer
+         * @throws {$protobuf.util.ProtocolError} If required fields are missing
+         */
+        AllocationDecision.decodeDelimited = function decodeDelimited(reader) {
+            if (!(reader instanceof $Reader))
+                reader = new $Reader(reader);
+            return this.decode(reader, reader.uint32());
+        };
+
+        /**
+         * Verifies an AllocationDecision message.
+         * @function verify
+         * @memberof zho.AllocationDecision
+         * @static
+         * @param {Object.<string,*>} message Plain object to verify
+         * @returns {string|null} `null` if valid, otherwise the reason why it is not
+         */
+        AllocationDecision.verify = function verify(message) {
+            if (typeof message !== "object" || message === null)
+                return "object expected";
+            if (message.overallTarget != null && message.hasOwnProperty("overallTarget"))
+                switch (message.overallTarget) {
+                default:
+                    return "overallTarget: enum value expected";
+                case 0:
+                case 1:
+                case 2:
+                    break;
+                }
+            if (message.assignments != null && message.hasOwnProperty("assignments")) {
+                if (!Array.isArray(message.assignments))
+                    return "assignments: array expected";
+                for (let i = 0; i < message.assignments.length; ++i) {
+                    let error = $root.zho.SubTaskAssignment.verify(message.assignments[i]);
+                    if (error)
+                        return "assignments." + error;
+                }
+            }
+            if (message.suggestedApprovalMode != null && message.hasOwnProperty("suggestedApprovalMode"))
+                if (!$util.isString(message.suggestedApprovalMode))
+                    return "suggestedApprovalMode: string expected";
+            if (message.confidence != null && message.hasOwnProperty("confidence"))
+                if (typeof message.confidence !== "number")
+                    return "confidence: number expected";
+            if (message.reasoning != null && message.hasOwnProperty("reasoning"))
+                if (!$util.isString(message.reasoning))
+                    return "reasoning: string expected";
+            if (message.strategy != null && message.hasOwnProperty("strategy"))
+                if (!$util.isString(message.strategy))
+                    return "strategy: string expected";
+            if (message.latencyMs != null && message.hasOwnProperty("latencyMs"))
+                if (!$util.isInteger(message.latencyMs) && !(message.latencyMs && $util.isInteger(message.latencyMs.low) && $util.isInteger(message.latencyMs.high)))
+                    return "latencyMs: integer|Long expected";
+            return null;
+        };
+
+        /**
+         * Creates an AllocationDecision message from a plain object. Also converts values to their respective internal types.
+         * @function fromObject
+         * @memberof zho.AllocationDecision
+         * @static
+         * @param {Object.<string,*>} object Plain object
+         * @returns {zho.AllocationDecision} AllocationDecision
+         */
+        AllocationDecision.fromObject = function fromObject(object) {
+            if (object instanceof $root.zho.AllocationDecision)
+                return object;
+            let message = new $root.zho.AllocationDecision();
+            switch (object.overallTarget) {
+            default:
+                if (typeof object.overallTarget === "number") {
+                    message.overallTarget = object.overallTarget;
+                    break;
+                }
+                break;
+            case "ALLOC_HUMAN":
+            case 0:
+                message.overallTarget = 0;
+                break;
+            case "ALLOC_MACHINE":
+            case 1:
+                message.overallTarget = 1;
+                break;
+            case "ALLOC_COLLABORATIVE":
+            case 2:
+                message.overallTarget = 2;
+                break;
+            }
+            if (object.assignments) {
+                if (!Array.isArray(object.assignments))
+                    throw TypeError(".zho.AllocationDecision.assignments: array expected");
+                message.assignments = [];
+                for (let i = 0; i < object.assignments.length; ++i) {
+                    if (typeof object.assignments[i] !== "object")
+                        throw TypeError(".zho.AllocationDecision.assignments: object expected");
+                    message.assignments[i] = $root.zho.SubTaskAssignment.fromObject(object.assignments[i]);
+                }
+            }
+            if (object.suggestedApprovalMode != null)
+                message.suggestedApprovalMode = String(object.suggestedApprovalMode);
+            if (object.confidence != null)
+                message.confidence = Number(object.confidence);
+            if (object.reasoning != null)
+                message.reasoning = String(object.reasoning);
+            if (object.strategy != null)
+                message.strategy = String(object.strategy);
+            if (object.latencyMs != null)
+                if ($util.Long)
+                    (message.latencyMs = $util.Long.fromValue(object.latencyMs)).unsigned = false;
+                else if (typeof object.latencyMs === "string")
+                    message.latencyMs = parseInt(object.latencyMs, 10);
+                else if (typeof object.latencyMs === "number")
+                    message.latencyMs = object.latencyMs;
+                else if (typeof object.latencyMs === "object")
+                    message.latencyMs = new $util.LongBits(object.latencyMs.low >>> 0, object.latencyMs.high >>> 0).toNumber();
+            return message;
+        };
+
+        /**
+         * Creates a plain object from an AllocationDecision message. Also converts values to other types if specified.
+         * @function toObject
+         * @memberof zho.AllocationDecision
+         * @static
+         * @param {zho.AllocationDecision} message AllocationDecision
+         * @param {$protobuf.IConversionOptions} [options] Conversion options
+         * @returns {Object.<string,*>} Plain object
+         */
+        AllocationDecision.toObject = function toObject(message, options) {
+            if (!options)
+                options = {};
+            let object = {};
+            if (options.arrays || options.defaults)
+                object.assignments = [];
+            if (options.defaults) {
+                object.overallTarget = options.enums === String ? "ALLOC_HUMAN" : 0;
+                object.suggestedApprovalMode = "";
+                object.confidence = 0;
+                object.reasoning = "";
+                object.strategy = "";
+                if ($util.Long) {
+                    let long = new $util.Long(0, 0, false);
+                    object.latencyMs = options.longs === String ? long.toString() : options.longs === Number ? long.toNumber() : long;
+                } else
+                    object.latencyMs = options.longs === String ? "0" : 0;
+            }
+            if (message.overallTarget != null && message.hasOwnProperty("overallTarget"))
+                object.overallTarget = options.enums === String ? $root.zho.AllocationTarget[message.overallTarget] === undefined ? message.overallTarget : $root.zho.AllocationTarget[message.overallTarget] : message.overallTarget;
+            if (message.assignments && message.assignments.length) {
+                object.assignments = [];
+                for (let j = 0; j < message.assignments.length; ++j)
+                    object.assignments[j] = $root.zho.SubTaskAssignment.toObject(message.assignments[j], options);
+            }
+            if (message.suggestedApprovalMode != null && message.hasOwnProperty("suggestedApprovalMode"))
+                object.suggestedApprovalMode = message.suggestedApprovalMode;
+            if (message.confidence != null && message.hasOwnProperty("confidence"))
+                object.confidence = options.json && !isFinite(message.confidence) ? String(message.confidence) : message.confidence;
+            if (message.reasoning != null && message.hasOwnProperty("reasoning"))
+                object.reasoning = message.reasoning;
+            if (message.strategy != null && message.hasOwnProperty("strategy"))
+                object.strategy = message.strategy;
+            if (message.latencyMs != null && message.hasOwnProperty("latencyMs"))
+                if (typeof message.latencyMs === "number")
+                    object.latencyMs = options.longs === String ? String(message.latencyMs) : message.latencyMs;
+                else
+                    object.latencyMs = options.longs === String ? $util.Long.prototype.toString.call(message.latencyMs) : options.longs === Number ? new $util.LongBits(message.latencyMs.low >>> 0, message.latencyMs.high >>> 0).toNumber() : message.latencyMs;
+            return object;
+        };
+
+        /**
+         * Converts this AllocationDecision to JSON.
+         * @function toJSON
+         * @memberof zho.AllocationDecision
+         * @instance
+         * @returns {Object.<string,*>} JSON object
+         */
+        AllocationDecision.prototype.toJSON = function toJSON() {
+            return this.constructor.toObject(this, $protobuf.util.toJSONOptions);
+        };
+
+        /**
+         * Gets the default type url for AllocationDecision
+         * @function getTypeUrl
+         * @memberof zho.AllocationDecision
+         * @static
+         * @param {string} [typeUrlPrefix] your custom typeUrlPrefix(default "type.googleapis.com")
+         * @returns {string} The default type url
+         */
+        AllocationDecision.getTypeUrl = function getTypeUrl(typeUrlPrefix) {
+            if (typeUrlPrefix === undefined) {
+                typeUrlPrefix = "type.googleapis.com";
+            }
+            return typeUrlPrefix + "/zho.AllocationDecision";
+        };
+
+        return AllocationDecision;
+    })();
+
+    zho.PerformanceMetrics = (function() {
+
+        /**
+         * Properties of a PerformanceMetrics.
+         * @memberof zho
+         * @interface IPerformanceMetrics
+         * @property {number|null} [humanAvgLatencyMs] PerformanceMetrics humanAvgLatencyMs
+         * @property {number|null} [humanMaxLatencyMs] PerformanceMetrics humanMaxLatencyMs
+         * @property {number|null} [interventionCount] PerformanceMetrics interventionCount
+         * @property {number|null} [machineCompletionRate] PerformanceMetrics machineCompletionRate
+         * @property {number|null} [machineAvgStepDurationMs] PerformanceMetrics machineAvgStepDurationMs
+         * @property {number|null} [deviationCount] PerformanceMetrics deviationCount
+         * @property {number|null} [overallSuccessRate] PerformanceMetrics overallSuccessRate
+         * @property {number|null} [taskDurationSec] PerformanceMetrics taskDurationSec
+         */
+
+        /**
+         * Constructs a new PerformanceMetrics.
+         * @memberof zho
+         * @classdesc Represents a PerformanceMetrics.
+         * @implements IPerformanceMetrics
+         * @constructor
+         * @param {zho.IPerformanceMetrics=} [properties] Properties to set
+         */
+        function PerformanceMetrics(properties) {
+            if (properties)
+                for (let keys = Object.keys(properties), i = 0; i < keys.length; ++i)
+                    if (properties[keys[i]] != null)
+                        this[keys[i]] = properties[keys[i]];
+        }
+
+        /**
+         * PerformanceMetrics humanAvgLatencyMs.
+         * @member {number} humanAvgLatencyMs
+         * @memberof zho.PerformanceMetrics
+         * @instance
+         */
+        PerformanceMetrics.prototype.humanAvgLatencyMs = 0;
+
+        /**
+         * PerformanceMetrics humanMaxLatencyMs.
+         * @member {number} humanMaxLatencyMs
+         * @memberof zho.PerformanceMetrics
+         * @instance
+         */
+        PerformanceMetrics.prototype.humanMaxLatencyMs = 0;
+
+        /**
+         * PerformanceMetrics interventionCount.
+         * @member {number} interventionCount
+         * @memberof zho.PerformanceMetrics
+         * @instance
+         */
+        PerformanceMetrics.prototype.interventionCount = 0;
+
+        /**
+         * PerformanceMetrics machineCompletionRate.
+         * @member {number} machineCompletionRate
+         * @memberof zho.PerformanceMetrics
+         * @instance
+         */
+        PerformanceMetrics.prototype.machineCompletionRate = 0;
+
+        /**
+         * PerformanceMetrics machineAvgStepDurationMs.
+         * @member {number} machineAvgStepDurationMs
+         * @memberof zho.PerformanceMetrics
+         * @instance
+         */
+        PerformanceMetrics.prototype.machineAvgStepDurationMs = 0;
+
+        /**
+         * PerformanceMetrics deviationCount.
+         * @member {number} deviationCount
+         * @memberof zho.PerformanceMetrics
+         * @instance
+         */
+        PerformanceMetrics.prototype.deviationCount = 0;
+
+        /**
+         * PerformanceMetrics overallSuccessRate.
+         * @member {number} overallSuccessRate
+         * @memberof zho.PerformanceMetrics
+         * @instance
+         */
+        PerformanceMetrics.prototype.overallSuccessRate = 0;
+
+        /**
+         * PerformanceMetrics taskDurationSec.
+         * @member {number} taskDurationSec
+         * @memberof zho.PerformanceMetrics
+         * @instance
+         */
+        PerformanceMetrics.prototype.taskDurationSec = 0;
+
+        /**
+         * Creates a new PerformanceMetrics instance using the specified properties.
+         * @function create
+         * @memberof zho.PerformanceMetrics
+         * @static
+         * @param {zho.IPerformanceMetrics=} [properties] Properties to set
+         * @returns {zho.PerformanceMetrics} PerformanceMetrics instance
+         */
+        PerformanceMetrics.create = function create(properties) {
+            return new PerformanceMetrics(properties);
+        };
+
+        /**
+         * Encodes the specified PerformanceMetrics message. Does not implicitly {@link zho.PerformanceMetrics.verify|verify} messages.
+         * @function encode
+         * @memberof zho.PerformanceMetrics
+         * @static
+         * @param {zho.IPerformanceMetrics} message PerformanceMetrics message or plain object to encode
+         * @param {$protobuf.Writer} [writer] Writer to encode to
+         * @returns {$protobuf.Writer} Writer
+         */
+        PerformanceMetrics.encode = function encode(message, writer) {
+            if (!writer)
+                writer = $Writer.create();
+            if (message.humanAvgLatencyMs != null && Object.hasOwnProperty.call(message, "humanAvgLatencyMs"))
+                writer.uint32(/* id 1, wireType 5 =*/13).float(message.humanAvgLatencyMs);
+            if (message.humanMaxLatencyMs != null && Object.hasOwnProperty.call(message, "humanMaxLatencyMs"))
+                writer.uint32(/* id 2, wireType 5 =*/21).float(message.humanMaxLatencyMs);
+            if (message.interventionCount != null && Object.hasOwnProperty.call(message, "interventionCount"))
+                writer.uint32(/* id 3, wireType 0 =*/24).int32(message.interventionCount);
+            if (message.machineCompletionRate != null && Object.hasOwnProperty.call(message, "machineCompletionRate"))
+                writer.uint32(/* id 4, wireType 5 =*/37).float(message.machineCompletionRate);
+            if (message.machineAvgStepDurationMs != null && Object.hasOwnProperty.call(message, "machineAvgStepDurationMs"))
+                writer.uint32(/* id 5, wireType 5 =*/45).float(message.machineAvgStepDurationMs);
+            if (message.deviationCount != null && Object.hasOwnProperty.call(message, "deviationCount"))
+                writer.uint32(/* id 6, wireType 0 =*/48).int32(message.deviationCount);
+            if (message.overallSuccessRate != null && Object.hasOwnProperty.call(message, "overallSuccessRate"))
+                writer.uint32(/* id 7, wireType 5 =*/61).float(message.overallSuccessRate);
+            if (message.taskDurationSec != null && Object.hasOwnProperty.call(message, "taskDurationSec"))
+                writer.uint32(/* id 8, wireType 5 =*/69).float(message.taskDurationSec);
+            return writer;
+        };
+
+        /**
+         * Encodes the specified PerformanceMetrics message, length delimited. Does not implicitly {@link zho.PerformanceMetrics.verify|verify} messages.
+         * @function encodeDelimited
+         * @memberof zho.PerformanceMetrics
+         * @static
+         * @param {zho.IPerformanceMetrics} message PerformanceMetrics message or plain object to encode
+         * @param {$protobuf.Writer} [writer] Writer to encode to
+         * @returns {$protobuf.Writer} Writer
+         */
+        PerformanceMetrics.encodeDelimited = function encodeDelimited(message, writer) {
+            return this.encode(message, writer).ldelim();
+        };
+
+        /**
+         * Decodes a PerformanceMetrics message from the specified reader or buffer.
+         * @function decode
+         * @memberof zho.PerformanceMetrics
+         * @static
+         * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+         * @param {number} [length] Message length if known beforehand
+         * @returns {zho.PerformanceMetrics} PerformanceMetrics
+         * @throws {Error} If the payload is not a reader or valid buffer
+         * @throws {$protobuf.util.ProtocolError} If required fields are missing
+         */
+        PerformanceMetrics.decode = function decode(reader, length, error) {
+            if (!(reader instanceof $Reader))
+                reader = $Reader.create(reader);
+            let end = length === undefined ? reader.len : reader.pos + length, message = new $root.zho.PerformanceMetrics();
+            while (reader.pos < end) {
+                let tag = reader.uint32();
+                if (tag === error)
+                    break;
+                switch (tag >>> 3) {
+                case 1: {
+                        message.humanAvgLatencyMs = reader.float();
+                        break;
+                    }
+                case 2: {
+                        message.humanMaxLatencyMs = reader.float();
+                        break;
+                    }
+                case 3: {
+                        message.interventionCount = reader.int32();
+                        break;
+                    }
+                case 4: {
+                        message.machineCompletionRate = reader.float();
+                        break;
+                    }
+                case 5: {
+                        message.machineAvgStepDurationMs = reader.float();
+                        break;
+                    }
+                case 6: {
+                        message.deviationCount = reader.int32();
+                        break;
+                    }
+                case 7: {
+                        message.overallSuccessRate = reader.float();
+                        break;
+                    }
+                case 8: {
+                        message.taskDurationSec = reader.float();
+                        break;
+                    }
+                default:
+                    reader.skipType(tag & 7);
+                    break;
+                }
+            }
+            return message;
+        };
+
+        /**
+         * Decodes a PerformanceMetrics message from the specified reader or buffer, length delimited.
+         * @function decodeDelimited
+         * @memberof zho.PerformanceMetrics
+         * @static
+         * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+         * @returns {zho.PerformanceMetrics} PerformanceMetrics
+         * @throws {Error} If the payload is not a reader or valid buffer
+         * @throws {$protobuf.util.ProtocolError} If required fields are missing
+         */
+        PerformanceMetrics.decodeDelimited = function decodeDelimited(reader) {
+            if (!(reader instanceof $Reader))
+                reader = new $Reader(reader);
+            return this.decode(reader, reader.uint32());
+        };
+
+        /**
+         * Verifies a PerformanceMetrics message.
+         * @function verify
+         * @memberof zho.PerformanceMetrics
+         * @static
+         * @param {Object.<string,*>} message Plain object to verify
+         * @returns {string|null} `null` if valid, otherwise the reason why it is not
+         */
+        PerformanceMetrics.verify = function verify(message) {
+            if (typeof message !== "object" || message === null)
+                return "object expected";
+            if (message.humanAvgLatencyMs != null && message.hasOwnProperty("humanAvgLatencyMs"))
+                if (typeof message.humanAvgLatencyMs !== "number")
+                    return "humanAvgLatencyMs: number expected";
+            if (message.humanMaxLatencyMs != null && message.hasOwnProperty("humanMaxLatencyMs"))
+                if (typeof message.humanMaxLatencyMs !== "number")
+                    return "humanMaxLatencyMs: number expected";
+            if (message.interventionCount != null && message.hasOwnProperty("interventionCount"))
+                if (!$util.isInteger(message.interventionCount))
+                    return "interventionCount: integer expected";
+            if (message.machineCompletionRate != null && message.hasOwnProperty("machineCompletionRate"))
+                if (typeof message.machineCompletionRate !== "number")
+                    return "machineCompletionRate: number expected";
+            if (message.machineAvgStepDurationMs != null && message.hasOwnProperty("machineAvgStepDurationMs"))
+                if (typeof message.machineAvgStepDurationMs !== "number")
+                    return "machineAvgStepDurationMs: number expected";
+            if (message.deviationCount != null && message.hasOwnProperty("deviationCount"))
+                if (!$util.isInteger(message.deviationCount))
+                    return "deviationCount: integer expected";
+            if (message.overallSuccessRate != null && message.hasOwnProperty("overallSuccessRate"))
+                if (typeof message.overallSuccessRate !== "number")
+                    return "overallSuccessRate: number expected";
+            if (message.taskDurationSec != null && message.hasOwnProperty("taskDurationSec"))
+                if (typeof message.taskDurationSec !== "number")
+                    return "taskDurationSec: number expected";
+            return null;
+        };
+
+        /**
+         * Creates a PerformanceMetrics message from a plain object. Also converts values to their respective internal types.
+         * @function fromObject
+         * @memberof zho.PerformanceMetrics
+         * @static
+         * @param {Object.<string,*>} object Plain object
+         * @returns {zho.PerformanceMetrics} PerformanceMetrics
+         */
+        PerformanceMetrics.fromObject = function fromObject(object) {
+            if (object instanceof $root.zho.PerformanceMetrics)
+                return object;
+            let message = new $root.zho.PerformanceMetrics();
+            if (object.humanAvgLatencyMs != null)
+                message.humanAvgLatencyMs = Number(object.humanAvgLatencyMs);
+            if (object.humanMaxLatencyMs != null)
+                message.humanMaxLatencyMs = Number(object.humanMaxLatencyMs);
+            if (object.interventionCount != null)
+                message.interventionCount = object.interventionCount | 0;
+            if (object.machineCompletionRate != null)
+                message.machineCompletionRate = Number(object.machineCompletionRate);
+            if (object.machineAvgStepDurationMs != null)
+                message.machineAvgStepDurationMs = Number(object.machineAvgStepDurationMs);
+            if (object.deviationCount != null)
+                message.deviationCount = object.deviationCount | 0;
+            if (object.overallSuccessRate != null)
+                message.overallSuccessRate = Number(object.overallSuccessRate);
+            if (object.taskDurationSec != null)
+                message.taskDurationSec = Number(object.taskDurationSec);
+            return message;
+        };
+
+        /**
+         * Creates a plain object from a PerformanceMetrics message. Also converts values to other types if specified.
+         * @function toObject
+         * @memberof zho.PerformanceMetrics
+         * @static
+         * @param {zho.PerformanceMetrics} message PerformanceMetrics
+         * @param {$protobuf.IConversionOptions} [options] Conversion options
+         * @returns {Object.<string,*>} Plain object
+         */
+        PerformanceMetrics.toObject = function toObject(message, options) {
+            if (!options)
+                options = {};
+            let object = {};
+            if (options.defaults) {
+                object.humanAvgLatencyMs = 0;
+                object.humanMaxLatencyMs = 0;
+                object.interventionCount = 0;
+                object.machineCompletionRate = 0;
+                object.machineAvgStepDurationMs = 0;
+                object.deviationCount = 0;
+                object.overallSuccessRate = 0;
+                object.taskDurationSec = 0;
+            }
+            if (message.humanAvgLatencyMs != null && message.hasOwnProperty("humanAvgLatencyMs"))
+                object.humanAvgLatencyMs = options.json && !isFinite(message.humanAvgLatencyMs) ? String(message.humanAvgLatencyMs) : message.humanAvgLatencyMs;
+            if (message.humanMaxLatencyMs != null && message.hasOwnProperty("humanMaxLatencyMs"))
+                object.humanMaxLatencyMs = options.json && !isFinite(message.humanMaxLatencyMs) ? String(message.humanMaxLatencyMs) : message.humanMaxLatencyMs;
+            if (message.interventionCount != null && message.hasOwnProperty("interventionCount"))
+                object.interventionCount = message.interventionCount;
+            if (message.machineCompletionRate != null && message.hasOwnProperty("machineCompletionRate"))
+                object.machineCompletionRate = options.json && !isFinite(message.machineCompletionRate) ? String(message.machineCompletionRate) : message.machineCompletionRate;
+            if (message.machineAvgStepDurationMs != null && message.hasOwnProperty("machineAvgStepDurationMs"))
+                object.machineAvgStepDurationMs = options.json && !isFinite(message.machineAvgStepDurationMs) ? String(message.machineAvgStepDurationMs) : message.machineAvgStepDurationMs;
+            if (message.deviationCount != null && message.hasOwnProperty("deviationCount"))
+                object.deviationCount = message.deviationCount;
+            if (message.overallSuccessRate != null && message.hasOwnProperty("overallSuccessRate"))
+                object.overallSuccessRate = options.json && !isFinite(message.overallSuccessRate) ? String(message.overallSuccessRate) : message.overallSuccessRate;
+            if (message.taskDurationSec != null && message.hasOwnProperty("taskDurationSec"))
+                object.taskDurationSec = options.json && !isFinite(message.taskDurationSec) ? String(message.taskDurationSec) : message.taskDurationSec;
+            return object;
+        };
+
+        /**
+         * Converts this PerformanceMetrics to JSON.
+         * @function toJSON
+         * @memberof zho.PerformanceMetrics
+         * @instance
+         * @returns {Object.<string,*>} JSON object
+         */
+        PerformanceMetrics.prototype.toJSON = function toJSON() {
+            return this.constructor.toObject(this, $protobuf.util.toJSONOptions);
+        };
+
+        /**
+         * Gets the default type url for PerformanceMetrics
+         * @function getTypeUrl
+         * @memberof zho.PerformanceMetrics
+         * @static
+         * @param {string} [typeUrlPrefix] your custom typeUrlPrefix(default "type.googleapis.com")
+         * @returns {string} The default type url
+         */
+        PerformanceMetrics.getTypeUrl = function getTypeUrl(typeUrlPrefix) {
+            if (typeUrlPrefix === undefined) {
+                typeUrlPrefix = "type.googleapis.com";
+            }
+            return typeUrlPrefix + "/zho.PerformanceMetrics";
+        };
+
+        return PerformanceMetrics;
+    })();
+
+    zho.AllocationFeedback = (function() {
+
+        /**
+         * Properties of an AllocationFeedback.
+         * @memberof zho
+         * @interface IAllocationFeedback
+         * @property {string|null} [taskContextId] AllocationFeedback taskContextId
+         * @property {zho.AllocationFeedback.FeedbackOutcome|null} [outcome] AllocationFeedback outcome
+         * @property {zho.IAllocationRecord|null} [actualAllocation] AllocationFeedback actualAllocation
+         * @property {zho.IPerformanceMetrics|null} [metrics] AllocationFeedback metrics
+         * @property {number|Long|null} [timestamp] AllocationFeedback timestamp
+         */
+
+        /**
+         * Constructs a new AllocationFeedback.
+         * @memberof zho
+         * @classdesc Represents an AllocationFeedback.
+         * @implements IAllocationFeedback
+         * @constructor
+         * @param {zho.IAllocationFeedback=} [properties] Properties to set
+         */
+        function AllocationFeedback(properties) {
+            if (properties)
+                for (let keys = Object.keys(properties), i = 0; i < keys.length; ++i)
+                    if (properties[keys[i]] != null)
+                        this[keys[i]] = properties[keys[i]];
+        }
+
+        /**
+         * AllocationFeedback taskContextId.
+         * @member {string} taskContextId
+         * @memberof zho.AllocationFeedback
+         * @instance
+         */
+        AllocationFeedback.prototype.taskContextId = "";
+
+        /**
+         * AllocationFeedback outcome.
+         * @member {zho.AllocationFeedback.FeedbackOutcome} outcome
+         * @memberof zho.AllocationFeedback
+         * @instance
+         */
+        AllocationFeedback.prototype.outcome = 0;
+
+        /**
+         * AllocationFeedback actualAllocation.
+         * @member {zho.IAllocationRecord|null|undefined} actualAllocation
+         * @memberof zho.AllocationFeedback
+         * @instance
+         */
+        AllocationFeedback.prototype.actualAllocation = null;
+
+        /**
+         * AllocationFeedback metrics.
+         * @member {zho.IPerformanceMetrics|null|undefined} metrics
+         * @memberof zho.AllocationFeedback
+         * @instance
+         */
+        AllocationFeedback.prototype.metrics = null;
+
+        /**
+         * AllocationFeedback timestamp.
+         * @member {number|Long} timestamp
+         * @memberof zho.AllocationFeedback
+         * @instance
+         */
+        AllocationFeedback.prototype.timestamp = $util.Long ? $util.Long.fromBits(0,0,false) : 0;
+
+        /**
+         * Creates a new AllocationFeedback instance using the specified properties.
+         * @function create
+         * @memberof zho.AllocationFeedback
+         * @static
+         * @param {zho.IAllocationFeedback=} [properties] Properties to set
+         * @returns {zho.AllocationFeedback} AllocationFeedback instance
+         */
+        AllocationFeedback.create = function create(properties) {
+            return new AllocationFeedback(properties);
+        };
+
+        /**
+         * Encodes the specified AllocationFeedback message. Does not implicitly {@link zho.AllocationFeedback.verify|verify} messages.
+         * @function encode
+         * @memberof zho.AllocationFeedback
+         * @static
+         * @param {zho.IAllocationFeedback} message AllocationFeedback message or plain object to encode
+         * @param {$protobuf.Writer} [writer] Writer to encode to
+         * @returns {$protobuf.Writer} Writer
+         */
+        AllocationFeedback.encode = function encode(message, writer) {
+            if (!writer)
+                writer = $Writer.create();
+            if (message.taskContextId != null && Object.hasOwnProperty.call(message, "taskContextId"))
+                writer.uint32(/* id 1, wireType 2 =*/10).string(message.taskContextId);
+            if (message.outcome != null && Object.hasOwnProperty.call(message, "outcome"))
+                writer.uint32(/* id 2, wireType 0 =*/16).int32(message.outcome);
+            if (message.actualAllocation != null && Object.hasOwnProperty.call(message, "actualAllocation"))
+                $root.zho.AllocationRecord.encode(message.actualAllocation, writer.uint32(/* id 3, wireType 2 =*/26).fork()).ldelim();
+            if (message.metrics != null && Object.hasOwnProperty.call(message, "metrics"))
+                $root.zho.PerformanceMetrics.encode(message.metrics, writer.uint32(/* id 4, wireType 2 =*/34).fork()).ldelim();
+            if (message.timestamp != null && Object.hasOwnProperty.call(message, "timestamp"))
+                writer.uint32(/* id 5, wireType 0 =*/40).int64(message.timestamp);
+            return writer;
+        };
+
+        /**
+         * Encodes the specified AllocationFeedback message, length delimited. Does not implicitly {@link zho.AllocationFeedback.verify|verify} messages.
+         * @function encodeDelimited
+         * @memberof zho.AllocationFeedback
+         * @static
+         * @param {zho.IAllocationFeedback} message AllocationFeedback message or plain object to encode
+         * @param {$protobuf.Writer} [writer] Writer to encode to
+         * @returns {$protobuf.Writer} Writer
+         */
+        AllocationFeedback.encodeDelimited = function encodeDelimited(message, writer) {
+            return this.encode(message, writer).ldelim();
+        };
+
+        /**
+         * Decodes an AllocationFeedback message from the specified reader or buffer.
+         * @function decode
+         * @memberof zho.AllocationFeedback
+         * @static
+         * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+         * @param {number} [length] Message length if known beforehand
+         * @returns {zho.AllocationFeedback} AllocationFeedback
+         * @throws {Error} If the payload is not a reader or valid buffer
+         * @throws {$protobuf.util.ProtocolError} If required fields are missing
+         */
+        AllocationFeedback.decode = function decode(reader, length, error) {
+            if (!(reader instanceof $Reader))
+                reader = $Reader.create(reader);
+            let end = length === undefined ? reader.len : reader.pos + length, message = new $root.zho.AllocationFeedback();
+            while (reader.pos < end) {
+                let tag = reader.uint32();
+                if (tag === error)
+                    break;
+                switch (tag >>> 3) {
+                case 1: {
+                        message.taskContextId = reader.string();
+                        break;
+                    }
+                case 2: {
+                        message.outcome = reader.int32();
+                        break;
+                    }
+                case 3: {
+                        message.actualAllocation = $root.zho.AllocationRecord.decode(reader, reader.uint32());
+                        break;
+                    }
+                case 4: {
+                        message.metrics = $root.zho.PerformanceMetrics.decode(reader, reader.uint32());
+                        break;
+                    }
+                case 5: {
+                        message.timestamp = reader.int64();
+                        break;
+                    }
+                default:
+                    reader.skipType(tag & 7);
+                    break;
+                }
+            }
+            return message;
+        };
+
+        /**
+         * Decodes an AllocationFeedback message from the specified reader or buffer, length delimited.
+         * @function decodeDelimited
+         * @memberof zho.AllocationFeedback
+         * @static
+         * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+         * @returns {zho.AllocationFeedback} AllocationFeedback
+         * @throws {Error} If the payload is not a reader or valid buffer
+         * @throws {$protobuf.util.ProtocolError} If required fields are missing
+         */
+        AllocationFeedback.decodeDelimited = function decodeDelimited(reader) {
+            if (!(reader instanceof $Reader))
+                reader = new $Reader(reader);
+            return this.decode(reader, reader.uint32());
+        };
+
+        /**
+         * Verifies an AllocationFeedback message.
+         * @function verify
+         * @memberof zho.AllocationFeedback
+         * @static
+         * @param {Object.<string,*>} message Plain object to verify
+         * @returns {string|null} `null` if valid, otherwise the reason why it is not
+         */
+        AllocationFeedback.verify = function verify(message) {
+            if (typeof message !== "object" || message === null)
+                return "object expected";
+            if (message.taskContextId != null && message.hasOwnProperty("taskContextId"))
+                if (!$util.isString(message.taskContextId))
+                    return "taskContextId: string expected";
+            if (message.outcome != null && message.hasOwnProperty("outcome"))
+                switch (message.outcome) {
+                default:
+                    return "outcome: enum value expected";
+                case 0:
+                case 1:
+                case 2:
+                    break;
+                }
+            if (message.actualAllocation != null && message.hasOwnProperty("actualAllocation")) {
+                let error = $root.zho.AllocationRecord.verify(message.actualAllocation);
+                if (error)
+                    return "actualAllocation." + error;
+            }
+            if (message.metrics != null && message.hasOwnProperty("metrics")) {
+                let error = $root.zho.PerformanceMetrics.verify(message.metrics);
+                if (error)
+                    return "metrics." + error;
+            }
+            if (message.timestamp != null && message.hasOwnProperty("timestamp"))
+                if (!$util.isInteger(message.timestamp) && !(message.timestamp && $util.isInteger(message.timestamp.low) && $util.isInteger(message.timestamp.high)))
+                    return "timestamp: integer|Long expected";
+            return null;
+        };
+
+        /**
+         * Creates an AllocationFeedback message from a plain object. Also converts values to their respective internal types.
+         * @function fromObject
+         * @memberof zho.AllocationFeedback
+         * @static
+         * @param {Object.<string,*>} object Plain object
+         * @returns {zho.AllocationFeedback} AllocationFeedback
+         */
+        AllocationFeedback.fromObject = function fromObject(object) {
+            if (object instanceof $root.zho.AllocationFeedback)
+                return object;
+            let message = new $root.zho.AllocationFeedback();
+            if (object.taskContextId != null)
+                message.taskContextId = String(object.taskContextId);
+            switch (object.outcome) {
+            default:
+                if (typeof object.outcome === "number") {
+                    message.outcome = object.outcome;
+                    break;
+                }
+                break;
+            case "FB_SUCCESS":
+            case 0:
+                message.outcome = 0;
+                break;
+            case "FB_PARTIAL":
+            case 1:
+                message.outcome = 1;
+                break;
+            case "FB_FAILED":
+            case 2:
+                message.outcome = 2;
+                break;
+            }
+            if (object.actualAllocation != null) {
+                if (typeof object.actualAllocation !== "object")
+                    throw TypeError(".zho.AllocationFeedback.actualAllocation: object expected");
+                message.actualAllocation = $root.zho.AllocationRecord.fromObject(object.actualAllocation);
+            }
+            if (object.metrics != null) {
+                if (typeof object.metrics !== "object")
+                    throw TypeError(".zho.AllocationFeedback.metrics: object expected");
+                message.metrics = $root.zho.PerformanceMetrics.fromObject(object.metrics);
+            }
+            if (object.timestamp != null)
+                if ($util.Long)
+                    (message.timestamp = $util.Long.fromValue(object.timestamp)).unsigned = false;
+                else if (typeof object.timestamp === "string")
+                    message.timestamp = parseInt(object.timestamp, 10);
+                else if (typeof object.timestamp === "number")
+                    message.timestamp = object.timestamp;
+                else if (typeof object.timestamp === "object")
+                    message.timestamp = new $util.LongBits(object.timestamp.low >>> 0, object.timestamp.high >>> 0).toNumber();
+            return message;
+        };
+
+        /**
+         * Creates a plain object from an AllocationFeedback message. Also converts values to other types if specified.
+         * @function toObject
+         * @memberof zho.AllocationFeedback
+         * @static
+         * @param {zho.AllocationFeedback} message AllocationFeedback
+         * @param {$protobuf.IConversionOptions} [options] Conversion options
+         * @returns {Object.<string,*>} Plain object
+         */
+        AllocationFeedback.toObject = function toObject(message, options) {
+            if (!options)
+                options = {};
+            let object = {};
+            if (options.defaults) {
+                object.taskContextId = "";
+                object.outcome = options.enums === String ? "FB_SUCCESS" : 0;
+                object.actualAllocation = null;
+                object.metrics = null;
+                if ($util.Long) {
+                    let long = new $util.Long(0, 0, false);
+                    object.timestamp = options.longs === String ? long.toString() : options.longs === Number ? long.toNumber() : long;
+                } else
+                    object.timestamp = options.longs === String ? "0" : 0;
+            }
+            if (message.taskContextId != null && message.hasOwnProperty("taskContextId"))
+                object.taskContextId = message.taskContextId;
+            if (message.outcome != null && message.hasOwnProperty("outcome"))
+                object.outcome = options.enums === String ? $root.zho.AllocationFeedback.FeedbackOutcome[message.outcome] === undefined ? message.outcome : $root.zho.AllocationFeedback.FeedbackOutcome[message.outcome] : message.outcome;
+            if (message.actualAllocation != null && message.hasOwnProperty("actualAllocation"))
+                object.actualAllocation = $root.zho.AllocationRecord.toObject(message.actualAllocation, options);
+            if (message.metrics != null && message.hasOwnProperty("metrics"))
+                object.metrics = $root.zho.PerformanceMetrics.toObject(message.metrics, options);
+            if (message.timestamp != null && message.hasOwnProperty("timestamp"))
+                if (typeof message.timestamp === "number")
+                    object.timestamp = options.longs === String ? String(message.timestamp) : message.timestamp;
+                else
+                    object.timestamp = options.longs === String ? $util.Long.prototype.toString.call(message.timestamp) : options.longs === Number ? new $util.LongBits(message.timestamp.low >>> 0, message.timestamp.high >>> 0).toNumber() : message.timestamp;
+            return object;
+        };
+
+        /**
+         * Converts this AllocationFeedback to JSON.
+         * @function toJSON
+         * @memberof zho.AllocationFeedback
+         * @instance
+         * @returns {Object.<string,*>} JSON object
+         */
+        AllocationFeedback.prototype.toJSON = function toJSON() {
+            return this.constructor.toObject(this, $protobuf.util.toJSONOptions);
+        };
+
+        /**
+         * Gets the default type url for AllocationFeedback
+         * @function getTypeUrl
+         * @memberof zho.AllocationFeedback
+         * @static
+         * @param {string} [typeUrlPrefix] your custom typeUrlPrefix(default "type.googleapis.com")
+         * @returns {string} The default type url
+         */
+        AllocationFeedback.getTypeUrl = function getTypeUrl(typeUrlPrefix) {
+            if (typeUrlPrefix === undefined) {
+                typeUrlPrefix = "type.googleapis.com";
+            }
+            return typeUrlPrefix + "/zho.AllocationFeedback";
+        };
+
+        /**
+         * FeedbackOutcome enum.
+         * @name zho.AllocationFeedback.FeedbackOutcome
+         * @enum {number}
+         * @property {number} FB_SUCCESS=0 FB_SUCCESS value
+         * @property {number} FB_PARTIAL=1 FB_PARTIAL value
+         * @property {number} FB_FAILED=2 FB_FAILED value
+         */
+        AllocationFeedback.FeedbackOutcome = (function() {
+            const valuesById = {}, values = Object.create(valuesById);
+            values[valuesById[0] = "FB_SUCCESS"] = 0;
+            values[valuesById[1] = "FB_PARTIAL"] = 1;
+            values[valuesById[2] = "FB_FAILED"] = 2;
+            return values;
+        })();
+
+        return AllocationFeedback;
+    })();
+
+    zho.AutomationEvent = (function() {
+
+        /**
+         * Properties of an AutomationEvent.
+         * @memberof zho
+         * @interface IAutomationEvent
+         * @property {string|null} [workflowId] AutomationEvent workflowId
+         * @property {zho.AutomationEvent.AutomationTransition|null} [eventType] AutomationEvent eventType
+         * @property {string|null} [automationLevel] AutomationEvent automationLevel
+         * @property {number|null} [consecutiveSuccesses] AutomationEvent consecutiveSuccesses
+         * @property {number|Long|null} [timestamp] AutomationEvent timestamp
+         */
+
+        /**
+         * Constructs a new AutomationEvent.
+         * @memberof zho
+         * @classdesc Represents an AutomationEvent.
+         * @implements IAutomationEvent
+         * @constructor
+         * @param {zho.IAutomationEvent=} [properties] Properties to set
+         */
+        function AutomationEvent(properties) {
+            if (properties)
+                for (let keys = Object.keys(properties), i = 0; i < keys.length; ++i)
+                    if (properties[keys[i]] != null)
+                        this[keys[i]] = properties[keys[i]];
+        }
+
+        /**
+         * AutomationEvent workflowId.
+         * @member {string} workflowId
+         * @memberof zho.AutomationEvent
+         * @instance
+         */
+        AutomationEvent.prototype.workflowId = "";
+
+        /**
+         * AutomationEvent eventType.
+         * @member {zho.AutomationEvent.AutomationTransition} eventType
+         * @memberof zho.AutomationEvent
+         * @instance
+         */
+        AutomationEvent.prototype.eventType = 0;
+
+        /**
+         * AutomationEvent automationLevel.
+         * @member {string} automationLevel
+         * @memberof zho.AutomationEvent
+         * @instance
+         */
+        AutomationEvent.prototype.automationLevel = "";
+
+        /**
+         * AutomationEvent consecutiveSuccesses.
+         * @member {number} consecutiveSuccesses
+         * @memberof zho.AutomationEvent
+         * @instance
+         */
+        AutomationEvent.prototype.consecutiveSuccesses = 0;
+
+        /**
+         * AutomationEvent timestamp.
+         * @member {number|Long} timestamp
+         * @memberof zho.AutomationEvent
+         * @instance
+         */
+        AutomationEvent.prototype.timestamp = $util.Long ? $util.Long.fromBits(0,0,false) : 0;
+
+        /**
+         * Creates a new AutomationEvent instance using the specified properties.
+         * @function create
+         * @memberof zho.AutomationEvent
+         * @static
+         * @param {zho.IAutomationEvent=} [properties] Properties to set
+         * @returns {zho.AutomationEvent} AutomationEvent instance
+         */
+        AutomationEvent.create = function create(properties) {
+            return new AutomationEvent(properties);
+        };
+
+        /**
+         * Encodes the specified AutomationEvent message. Does not implicitly {@link zho.AutomationEvent.verify|verify} messages.
+         * @function encode
+         * @memberof zho.AutomationEvent
+         * @static
+         * @param {zho.IAutomationEvent} message AutomationEvent message or plain object to encode
+         * @param {$protobuf.Writer} [writer] Writer to encode to
+         * @returns {$protobuf.Writer} Writer
+         */
+        AutomationEvent.encode = function encode(message, writer) {
+            if (!writer)
+                writer = $Writer.create();
+            if (message.workflowId != null && Object.hasOwnProperty.call(message, "workflowId"))
+                writer.uint32(/* id 1, wireType 2 =*/10).string(message.workflowId);
+            if (message.eventType != null && Object.hasOwnProperty.call(message, "eventType"))
+                writer.uint32(/* id 2, wireType 0 =*/16).int32(message.eventType);
+            if (message.automationLevel != null && Object.hasOwnProperty.call(message, "automationLevel"))
+                writer.uint32(/* id 3, wireType 2 =*/26).string(message.automationLevel);
+            if (message.consecutiveSuccesses != null && Object.hasOwnProperty.call(message, "consecutiveSuccesses"))
+                writer.uint32(/* id 4, wireType 0 =*/32).int32(message.consecutiveSuccesses);
+            if (message.timestamp != null && Object.hasOwnProperty.call(message, "timestamp"))
+                writer.uint32(/* id 5, wireType 0 =*/40).int64(message.timestamp);
+            return writer;
+        };
+
+        /**
+         * Encodes the specified AutomationEvent message, length delimited. Does not implicitly {@link zho.AutomationEvent.verify|verify} messages.
+         * @function encodeDelimited
+         * @memberof zho.AutomationEvent
+         * @static
+         * @param {zho.IAutomationEvent} message AutomationEvent message or plain object to encode
+         * @param {$protobuf.Writer} [writer] Writer to encode to
+         * @returns {$protobuf.Writer} Writer
+         */
+        AutomationEvent.encodeDelimited = function encodeDelimited(message, writer) {
+            return this.encode(message, writer).ldelim();
+        };
+
+        /**
+         * Decodes an AutomationEvent message from the specified reader or buffer.
+         * @function decode
+         * @memberof zho.AutomationEvent
+         * @static
+         * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+         * @param {number} [length] Message length if known beforehand
+         * @returns {zho.AutomationEvent} AutomationEvent
+         * @throws {Error} If the payload is not a reader or valid buffer
+         * @throws {$protobuf.util.ProtocolError} If required fields are missing
+         */
+        AutomationEvent.decode = function decode(reader, length, error) {
+            if (!(reader instanceof $Reader))
+                reader = $Reader.create(reader);
+            let end = length === undefined ? reader.len : reader.pos + length, message = new $root.zho.AutomationEvent();
+            while (reader.pos < end) {
+                let tag = reader.uint32();
+                if (tag === error)
+                    break;
+                switch (tag >>> 3) {
+                case 1: {
+                        message.workflowId = reader.string();
+                        break;
+                    }
+                case 2: {
+                        message.eventType = reader.int32();
+                        break;
+                    }
+                case 3: {
+                        message.automationLevel = reader.string();
+                        break;
+                    }
+                case 4: {
+                        message.consecutiveSuccesses = reader.int32();
+                        break;
+                    }
+                case 5: {
+                        message.timestamp = reader.int64();
+                        break;
+                    }
+                default:
+                    reader.skipType(tag & 7);
+                    break;
+                }
+            }
+            return message;
+        };
+
+        /**
+         * Decodes an AutomationEvent message from the specified reader or buffer, length delimited.
+         * @function decodeDelimited
+         * @memberof zho.AutomationEvent
+         * @static
+         * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+         * @returns {zho.AutomationEvent} AutomationEvent
+         * @throws {Error} If the payload is not a reader or valid buffer
+         * @throws {$protobuf.util.ProtocolError} If required fields are missing
+         */
+        AutomationEvent.decodeDelimited = function decodeDelimited(reader) {
+            if (!(reader instanceof $Reader))
+                reader = new $Reader(reader);
+            return this.decode(reader, reader.uint32());
+        };
+
+        /**
+         * Verifies an AutomationEvent message.
+         * @function verify
+         * @memberof zho.AutomationEvent
+         * @static
+         * @param {Object.<string,*>} message Plain object to verify
+         * @returns {string|null} `null` if valid, otherwise the reason why it is not
+         */
+        AutomationEvent.verify = function verify(message) {
+            if (typeof message !== "object" || message === null)
+                return "object expected";
+            if (message.workflowId != null && message.hasOwnProperty("workflowId"))
+                if (!$util.isString(message.workflowId))
+                    return "workflowId: string expected";
+            if (message.eventType != null && message.hasOwnProperty("eventType"))
+                switch (message.eventType) {
+                default:
+                    return "eventType: enum value expected";
+                case 0:
+                case 1:
+                    break;
+                }
+            if (message.automationLevel != null && message.hasOwnProperty("automationLevel"))
+                if (!$util.isString(message.automationLevel))
+                    return "automationLevel: string expected";
+            if (message.consecutiveSuccesses != null && message.hasOwnProperty("consecutiveSuccesses"))
+                if (!$util.isInteger(message.consecutiveSuccesses))
+                    return "consecutiveSuccesses: integer expected";
+            if (message.timestamp != null && message.hasOwnProperty("timestamp"))
+                if (!$util.isInteger(message.timestamp) && !(message.timestamp && $util.isInteger(message.timestamp.low) && $util.isInteger(message.timestamp.high)))
+                    return "timestamp: integer|Long expected";
+            return null;
+        };
+
+        /**
+         * Creates an AutomationEvent message from a plain object. Also converts values to their respective internal types.
+         * @function fromObject
+         * @memberof zho.AutomationEvent
+         * @static
+         * @param {Object.<string,*>} object Plain object
+         * @returns {zho.AutomationEvent} AutomationEvent
+         */
+        AutomationEvent.fromObject = function fromObject(object) {
+            if (object instanceof $root.zho.AutomationEvent)
+                return object;
+            let message = new $root.zho.AutomationEvent();
+            if (object.workflowId != null)
+                message.workflowId = String(object.workflowId);
+            switch (object.eventType) {
+            default:
+                if (typeof object.eventType === "number") {
+                    message.eventType = object.eventType;
+                    break;
+                }
+                break;
+            case "AT_GRADUATED":
+            case 0:
+                message.eventType = 0;
+                break;
+            case "AT_DEMOTED":
+            case 1:
+                message.eventType = 1;
+                break;
+            }
+            if (object.automationLevel != null)
+                message.automationLevel = String(object.automationLevel);
+            if (object.consecutiveSuccesses != null)
+                message.consecutiveSuccesses = object.consecutiveSuccesses | 0;
+            if (object.timestamp != null)
+                if ($util.Long)
+                    (message.timestamp = $util.Long.fromValue(object.timestamp)).unsigned = false;
+                else if (typeof object.timestamp === "string")
+                    message.timestamp = parseInt(object.timestamp, 10);
+                else if (typeof object.timestamp === "number")
+                    message.timestamp = object.timestamp;
+                else if (typeof object.timestamp === "object")
+                    message.timestamp = new $util.LongBits(object.timestamp.low >>> 0, object.timestamp.high >>> 0).toNumber();
+            return message;
+        };
+
+        /**
+         * Creates a plain object from an AutomationEvent message. Also converts values to other types if specified.
+         * @function toObject
+         * @memberof zho.AutomationEvent
+         * @static
+         * @param {zho.AutomationEvent} message AutomationEvent
+         * @param {$protobuf.IConversionOptions} [options] Conversion options
+         * @returns {Object.<string,*>} Plain object
+         */
+        AutomationEvent.toObject = function toObject(message, options) {
+            if (!options)
+                options = {};
+            let object = {};
+            if (options.defaults) {
+                object.workflowId = "";
+                object.eventType = options.enums === String ? "AT_GRADUATED" : 0;
+                object.automationLevel = "";
+                object.consecutiveSuccesses = 0;
+                if ($util.Long) {
+                    let long = new $util.Long(0, 0, false);
+                    object.timestamp = options.longs === String ? long.toString() : options.longs === Number ? long.toNumber() : long;
+                } else
+                    object.timestamp = options.longs === String ? "0" : 0;
+            }
+            if (message.workflowId != null && message.hasOwnProperty("workflowId"))
+                object.workflowId = message.workflowId;
+            if (message.eventType != null && message.hasOwnProperty("eventType"))
+                object.eventType = options.enums === String ? $root.zho.AutomationEvent.AutomationTransition[message.eventType] === undefined ? message.eventType : $root.zho.AutomationEvent.AutomationTransition[message.eventType] : message.eventType;
+            if (message.automationLevel != null && message.hasOwnProperty("automationLevel"))
+                object.automationLevel = message.automationLevel;
+            if (message.consecutiveSuccesses != null && message.hasOwnProperty("consecutiveSuccesses"))
+                object.consecutiveSuccesses = message.consecutiveSuccesses;
+            if (message.timestamp != null && message.hasOwnProperty("timestamp"))
+                if (typeof message.timestamp === "number")
+                    object.timestamp = options.longs === String ? String(message.timestamp) : message.timestamp;
+                else
+                    object.timestamp = options.longs === String ? $util.Long.prototype.toString.call(message.timestamp) : options.longs === Number ? new $util.LongBits(message.timestamp.low >>> 0, message.timestamp.high >>> 0).toNumber() : message.timestamp;
+            return object;
+        };
+
+        /**
+         * Converts this AutomationEvent to JSON.
+         * @function toJSON
+         * @memberof zho.AutomationEvent
+         * @instance
+         * @returns {Object.<string,*>} JSON object
+         */
+        AutomationEvent.prototype.toJSON = function toJSON() {
+            return this.constructor.toObject(this, $protobuf.util.toJSONOptions);
+        };
+
+        /**
+         * Gets the default type url for AutomationEvent
+         * @function getTypeUrl
+         * @memberof zho.AutomationEvent
+         * @static
+         * @param {string} [typeUrlPrefix] your custom typeUrlPrefix(default "type.googleapis.com")
+         * @returns {string} The default type url
+         */
+        AutomationEvent.getTypeUrl = function getTypeUrl(typeUrlPrefix) {
+            if (typeUrlPrefix === undefined) {
+                typeUrlPrefix = "type.googleapis.com";
+            }
+            return typeUrlPrefix + "/zho.AutomationEvent";
+        };
+
+        /**
+         * AutomationTransition enum.
+         * @name zho.AutomationEvent.AutomationTransition
+         * @enum {number}
+         * @property {number} AT_GRADUATED=0 AT_GRADUATED value
+         * @property {number} AT_DEMOTED=1 AT_DEMOTED value
+         */
+        AutomationEvent.AutomationTransition = (function() {
+            const valuesById = {}, values = Object.create(valuesById);
+            values[valuesById[0] = "AT_GRADUATED"] = 0;
+            values[valuesById[1] = "AT_DEMOTED"] = 1;
+            return values;
+        })();
+
+        return AutomationEvent;
     })();
 
     return zho;

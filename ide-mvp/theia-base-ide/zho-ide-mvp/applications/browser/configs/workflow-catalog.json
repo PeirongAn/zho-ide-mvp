@@ -1,0 +1,75 @@
+[
+  {
+    "id": "wf_path_planning",
+    "name": "路径规划",
+    "description": "为实体规划从起点到终点的路径",
+    "version": 1,
+    "source": "config",
+    "actions": [
+      "path_plan",
+      "path_planning"
+    ],
+    "keywords": [
+      "路径",
+      "规划",
+      "path",
+      "plan",
+      "navigate"
+    ],
+    "applicableEntityTypes": [
+      "machine"
+    ],
+    "cozeWorkflowId": "7610608537433014272",
+    "dag": {
+      "nodes": [
+        {
+          "id": "start_0",
+          "type": "start",
+          "position": {
+            "x": 250,
+            "y": 0
+          },
+          "data": {
+            "label": "开始"
+          }
+        },
+        {
+          "id": "code_1",
+          "type": "code",
+          "position": {
+            "x": 250,
+            "y": 150
+          },
+          "data": {
+            "label": "路径计算"
+          }
+        },
+        {
+          "id": "end_0",
+          "type": "end",
+          "position": {
+            "x": 250,
+            "y": 300
+          },
+          "data": {
+            "label": "结束"
+          }
+        }
+      ],
+      "edges": [
+        {
+          "id": "e_s_c",
+          "source": "start_0",
+          "target": "code_1"
+        },
+        {
+          "id": "e_c_e",
+          "source": "code_1",
+          "target": "end_0"
+        }
+      ]
+    },
+    "createdAt": 1772807330236,
+    "updatedAt": 1772807330236
+  }
+]
