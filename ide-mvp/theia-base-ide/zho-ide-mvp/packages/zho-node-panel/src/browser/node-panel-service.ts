@@ -3,6 +3,7 @@ import { Emitter, Event } from '@theia/core/lib/common';
 import { FrontendApplicationContribution } from '@theia/core/lib/browser';
 import { NodeInfo, EntityCategory, toEntityCategory } from '../common/protocol';
 import { HistoryStore } from './history-store';
+import type { TaskContextEvent, TaskContext } from 'zho-core/lib/common/task-context';
 
 /**
  * 节点面板服务
@@ -68,6 +69,64 @@ export class NodePanelService implements FrontendApplicationContribution {
     protected readonly onHumanActionEmitter = new Emitter<{ action: string; entityId?: string; detail?: string }>();
     readonly onHumanAction: Event<{ action: string; entityId?: string; detail?: string }> = this.onHumanActionEmitter.event;
 
+    protected readonly onTaskContextEventEmitter = new Emitter<TaskContextEvent>();
+    readonly onTaskContextEvent: Event<TaskContextEvent> = this.onTaskContextEventEmitter.event;
+
+    protected readonly onTaskResetEmitter = new Emitter<void>();
+    readonly onTaskReset: Event<void> = this.onTaskResetEmitter.event;
+
+    protected readonly onWorkflowDefinitionEmitter = new Emitter<any>();
+    readonly onWorkflowDefinition: Event<any> = this.onWorkflowDefinitionEmitter.event;
+
+    protected readonly onPublishResultEmitter = new Emitter<{ success: boolean; workflowId?: string; error?: string }>();
+    readonly onPublishResult: Event<{ success: boolean; workflowId?: string; error?: string }> = this.onPublishResultEmitter.event;
+
+    protected readonly onWorkflowCatalogEmitter = new Emitter<{ workflows: any[]; zenohConnected: boolean }>();
+    readonly onWorkflowCatalog: Event<{ workflows: any[]; zenohConnected: boolean }> = this.onWorkflowCatalogEmitter.event;
+
+    protected readonly onAgentWorkflowSelectedEmitter = new Emitter<any>();
+    readonly onAgentWorkflowSelected: Event<any> = this.onAgentWorkflowSelectedEmitter.event;
+
+    protected readonly onAgentExecutionEventEmitter = new Emitter<any>();
+    readonly onAgentExecutionEvent: Event<any> = this.onAgentExecutionEventEmitter.event;
+
+    protected readonly onAgentExecutionCompleteEmitter = new Emitter<any>();
+    readonly onAgentExecutionComplete: Event<any> = this.onAgentExecutionCompleteEmitter.event;
+
+    protected currentTaskContext: TaskContext | undefined;
+
+    protected _pendingPathPlan: {
+        entityId: string;
+        displayName: string;
+        waypoints: { x: number; y: number; z: number }[];
+        taskContextId?: string;
+    } | undefined;
+
+    protected readonly onPendingPathPlanChangedEmitter = new Emitter<NodePanelService['_pendingPathPlan']>();
+    readonly onPendingPathPlanChanged: Event<NodePanelService['_pendingPathPlan']> = this.onPendingPathPlanChangedEmitter.event;
+
+    get pendingPathPlan() { return this._pendingPathPlan; }
+
+    setPendingPathPlan(plan: NodePanelService['_pendingPathPlan']): void {
+        this._pendingPathPlan = plan;
+        this.onPendingPathPlanChangedEmitter.fire(plan);
+    }
+
+    confirmPendingPathPlan(): void {
+        const plan = this._pendingPathPlan;
+        if (!plan) return;
+        this.executePath(plan.entityId, plan.waypoints, { taskContextId: plan.taskContextId });
+        this._pendingPathPlan = undefined;
+        this.onPendingPathPlanChangedEmitter.fire(undefined);
+    }
+
+    dismissPendingPathPlan(): void {
+        this._pendingPathPlan = undefined;
+        this.onPendingPathPlanChangedEmitter.fire(undefined);
+    }
+
+    protected _workflowCatalog: any[] = [];
+
     readonly historyStore = new HistoryStore();
 
     constructor() {
@@ -115,6 +174,7 @@ export class NodePanelService implements FrontendApplicationContribution {
                 this.ws?.send(JSON.stringify({ type: 'get_entities' }));
                 this.ws?.send(JSON.stringify({ type: 'get_navmesh' }));
                 this.ws?.send(JSON.stringify({ type: 'get_workflows' }));
+                this.ws?.send(JSON.stringify({ type: 'get_workflow_catalog' }));
             };
 
             this.ws.onmessage = (event) => {
@@ -250,6 +310,7 @@ export class NodePanelService implements FrontendApplicationContribution {
 
             case 'workflow_list':
                 if (Array.isArray(message.data)) {
+                    this._workflowCatalog = message.data;
                     this.onWorkflowListEmitter.fire(message.data);
                     console.log('[NodePanelService] Workflow list:', message.data.length, 'workflows');
                 }
@@ -287,6 +348,63 @@ export class NodePanelService implements FrontendApplicationContribution {
                 if (message.data) {
                     this.onWorkflowCompleteEmitter.fire(message.data);
                     console.log('[NodePanelService] Workflow complete:', message.data.executionId, message.data.status);
+                }
+                break;
+
+            case 'task_context_event':
+                if (message.data) {
+                    const tcEvent = message.data as TaskContextEvent;
+                    this.currentTaskContext = tcEvent.taskContext;
+                    this.onTaskContextEventEmitter.fire(tcEvent);
+                    console.log(`[NodePanelService] TaskContext event: ${tcEvent.eventType} [${tcEvent.taskContextId}] phase=${tcEvent.taskContext.phase}`);
+                }
+                break;
+
+            case 'workflow_definition':
+                if (message.data) {
+                    this.onWorkflowDefinitionEmitter.fire(message.data);
+                    console.log('[NodePanelService] Workflow definition received:', message.data.name || message.data.id);
+                }
+                break;
+
+            case 'publish_workflow_result':
+                if (message.data) {
+                    this.onPublishResultEmitter.fire(message.data);
+                    console.log('[NodePanelService] Publish result:', message.data.success ? 'success' : 'failed');
+                }
+                break;
+
+            case 'register_workflow_result':
+                if (message.data) {
+                    console.log('[NodePanelService] Register workflow result:', message.data.success ? 'success' : 'failed');
+                }
+                break;
+
+            case 'workflow_catalog':
+                if (message.data) {
+                    this._workflowCatalog = message.data.workflows || [];
+                    this.onWorkflowCatalogEmitter.fire(message.data);
+                    console.log(`[NodePanelService] Workflow catalog: ${this._workflowCatalog.length} workflows (zenoh: ${message.data.zenohConnected})`);
+                }
+                break;
+
+            case 'agent_workflow_selected':
+                if (message.data) {
+                    this.onAgentWorkflowSelectedEmitter.fire(message.data);
+                    console.log(`[NodePanelService] Agent selected workflow: ${message.data.workflowName}`);
+                }
+                break;
+
+            case 'agent_execution_event':
+                if (message.data) {
+                    this.onAgentExecutionEventEmitter.fire(message.data);
+                }
+                break;
+
+            case 'agent_execution_complete':
+                if (message.data) {
+                    this.onAgentExecutionCompleteEmitter.fire(message.data);
+                    console.log(`[NodePanelService] Agent execution complete: ${message.data.status}`);
                 }
                 break;
 
@@ -433,7 +551,14 @@ export class NodePanelService implements FrontendApplicationContribution {
             } else if (rawType) {
                 existing.nodeType = rawType;
             }
-            if (entity.displayName) existing.displayName = entity.displayName;
+            if (entity.displayName) {
+                existing.displayName = entity.displayName;
+            }
+            if (entity.structuredCapabilities) existing.structuredCapabilities = entity.structuredCapabilities;
+            if (entity.extent) existing.extent = entity.extent;
+            if (entity.objectMeta) {
+                existing.objectMeta = { ...existing.objectMeta, ...entity.objectMeta };
+            }
             existing.online = true;
             existing.lastHeartbeat = entity.lastUpdated || Date.now();
         } else {
@@ -443,11 +568,14 @@ export class NodePanelService implements FrontendApplicationContribution {
                 online: true,
                 lastHeartbeat: entity.lastUpdated || Date.now(),
                 capabilities: entity.capabilities || [],
+                structuredCapabilities: entity.structuredCapabilities,
                 pose: entity.pose,
                 entityState: entity.state,
                 battery: entity.battery,
                 category: resolvedCategory,
                 displayName: entity.displayName || entityId,
+                extent: entity.extent,
+                objectMeta: entity.objectMeta,
             });
         }
         this.fireNodesChanged();
@@ -464,6 +592,15 @@ export class NodePanelService implements FrontendApplicationContribution {
             if (!obs.id || !obs.position) continue;
             const nodeId = obs.id;
             const existing = this.nodes.get(nodeId);
+            const objMeta = {
+                objectType: obs.type || 'obstacle',
+                extent: obs.extent || obs.size || undefined,
+                vertices: obs.vertices,
+                isStatic: obs.isStatic ?? true,
+                traversable: obs.traversable ?? false,
+                material: obs.material,
+                ueClass: obs.ueClass || obs.class,
+            };
             if (!existing) {
                 this.nodes.set(nodeId, {
                     nodeId,
@@ -471,12 +608,18 @@ export class NodePanelService implements FrontendApplicationContribution {
                     online: true,
                     lastHeartbeat: Date.now(),
                     capabilities: [],
+                    category: 'object',
+                    displayName: obs.name || nodeId,
                     pose: { x: obs.position.x, y: obs.position.y, z: obs.position.z },
+                    extent: obs.extent || obs.size || undefined,
+                    objectMeta: objMeta,
                 });
                 count++;
             } else {
                 existing.pose = { x: obs.position.x, y: obs.position.y, z: obs.position.z };
                 existing.online = true;
+                if (obs.extent || obs.size) existing.extent = obs.extent || obs.size;
+                existing.objectMeta = { ...existing.objectMeta, ...objMeta };
             }
         }
         if (count > 0) {
@@ -526,7 +669,7 @@ export class NodePanelService implements FrontendApplicationContribution {
     executePath(
         entityId: string,
         waypoints: { x: number; y: number; z: number }[],
-        options?: { mode?: number; speed?: number }
+        options?: { mode?: number; speed?: number; taskContextId?: string; estimatedSeconds?: number }
     ): void {
         if (this.ws && this.ws.readyState === WebSocket.OPEN) {
             this.ws.send(JSON.stringify({
@@ -538,6 +681,8 @@ export class NodePanelService implements FrontendApplicationContribution {
                     speed: options?.speed ?? 200.0,
                     replace: true,
                     tolerance: 50.0,
+                    taskContextId: options?.taskContextId,
+                    estimatedSeconds: options?.estimatedSeconds,
                 }
             }));
             console.log(`[NodePanelService] Execute path: ${entityId}, ${waypoints.length} waypoints`);
@@ -545,6 +690,37 @@ export class NodePanelService implements FrontendApplicationContribution {
             console.error(`[NodePanelService] Cannot execute path: WebSocket not open (state=${this.ws?.readyState})`);
         }
     }
+
+    getCurrentTaskContext(): TaskContext | undefined {
+        return this.currentTaskContext;
+    }
+
+    resetCurrentTask(): void {
+        this.currentTaskContext = undefined;
+        this.onTaskResetEmitter.fire();
+        console.log('[NodePanelService] Current task reset');
+    }
+
+    registerAgentWorkflow(wf: any): void {
+        if (this.ws && this.ws.readyState === WebSocket.OPEN) {
+            this.ws.send(JSON.stringify({
+                type: 'register_agent_workflow',
+                data: wf,
+            }));
+            console.log(`[NodePanelService] Register agent workflow: ${wf.name || wf.id}`);
+        }
+    }
+
+    publishWorkflowToCoze(wf: any): void {
+        if (this.ws && this.ws.readyState === WebSocket.OPEN) {
+            this.ws.send(JSON.stringify({
+                type: 'publish_workflow_coze',
+                data: wf,
+            }));
+            console.log(`[NodePanelService] Publish workflow to Coze: ${wf.name || wf.id}`);
+        }
+    }
+
 
     /**
      * 回溯同步到UE：将一组实体传送到指定位置
@@ -611,8 +787,22 @@ export class NodePanelService implements FrontendApplicationContribution {
     }
 
     /**
-     * 获取缓存的 Nav Mesh 数据
+     * 通用 WebSocket 消息发送
      */
+    sendMessage(message: { type: string; data: any }): void {
+        if (this.ws && this.ws.readyState === WebSocket.OPEN) {
+            this.ws.send(JSON.stringify(message));
+        }
+    }
+
+    getWorkflowCatalog(): any[] {
+        return this._workflowCatalog;
+    }
+
+    getOnlineNodes(): NodeInfo[] {
+        return Array.from(this.nodes.values()).filter(n => n.online);
+    }
+
     getNavMeshData(): any {
         return this.navMeshData;
     }
@@ -625,6 +815,7 @@ export class NodePanelService implements FrontendApplicationContribution {
         let changed = false;
 
         for (const node of this.nodes.values()) {
+            if (node.category === 'object') continue;
             if (node.online && (now - node.lastHeartbeat > this.heartbeatTimeout)) {
                 node.online = false;
                 changed = true;
@@ -664,5 +855,14 @@ export class NodePanelService implements FrontendApplicationContribution {
         this.onWorkflowInterruptEmitter.dispose();
         this.onHumanActionEmitter.dispose();
         this.onWorkflowCompleteEmitter.dispose();
+        this.onTaskContextEventEmitter.dispose();
+        this.onTaskResetEmitter.dispose();
+        this.onWorkflowDefinitionEmitter.dispose();
+        this.onPublishResultEmitter.dispose();
+        this.onWorkflowCatalogEmitter.dispose();
+        this.onAgentWorkflowSelectedEmitter.dispose();
+        this.onAgentExecutionEventEmitter.dispose();
+        this.onAgentExecutionCompleteEmitter.dispose();
+        this.onPendingPathPlanChangedEmitter.dispose();
     }
 }

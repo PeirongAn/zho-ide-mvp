@@ -1,14 +1,18 @@
 import { injectable, postConstruct } from '@theia/core/shared/inversify';
 import { ReactWidget } from '@theia/core/lib/browser/widgets/react-widget';
 import { Message } from '@theia/core/lib/browser/widgets/widget';
+import { ExtractableWidget } from '@theia/core/lib/browser/widgets';
 import * as React from 'react';
 import { BottomNormConstants } from '../common/protocol';
 
 @injectable()
-export class BottomNormWidget extends ReactWidget {
+export class BottomNormWidget extends ReactWidget implements ExtractableWidget {
     
     static readonly ID = BottomNormConstants.WIDGET_ID;
     static readonly LABEL = BottomNormConstants.WIDGET_LABEL;
+
+    isExtractable: boolean = true;
+    secondaryWindow: Window | undefined = undefined;
     
     private url: string = BottomNormConstants.DEFAULT_URL;
     

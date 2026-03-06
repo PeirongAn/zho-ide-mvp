@@ -2,6 +2,7 @@ import * as React from 'react';
 import { injectable, inject, postConstruct } from '@theia/core/shared/inversify';
 import { ReactWidget } from '@theia/core/lib/browser/widgets/react-widget';
 import { Message } from '@theia/core/lib/browser/widgets/widget';
+import { ExtractableWidget } from '@theia/core/lib/browser/widgets';
 import { NODE_PANEL_ID, NODE_PANEL_LABEL, NodeInfo, EntityMeta, EntityCategory, SwimLaneEntry, ApprovalStatus, nodeToEntityMeta, HistorySnapshot } from '../common/protocol';
 import { SwimLaneView } from './swimlane-view';
 import { TaskInputBar } from './task-input-bar';
@@ -10,9 +11,12 @@ import { NodePanelService } from './node-panel-service';
 import './style.css';
 
 @injectable()
-export class NodePanelWidget extends ReactWidget {
+export class NodePanelWidget extends ReactWidget implements ExtractableWidget {
     static readonly ID = NODE_PANEL_ID;
     static readonly LABEL = NODE_PANEL_LABEL;
+
+    isExtractable: boolean = true;
+    secondaryWindow: Window | undefined = undefined;
 
     @inject(NodePanelService)
     protected readonly nodePanelService: NodePanelService;
@@ -20,8 +24,6 @@ export class NodePanelWidget extends ReactWidget {
     protected nodes: NodeInfo[] = [];
     protected entries: SwimLaneEntry[] = [];
     protected pendingInputText = '';
-    protected lastPathPlanEntityId?: string;
-    protected lastPathPlanWaypoints?: { x: number; y: number; z: number }[];
 
     protected previousStates = new Map<string, string>();
     private entrySeq = 0;
@@ -64,6 +66,10 @@ export class NodePanelWidget extends ReactWidget {
 
         this.nodePanelService.onHumanAction(action => {
             this.handleHumanAction(action);
+        });
+
+        this.nodePanelService.onPendingPathPlanChanged(() => {
+            this.update();
         });
 
         this.refreshNodes();
@@ -118,9 +124,14 @@ export class NodePanelWidget extends ReactWidget {
 
         let description: string;
         switch (event.eventType) {
-            case 'waypoint_reached':
-                description = `${displayName} 到达路径点 ${event.data?.index ?? '?'}/${event.data?.total ?? '?'}`;
+            case 'waypoint_reached': {
+                const idx = event.waypointIndex ?? event.data?.index ?? '?';
+                const total = event.waypointTotal ?? event.data?.total ?? '?';
+                const coord = event.coordinate;
+                const coordStr = coord ? ` (${Number(coord.x).toFixed(0)}, ${Number(coord.y).toFixed(0)}, ${Number(coord.z).toFixed(0)})` : '';
+                description = `${displayName} 到达路径点 ${idx}/${total}${coordStr}`;
                 break;
+            }
             case 'path_complete':
                 description = `${displayName} 路径执行完成`;
                 break;
@@ -146,19 +157,25 @@ export class NodePanelWidget extends ReactWidget {
     };
 
     protected handlePathPlanResult = (result: any): void => {
+        const entityId = result.entityId || 'unknown';
+        const node = this.nodes.find(n => n.nodeId === entityId);
+        const category: EntityCategory = node?.category || 'machine';
+        const displayName = node?.displayName || entityId;
+
         if (result.status === 'success' && result.waypoints?.length >= 2) {
             const start = result.waypoints[0];
             const end = result.waypoints[result.waypoints.length - 1];
-            const entityId = result.entityId || this.lastPathPlanEntityId || 'unknown';
-            const node = this.nodes.find(n => n.nodeId === entityId);
-            const displayName = node?.displayName || entityId;
-            const desc = `${displayName} 从 (${start.x?.toFixed(0)}, ${start.y?.toFixed(0)}) 移动到 (${end.x?.toFixed(0)}, ${end.y?.toFixed(0)})，${result.waypoints.length} 个路径点`;
-            this.pendingInputText = desc;
-            this.lastPathPlanEntityId = entityId;
-            this.lastPathPlanWaypoints = result.waypoints;
+            const desc = `${displayName} 路径规划完成: (${start.x?.toFixed(0)}, ${start.y?.toFixed(0)}) → (${end.x?.toFixed(0)}, ${end.y?.toFixed(0)})，${result.waypoints.length} 个路径点`;
+            this.addSwimLaneEntry(entityId, category, desc, 'path_planning');
+
+            this.nodePanelService.setPendingPathPlan({
+                entityId,
+                displayName,
+                waypoints: result.waypoints,
+                taskContextId: result.taskContextId,
+            });
         } else {
-            this.pendingInputText = `路径规划${result.status === 'failed' ? '失败' : '结果'}: ${result.status}`;
-            this.lastPathPlanWaypoints = undefined;
+            this.addSwimLaneEntry(entityId, category, `路径规划${result.status === 'failed' ? '失败' : '结果'}: ${result.status}`, 'path_planning');
         }
         this.update();
     };
@@ -266,38 +283,66 @@ export class NodePanelWidget extends ReactWidget {
         this.update();
     };
 
-    protected handleConvert = (): void => {
+    protected handleSend = (): void => {
         const text = this.pendingInputText.trim();
         if (!text) return;
 
-        const entityId = this.lastPathPlanEntityId;
+        const entityId = this.getFocusedEntityId();
         const node = entityId ? this.nodes.find(n => n.nodeId === entityId) : undefined;
-        const category: EntityCategory = node?.category || 'machine';
+        const category: EntityCategory = node?.category || 'human';
 
-        console.log(`[NodePanel] Convert clicked: entityId=${entityId}, waypoints=${this.lastPathPlanWaypoints?.length}`);
-
-        if (entityId && this.lastPathPlanWaypoints && this.lastPathPlanWaypoints.length >= 2) {
-            this.nodePanelService.executePath(entityId, this.lastPathPlanWaypoints);
+        const parsed = this.tryParseWaypoint(text);
+        if (parsed) {
+            this.addSwimLaneEntry(entityId || 'operator', category, `路径点: (${parsed.x}, ${parsed.y}, ${parsed.z})`, 'manual_waypoint');
+            this.publishToZenoh(entityId, 'waypoint', { position: parsed });
         } else {
-            console.warn(`[NodePanel] Cannot execute: entityId=${entityId}, waypoints=${this.lastPathPlanWaypoints?.length}`);
+            this.addSwimLaneEntry(entityId || 'operator', category, text, 'manual');
+            this.publishToZenoh(entityId, 'metadata', { text });
         }
 
-        const entry: SwimLaneEntry = {
-            id: `entry-${Date.now()}-${this.entrySeq++}`,
-            entityId: entityId || 'unknown',
-            category,
-            timestamp: Date.now(),
-            description: text,
-            source: entityId ? 'path_planning' : 'manual',
-        };
-
-        this.entries = [...this.entries, entry];
         this.nodePanelService.historyStore.recordSnapshot(this.nodes);
         this.pendingInputText = '';
-        this.lastPathPlanEntityId = undefined;
-        this.lastPathPlanWaypoints = undefined;
         this.update();
     };
+
+    private getFocusedEntityId(): string | undefined {
+        return this.nodes.find(n => n.category === this.focusedEntityCategory)?.nodeId;
+    }
+
+    /**
+     * 将元数据/路径点通过 WebSocket→后端→Zenoh 发布
+     */
+    private publishToZenoh(entityId: string | undefined, dataType: string, payload: Record<string, unknown>): void {
+        this.nodePanelService.sendMessage({
+            type: 'publish_metadata',
+            data: {
+                entityId: entityId || 'operator',
+                dataType,
+                payload,
+                timestamp: Date.now(),
+            },
+        });
+    }
+
+    private tryParseWaypoint(text: string): { x: number; y: number; z: number } | null {
+        const parts = text.split(/[,，\s]+/).map(s => parseFloat(s.trim())).filter(n => !isNaN(n));
+        if (parts.length >= 3) {
+            return { x: parts[0], y: parts[1], z: parts[2] };
+        }
+        return null;
+    }
+
+    private addSwimLaneEntry(entityId: string, category: EntityCategory, description: string, source: SwimLaneEntry['source']): void {
+        const entry: SwimLaneEntry = {
+            id: `entry-${Date.now()}-${this.entrySeq++}`,
+            entityId,
+            category,
+            timestamp: Date.now(),
+            description,
+            source,
+        };
+        this.entries = [...this.entries, entry];
+    }
 
     protected handleFocusEntity = (entityId: string): void => {
         this.nodePanelService.focusEntity(entityId);
@@ -363,8 +408,9 @@ export class NodePanelWidget extends ReactWidget {
                 <TaskInputBar
                     pendingText={this.pendingInputText}
                     onTextChange={this.handleTextChange}
-                    onConvert={this.handleConvert}
+                    onSend={this.handleSend}
                     entityCategory={this.focusedEntityCategory}
+                    pendingPathPlan={this.nodePanelService.pendingPathPlan}
                 />
             </div>
         );

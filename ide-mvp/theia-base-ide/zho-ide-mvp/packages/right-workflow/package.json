@@ -13,7 +13,9 @@
     "src"
   ],
   "dependencies": {
+    "@dagrejs/dagre": "^1.1.4",
     "@theia/core": "1.67.0",
+    "@xyflow/react": "^12.10.1",
     "react": "^18.2.0",
     "zho-core": "0.1.0",
     "zho-node-panel": "0.1.0"
@@ -25,8 +27,9 @@
   },
   "scripts": {
     "clean": "rimraf lib *.tsbuildinfo",
-    "build": "tsc -b && yarn copy:css",
+    "build": "tsc -b && yarn copy:css && yarn copy:designer-css",
     "copy:css": "xcopy /Y src\\browser\\*.css lib\\browser\\ 2>nul || copy /Y src\\browser\\*.css lib\\browser\\",
+    "copy:designer-css": "xcopy /Y src\\browser\\designer\\*.css lib\\browser\\designer\\ 2>nul || (mkdir lib\\browser\\designer 2>nul & copy /Y src\\browser\\designer\\*.css lib\\browser\\designer\\)",
     "watch": "tsc -w"
   },
   "theiaExtensions": [

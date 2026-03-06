@@ -15,6 +15,8 @@ export interface CozeConfig {
     planWorkflowId: string;
     perfWorkflowId: string;
     pathPlanningWorkflowId: string;
+    approvalDecisionWorkflowId: string;
+    agentLlmWorkflowId: string;
 }
 
 export const DEFAULT_COZE_CONFIG: CozeConfig = {
@@ -25,6 +27,8 @@ export const DEFAULT_COZE_CONFIG: CozeConfig = {
     planWorkflowId: '',
     perfWorkflowId: '',
     pathPlanningWorkflowId: '',
+    approvalDecisionWorkflowId: '',
+    agentLlmWorkflowId: '',
 };
 
 // ===== 路径规划接口 =====

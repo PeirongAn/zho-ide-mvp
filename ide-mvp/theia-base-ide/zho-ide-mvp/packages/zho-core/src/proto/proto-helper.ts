@@ -99,6 +99,7 @@ export async function getProtoHelper(): Promise<ProtoHelper> {
  * 消息类型常量
  */
 export const MessageTypes = {
+    // 基础通信
     HEARTBEAT: 'zho.Heartbeat',
     NODE_STATUS: 'zho.NodeStatus',
     UI_NOTIFY: 'zho.UINotify',
@@ -110,4 +111,44 @@ export const MessageTypes = {
     TASK_EXECUTE_REQUEST: 'zho.TaskExecuteRequest',
     TASK_EXECUTE_RESPONSE: 'zho.TaskExecuteResponse',
     LOG_MESSAGE: 'zho.LogMessage',
+
+    // Plan Mode
+    GEO_POINT: 'zho.GeoPoint',
+    ENTITY_REF: 'zho.EntityRef',
+    MISSION_GOAL: 'zho.MissionGoal',
+    ENTITY_CONTEXT: 'zho.EntityContext',
+    ATOMIC_ACTION: 'zho.AtomicAction',
+    PROPOSED_PLAN: 'zho.ProposedPlan',
+    PLAN_DECISION: 'zho.PlanDecision',
+    ACTION_SIGNAL: 'zho.ActionSignal',
+    FEEDBACK_REPORT: 'zho.FeedbackReport',
+    REPLAN_REQUEST: 'zho.ReplanRequest',
+
+    // Agent 编排
+    AGENT_REQUEST: 'zho.AgentRequest',
+    AGENT_EVENT: 'zho.AgentEvent',
+
+    // 人机物实体 (ZEP)
+    ENTITY_PROFILE: 'zho.EntityProfile',
+    ENTITY_REGISTRATION: 'zho.EntityRegistration',
+    ENTITY_STATE_UPDATE: 'zho.EntityStateUpdate',
+    ENTITY_EVENT: 'zho.EntityEvent',
+    TELEPORT_COMMAND: 'zho.TeleportCommand',
+
+    // 任务上下文
+    TASK_CONTEXT: 'zho.TaskContextProto',
+    TASK_CONTEXT_EVENT: 'zho.TaskContextEvent',
+    TASK_DECISION_RECORD: 'zho.TaskDecisionRecord',
+    ALLOCATION_RECORD: 'zho.AllocationRecord',
+
+    // 工作流执行
+    WORKFLOW_NODE_EVENT: 'zho.WorkflowNodeEvent',
+    WORKFLOW_INTERRUPT: 'zho.WorkflowInterrupt',
+    WORKFLOW_COMPLETE_EVENT: 'zho.WorkflowCompleteEvent',
+
+    // 绩效与分配
+    ALLOCATION_DECISION: 'zho.AllocationDecision',
+    ALLOCATION_FEEDBACK: 'zho.AllocationFeedback',
+    PERFORMANCE_METRICS: 'zho.PerformanceMetrics',
+    AUTOMATION_EVENT: 'zho.AutomationEvent',
 } as const;

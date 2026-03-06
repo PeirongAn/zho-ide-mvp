@@ -6,14 +6,18 @@ import * as React from 'react';
 import { injectable, postConstruct } from '@theia/core/shared/inversify';
 import { ReactWidget } from '@theia/core/lib/browser/widgets/react-widget';
 import { Message } from '@theia/core/lib/browser/widgets/widget';
+import { ExtractableWidget } from '@theia/core/lib/browser/widgets';
 import { AIServiceConfig, DEFAULT_AI_CONFIG } from '../common/protocol';
 
 import './style.css';
 
 @injectable()
-export class AIConfigWidget extends ReactWidget {
+export class AIConfigWidget extends ReactWidget implements ExtractableWidget {
     static readonly ID = 'zho-ai-config';
     static readonly LABEL = 'AI Configuration';
+
+    isExtractable: boolean = true;
+    secondaryWindow: Window | undefined = undefined;
 
     protected config: AIServiceConfig = { ...DEFAULT_AI_CONFIG };
     protected connectionStatus: 'unknown' | 'checking' | 'connected' | 'disconnected' = 'unknown';

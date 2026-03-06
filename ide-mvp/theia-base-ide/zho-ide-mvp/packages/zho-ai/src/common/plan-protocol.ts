@@ -2,6 +2,10 @@
  * Plan Mode Protocol - 模块 3 数据类型定义
  */
 
+import { EntityState, EntityConstraints } from 'zho-core/lib/context/entity-snapshot';
+
+export { EntityState, EntityConstraints };
+
 // =============================================
 // 共享基础类型
 // =============================================
@@ -39,8 +43,6 @@ export interface MissionGoal {
 // B. 上下文索引器 (Context Indexer)
 // =============================================
 
-export type EntityState = 'IDLE' | 'WORKING' | 'ERROR' | 'CHARGING';
-
 export interface EntityContext {
     entityId: string;
     entityType: string;
@@ -52,13 +54,6 @@ export interface EntityContext {
     constraints: EntityConstraints;
     sensorStatus: Record<string, 'OK' | 'WARN' | 'FAIL'>;
     lastUpdated: number;
-}
-
-export interface EntityConstraints {
-    maxSpeed: number;
-    maxPayload: number;
-    maxRange: number;             // 基于电量计算的剩余活动范围
-    maxClimb: number;
 }
 
 // =============================================

@@ -16,6 +16,12 @@ export * from './scheduler';
 // WebSocket
 export * from './websocket';
 
+// Context (Entity Snapshot / Context Indexer)
+export * from './context';
+
+// Common (Task Context types)
+export * from './common/task-context';
+
 // Backend Module (for Node.js/Theia backend)
 export * from './node/zho-core-backend-service';
 

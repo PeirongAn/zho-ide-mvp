@@ -3,6 +3,10 @@
  * ZEP (Zenoh Entity Protocol) 标准消息格式
  */
 
+import { EntityCapability } from 'zho-core/lib/common/task-context';
+
+export { EntityCapability };
+
 export const ZHO_NODE_PANEL_ID = 'zho-node-panel';
 export const ZHO_NODE_PANEL_LABEL = '人机物描述';
 
@@ -59,17 +63,46 @@ export interface ZepTeleportCommand {
 
 // ===== 节点/实体数据结构 =====
 
+/** @deprecated Use EntityCapability from zho-core instead */
+export type EntityCapabilityInfo = EntityCapability;
+
+/**
+ * "物"类实体的结构化元数据，来源于 UE NavMesh / 场景上报
+ */
+export interface ObjectMeta {
+    /** 物体子类型，如 building / wall / tree / rock / vehicle_wreck */
+    objectType?: string;
+    /** 碰撞/包围盒半径 (x=halfWidth, y=halfDepth, z=halfHeight) */
+    extent?: { x: number; y: number; z: number };
+    /** 2D 多边形轮廓顶点 (用于辅助地图非矩形障碍物的绘制) */
+    vertices?: number[][];
+    /** 是否为静态障碍物（不可移动） */
+    isStatic?: boolean;
+    /** 是否可通行（false=完全阻挡, true=可穿越但有减速） */
+    traversable?: boolean;
+    /** 材质/表面类型，如 concrete / grass / metal */
+    material?: string;
+    /** UE 中的原始 Actor Class 名称 */
+    ueClass?: string;
+    /** 自定义扩展属性 */
+    properties?: Record<string, unknown>;
+}
+
 export interface NodeInfo {
     nodeId: string;
     nodeType: string;
     online: boolean;
     lastHeartbeat: number;
     capabilities?: string[];
+    structuredCapabilities?: EntityCapabilityInfo[];
     pose?: { x: number; y: number; z: number; yaw?: number };
     entityState?: string;
     battery?: number;
     category?: EntityCategory;
     displayName?: string;
+    extent?: { x: number; y: number; z: number };
+    /** "物"类实体的结构化元数据 */
+    objectMeta?: ObjectMeta;
 }
 
 export type EntityCategory = 'human' | 'machine' | 'object';
@@ -80,6 +113,9 @@ export interface EntityMeta {
     category: EntityCategory;
     position?: { x: number; y: number; z: number };
     state?: string;
+    capabilities?: EntityCapabilityInfo[];
+    /** "物"类实体的结构化元数据 */
+    objectMeta?: ObjectMeta;
 }
 
 export type ApprovalStatus = 'pending' | 'approved' | 'rejected' | 'auto_approved';
@@ -90,7 +126,7 @@ export interface SwimLaneEntry {
     category: EntityCategory;
     timestamp: number;
     description: string;
-    source: 'system' | 'path_planning' | 'manual' | 'event' | 'workflow';
+    source: 'system' | 'path_planning' | 'path_execute' | 'manual' | 'manual_waypoint' | 'event' | 'workflow';
     eventType?: string;
     approvalStatus?: ApprovalStatus;
     workflowExecutionId?: string;
@@ -166,13 +202,22 @@ export function nodeToEntityMeta(node: NodeInfo): EntityMeta | null {
     if (isSystemNode(node.nodeType)) return null;
     const category = toEntityCategory(node.category) || toEntityCategory(node.nodeType) || 'object';
     const displayName = node.displayName || node.nodeId;
-    return {
+    const meta: EntityMeta = {
         id: node.nodeId,
         name: displayName,
         category,
         position: node.pose ? { x: node.pose.x, y: node.pose.y, z: node.pose.z } : undefined,
         state: node.entityState,
     };
+    if (category === 'object' && node.objectMeta) {
+        meta.objectMeta = node.objectMeta;
+    } else if (category === 'object') {
+        meta.objectMeta = {
+            objectType: node.nodeType !== 'object' ? node.nodeType : undefined,
+            extent: node.extent,
+        };
+    }
+    return meta;
 }
 
 export const CATEGORY_LABELS: Record<EntityCategory, string> = {

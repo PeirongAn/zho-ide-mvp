@@ -1,0 +1,108 @@
+syntax = "proto3";
+package zho;
+
+import "sub/common.proto";
+
+// =============================================
+// 人的描述 — 操作员 / 指挥员 / NPC
+// 涵盖：人类实体画像、决策行为、人工介入
+// =============================================
+
+// 人类实体画像
+message HumanProfile {
+    string entity_id = 1;
+    string display_name = 2;
+
+    // 角色分类
+    enum HumanRole {
+        ROLE_OPERATOR = 0;     // 操作员：直接操控机器
+        ROLE_COMMANDER = 1;    // 指挥员：下达任务、审批计划
+        ROLE_OBSERVER = 2;     // 观察员：仅监控
+        ROLE_NPC = 3;          // NPC：仿真中的虚拟人员
+    }
+    HumanRole role = 3;
+
+    // 技能等级（影响人机分配策略）
+    enum SkillLevel {
+        SKILL_NOVICE = 0;
+        SKILL_INTERMEDIATE = 1;
+        SKILL_EXPERT = 2;
+    }
+    SkillLevel skill_level = 4;
+
+    // 当前认知负载（0.0 ~ 1.0，越高越不宜分配新任务）
+    float cognitive_load = 5;
+
+    // 负责的实体 ID 列表
+    repeated string supervised_entities = 6;
+
+    map<string, string> properties = 7;
+}
+
+// Zenoh: zho/entity/registry — 人类实体注册
+message HumanRegistration {
+    string entity_id = 1;
+    string display_name = 2;
+    HumanProfile.HumanRole role = 3;
+    enum RegistrationAction {
+        REG_REGISTER = 0;
+        REG_UNREGISTER = 1;
+    }
+    RegistrationAction action = 4;
+    map<string, string> metadata = 5;
+}
+
+// Zenoh: zho/entity/{id}/state — 人类实体状态
+message HumanStateUpdate {
+    string entity_id = 1;
+    GeoPoint pose = 2;
+    float yaw = 3;
+    EntityLifecycleState state = 4;
+    float cognitive_load = 5;
+    int64 timestamp = 6;
+}
+
+// =============================================
+// 人类决策与介入
+// =============================================
+
+// 计划审批决策（Decision Gate 中人工操作）
+enum DecisionType {
+    DECISION_APPROVE = 0;
+    DECISION_MODIFY = 1;
+    DECISION_REJECT = 2;
+}
+
+message PlanDecision {
+    string plan_id = 1;
+    DecisionType decision = 2;
+    string operator = 3;               // 操作员 ID
+    map<string, string> modified_params = 4;
+    string reason = 5;
+    int64 timestamp = 6;
+}
+
+// 任务审批决策记录
+message TaskDecisionRecord {
+    enum TaskDecisionType {
+        TD_APPROVE = 0;
+        TD_MODIFY = 1;
+        TD_REJECT = 2;
+    }
+    TaskDecisionType decision = 1;
+    enum DecisionMaker {
+        DM_HUMAN = 0;
+        DM_AUTO = 1;
+    }
+    DecisionMaker decided_by = 2;
+    int64 decided_at = 3;
+    int64 latency_ms = 4;          // 人类决策延迟
+    string reason = 5;
+}
+
+// 人工介入记录
+message InterventionRecord {
+    string action = 1;             // "pause", "modify_param", "override"
+    int64 timestamp = 2;
+    int64 latency_ms = 3;          // 从通知到操作的延迟
+}

@@ -42,7 +42,7 @@ export const StepTracker: React.FC<StepTrackerProps> = ({
                     {Array.from({ length: totalSteps }, (_, i) => {
                         const stepNum = i + 1;
                         const status = stepNum < currentStep ? 'done'
-                            : stepNum === currentStep ? 'active'
+                            : stepNum === currentStep ? (currentStep >= totalSteps ? 'done' : 'active')
                             : 'pending';
                         return (
                             <div key={i} className={`perf-step-dot ${status}`} title={stepLabels?.[i] || `Step ${stepNum}`}>

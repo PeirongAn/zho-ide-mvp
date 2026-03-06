@@ -1,0 +1,90 @@
+syntax = "proto3";
+package zho;
+
+// =============================================
+// 共享基础类型
+// 被 human / machine / object / task 共同引用
+// =============================================
+
+// 三维坐标
+message GeoPoint {
+    double x = 1;
+    double y = 2;
+    double z = 3;
+}
+
+// 人·机·物三元分类
+enum EntityCategory {
+    ENTITY_HUMAN = 0;     // 操作员、指挥员、NPC
+    ENTITY_MACHINE = 1;   // 无人机(UAV)、无人车(UGV)、机器人
+    ENTITY_OBJECT = 2;    // 场景道具、障碍物、补给点
+}
+
+// 实体生命周期状态
+enum EntityLifecycleState {
+    ELS_IDLE = 0;
+    ELS_MOVING = 1;
+    ELS_WORKING = 2;
+    ELS_STUCK = 3;
+    ELS_ERROR = 4;
+    ELS_CHARGING = 5;
+    ELS_DEAD = 6;
+    ELS_DESTROYED = 7;
+    ELS_DISCONNECTED = 8;
+}
+
+// 实体引用（轻量指针，用于任务/计划中引用实体）
+message EntityRef {
+    string id = 1;      // "dog-A", "uav-001"
+    string type = 2;    // "robot", "uav", "human", "object"
+}
+
+// =============================================
+// 基础设施消息（心跳、节点、日志）
+// =============================================
+
+message Heartbeat {
+    string node_id = 1;
+    int64 timestamp = 2;
+}
+
+message NodeStatus {
+    string node_id = 1;
+    string node_type = 2;
+    bool online = 3;
+    int64 last_heartbeat = 4;
+    repeated string capabilities = 5;
+}
+
+message UINotify {
+    string msg = 1;
+    int32 level = 2;  // 0=info, 1=warning, 2=error
+    int64 timestamp = 3;
+}
+
+message RegisterRequest {
+    string node_id = 1;
+    string node_type = 2;
+    repeated string capabilities = 3;
+}
+
+message RegisterResponse {
+    bool success = 1;
+    string message = 2;
+}
+
+message NodeListRequest {
+    string filter = 1;
+}
+
+message NodeListResponse {
+    repeated NodeStatus nodes = 1;
+}
+
+message LogMessage {
+    string node_id = 1;
+    int32 level = 2;  // 0=debug, 1=info, 2=warn, 3=error
+    string message = 3;
+    int64 timestamp = 4;
+    string source = 5;
+}

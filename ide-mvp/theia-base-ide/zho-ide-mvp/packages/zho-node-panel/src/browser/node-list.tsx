@@ -73,7 +73,7 @@ export const NodeItem: React.FC<NodeItemProps> = ({ node, selected, planningActi
             <div className="node-item-header">
                 <span className="status-dot" title={node.online ? '在线' : '离线'} />
                 <span className={`node-icon codicon ${iconClass}`} />
-                <span className="node-name" title={node.nodeId}>{node.nodeId}</span>
+                <span className="node-name" title={node.nodeId}>{node.displayName || node.nodeId}</span>
                 <span className="node-type">{typeLabel}</span>
                 {stateInfo && (
                     <span className={`node-state ${stateInfo.className}`}>{stateInfo.text}</span>
@@ -113,6 +113,22 @@ export const NodeItem: React.FC<NodeItemProps> = ({ node, selected, planningActi
                             <span className="codicon codicon-compass" />
                         </button>
                     )}
+                </div>
+            )}
+            {node.objectMeta && (
+                <div className="node-detail node-object-meta">
+                    {node.objectMeta.objectType && node.objectMeta.objectType !== 'object' && (
+                        <span className="node-obj-type">{node.objectMeta.objectType}</span>
+                    )}
+                    {node.objectMeta.extent && (
+                        <span className="node-obj-dim">
+                            {node.objectMeta.extent.x.toFixed(0)}×{node.objectMeta.extent.y.toFixed(0)}×{node.objectMeta.extent.z.toFixed(0)}
+                        </span>
+                    )}
+                    {node.objectMeta.material && (
+                        <span className="node-obj-mat">{node.objectMeta.material}</span>
+                    )}
+                    {node.objectMeta.isStatic && <span className="node-obj-flag">静态</span>}
                 </div>
             )}
             {!hasPose && !node.online && (

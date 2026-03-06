@@ -2,6 +2,7 @@ import * as React from 'react';
 import { injectable, inject, postConstruct } from '@theia/core/shared/inversify';
 import { ReactWidget } from '@theia/core/lib/browser/widgets/react-widget';
 import { Message } from '@theia/core/lib/browser/widgets/widget';
+import { ExtractableWidget } from '@theia/core/lib/browser/widgets';
 import { MINIMAP_ID, MINIMAP_LABEL, NodeInfo, HistorySnapshot } from '../common/protocol';
 import { Minimap, PathWaypoint, EntityTrail } from './minimap';
 import { NodePanelService } from './node-panel-service';
@@ -9,9 +10,12 @@ import { NodePanelService } from './node-panel-service';
 import './style.css';
 
 @injectable()
-export class MinimapWidget extends ReactWidget {
+export class MinimapWidget extends ReactWidget implements ExtractableWidget {
     static readonly ID = MINIMAP_ID;
     static readonly LABEL = MINIMAP_LABEL;
+
+    isExtractable: boolean = true;
+    secondaryWindow: Window | undefined = undefined;
 
     @inject(NodePanelService)
     protected readonly nodePanelService: NodePanelService;

@@ -232,6 +232,46 @@
     font-size: 10px;
 }
 
+.entity-card-tag {
+    font-size: 9px;
+    padding: 1px 4px;
+    border-radius: 3px;
+    background: rgba(66, 165, 245, 0.15);
+    color: #64b5f6;
+}
+
+.entity-card-object-meta {
+    display: flex;
+    gap: 6px;
+    padding-left: 18px;
+    margin-top: 2px;
+    font-size: 10px;
+    color: var(--theia-descriptionForeground);
+    flex-wrap: wrap;
+}
+
+.entity-card-dim {
+    font-family: var(--theia-editor-font-family, monospace);
+    color: #90a4ae;
+}
+
+.entity-card-mat {
+    color: #a1887f;
+}
+
+.entity-card-flag {
+    font-size: 9px;
+    padding: 0 3px;
+    border-radius: 2px;
+    background: rgba(158, 158, 158, 0.15);
+    color: #9e9e9e;
+}
+
+.entity-card-flag.traversable {
+    background: rgba(76, 175, 80, 0.12);
+    color: #81c784;
+}
+
 /* ===== 回溯模式指示条 ===== */
 .rewind-banner {
     display: flex;
@@ -460,6 +500,63 @@
     cursor: default;
 }
 
+.task-input-bar-container {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+}
+
+/* ===== 待确认路径横幅 ===== */
+.pending-path-banner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 6px 10px;
+    background-color: rgba(33, 150, 243, 0.12);
+    border: 1px solid rgba(33, 150, 243, 0.35);
+    border-radius: 4px;
+    margin: 4px 8px;
+    animation: pending-path-pulse 2s ease-in-out infinite;
+}
+
+@keyframes pending-path-pulse {
+    0%, 100% { border-color: rgba(33, 150, 243, 0.35); }
+    50% { border-color: rgba(33, 150, 243, 0.7); }
+}
+
+.pending-path-info {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 11px;
+    color: var(--theia-foreground);
+    min-width: 0;
+}
+
+.pending-path-info .codicon {
+    color: #42a5f5;
+    flex-shrink: 0;
+}
+
+.pending-path-text {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.pending-path-hint {
+    font-size: 10px;
+    color: var(--theia-descriptionForeground);
+    opacity: 0.7;
+    white-space: nowrap;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    gap: 3px;
+    white-space: nowrap;
+}
+
 /* ===== Minimap 独立窗口 ===== */
 .minimap-widget {
     display: flex;
@@ -579,4 +676,34 @@
 
 .minimap-sync-btn:hover {
     background: rgba(255, 152, 0, 0.3);
+}
+
+/* ===== 物体元数据 (node-list 内) ===== */
+.node-object-meta {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+    font-size: 10px;
+    padding-left: 4px;
+}
+
+.node-obj-type {
+    color: #64b5f6;
+}
+
+.node-obj-dim {
+    font-family: var(--theia-editor-font-family, monospace);
+    color: #90a4ae;
+}
+
+.node-obj-mat {
+    color: #a1887f;
+}
+
+.node-obj-flag {
+    font-size: 9px;
+    padding: 0 3px;
+    border-radius: 2px;
+    background: rgba(158, 158, 158, 0.15);
+    color: #9e9e9e;
 }

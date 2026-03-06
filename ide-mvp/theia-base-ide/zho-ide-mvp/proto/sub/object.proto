@@ -1,0 +1,119 @@
+syntax = "proto3";
+package zho;
+
+import "sub/common.proto";
+
+// =============================================
+// 物的描述 — 场景物体 / 障碍物 / 设施
+// 涵盖：物体元数据、几何描述、NavMesh 障碍物、场景注册
+// =============================================
+
+// 物体结构化元数据（对应 TS 中的 ObjectMeta 接口）
+message ObjectMeta {
+    // 物体子类型: building, wall, tree, rock, vehicle_wreck, sensor, supply_point
+    string object_type = 1;
+
+    // 碰撞/包围盒半径 (half-extent: x=halfWidth, y=halfDepth, z=halfHeight)
+    GeoPoint extent = 2;
+
+    // 2D 多边形轮廓顶点（用于辅助地图非矩形障碍物的绘制）
+    repeated Vertex2D vertices = 3;
+
+    // 是否为静态障碍物（不可移动）
+    bool is_static = 4;
+
+    // 是否可通行（false=完全阻挡, true=可穿越但有减速）
+    bool traversable = 5;
+
+    // 材质/表面类型: concrete, grass, metal, wood, water
+    string material = 6;
+
+    // UE 中的原始 Actor Class 名称
+    string ue_class = 7;
+
+    // 自定义扩展属性
+    map<string, string> properties = 8;
+}
+
+// 2D 顶点（用于多边形轮廓）
+message Vertex2D {
+    double x = 1;
+    double y = 2;
+}
+
+// 物体实体画像（完整描述一个场景物体的身份和属性）
+message ObjectProfile {
+    string entity_id = 1;
+    string display_name = 2;
+    ObjectMeta meta = 3;
+    GeoPoint position = 4;
+}
+
+// =============================================
+// 物体注册与状态
+// =============================================
+
+// Zenoh: zho/entity/registry — 物体实体注册
+message ObjectRegistration {
+    string entity_id = 1;
+    string display_name = 2;
+    enum RegistrationAction {
+        REG_REGISTER = 0;
+        REG_UNREGISTER = 1;
+    }
+    RegistrationAction action = 3;
+    ObjectMeta meta = 4;
+    GeoPoint position = 5;
+}
+
+// Zenoh: zho/entity/{id}/state — 物体状态（低频，仅动态物体需要）
+message ObjectStateUpdate {
+    string entity_id = 1;
+    GeoPoint pose = 2;
+    EntityLifecycleState state = 3;    // 对物体: IDLE=正常, DESTROYED=被摧毁
+    int64 timestamp = 4;
+}
+
+// =============================================
+// NavMesh 场景数据 (UE5 → Core)
+// =============================================
+
+// Zenoh: zho/scene/navmesh — 导航网格（一次性上报）
+message NavMeshData {
+    // 世界坐标边界
+    message Bounds {
+        double min_x = 1;
+        double min_y = 2;
+        double max_x = 3;
+        double max_y = 4;
+    }
+    Bounds bounds = 1;
+
+    // 网格顶点 [x, y]
+    repeated Vertex2D vertices = 2;
+
+    // 三角形索引 [v0, v1, v2]
+    message Triangle {
+        int32 v0 = 1;
+        int32 v1 = 2;
+        int32 v2 = 3;
+    }
+    repeated Triangle triangles = 3;
+
+    // 障碍物列表
+    repeated NavMeshObstacle obstacles = 4;
+}
+
+// NavMesh 中的障碍物定义
+message NavMeshObstacle {
+    string id = 1;
+    string name = 2;
+    string type = 3;               // "building", "wall", "rock"
+    GeoPoint position = 4;
+    GeoPoint extent = 5;           // half-extent (若为矩形)
+    repeated Vertex2D vertices = 6; // 多边形轮廓顶点 (若为非矩形)
+    string ue_class = 7;
+    string material = 8;
+    bool is_static = 9;
+    bool traversable = 10;
+}

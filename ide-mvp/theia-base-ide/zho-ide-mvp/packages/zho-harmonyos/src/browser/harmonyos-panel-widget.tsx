@@ -6,6 +6,7 @@ import * as React from 'react';
 import { injectable, postConstruct } from '@theia/core/shared/inversify';
 import { ReactWidget } from '@theia/core/lib/browser/widgets/react-widget';
 import { Message } from '@theia/core/lib/browser/widgets/widget';
+import { ExtractableWidget } from '@theia/core/lib/browser/widgets';
 import { HARMONYOS_PANEL_ID, HARMONYOS_PANEL_LABEL, DeviceInfo } from '../common/protocol';
 
 import './style.css';
@@ -17,9 +18,12 @@ interface BuildLog {
 }
 
 @injectable()
-export class HarmonyOSPanelWidget extends ReactWidget {
+export class HarmonyOSPanelWidget extends ReactWidget implements ExtractableWidget {
     static readonly ID = HARMONYOS_PANEL_ID;
     static readonly LABEL = HARMONYOS_PANEL_LABEL;
+
+    isExtractable: boolean = true;
+    secondaryWindow: Window | undefined = undefined;
 
     protected devices: DeviceInfo[] = [];
     protected logs: BuildLog[] = [];

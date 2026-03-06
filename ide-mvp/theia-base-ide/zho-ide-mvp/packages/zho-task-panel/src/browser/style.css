@@ -285,3 +285,348 @@
     flex: 1;
     overflow-y: auto;
 }
+
+/* ===== Agent 推理过程样式 ===== */
+
+.agent-state-thinking { color: #42a5f5; }
+.agent-state-executing { color: #66bb6a; }
+.agent-state-waiting { color: #ffb300; }
+.agent-state-completed { color: #4caf50; }
+.agent-state-failed { color: #ef5350; }
+
+.agent-reasoning {
+    border-bottom: 1px solid var(--theia-panel-border);
+    background-color: var(--theia-sideBar-background);
+}
+
+.agent-reasoning-toggle {
+    padding: 6px 10px;
+    cursor: pointer;
+    font-size: 12px;
+    color: var(--theia-descriptionForeground);
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    user-select: none;
+}
+
+.agent-reasoning-toggle:hover {
+    color: var(--theia-foreground);
+    background-color: var(--theia-list-hoverBackground);
+}
+
+.agent-reasoning-steps {
+    padding: 4px 10px 8px;
+}
+
+.agent-step {
+    display: flex;
+    align-items: flex-start;
+    gap: 6px;
+    padding: 3px 0;
+    font-size: 12px;
+    color: var(--theia-descriptionForeground);
+}
+
+.agent-step-icon {
+    flex-shrink: 0;
+    width: 16px;
+    text-align: center;
+}
+
+.agent-step-text {
+    flex: 1;
+    word-break: break-word;
+}
+
+.agent-step-thinking { color: #42a5f5; }
+.agent-step-workflow_selected { color: #66bb6a; }
+.agent-step-workflow_generated { color: #7c4dff; }
+.agent-step-node_started { color: var(--theia-foreground); }
+.agent-step-node_completed { color: #4caf50; }
+.agent-step-approval_needed { color: #ffb300; }
+.agent-step-completed { color: #4caf50; }
+.agent-step-failed { color: #ef5350; }
+
+/* ===== 工作流选择器 ===== */
+
+.wf-selector {
+    border-top: 1px solid var(--theia-panel-border);
+    background-color: var(--theia-sideBar-background);
+    flex-shrink: 0;
+}
+
+.wf-selector-header {
+    padding: 6px 10px;
+    cursor: pointer;
+    font-size: 12px;
+    color: var(--theia-descriptionForeground);
+    display: flex;
+    align-items: center;
+    user-select: none;
+}
+
+.wf-selector-header:hover {
+    color: var(--theia-foreground);
+    background-color: var(--theia-list-hoverBackground);
+}
+
+.wf-selector-list {
+    max-height: 180px;
+    overflow-y: auto;
+    border-top: 1px solid var(--theia-panel-border);
+}
+
+.wf-selector-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 5px 10px;
+    border-bottom: 1px solid var(--theia-panel-border);
+    gap: 6px;
+}
+
+.wf-selector-item:last-child {
+    border-bottom: none;
+}
+
+.wf-selector-item-info {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    flex: 1;
+}
+
+.wf-selector-name {
+    font-size: 12px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.wf-selector-category {
+    font-size: 9px;
+    padding: 1px 5px;
+    border-radius: 3px;
+    background-color: rgba(66, 165, 245, 0.15);
+    color: #42a5f5;
+    flex-shrink: 0;
+}
+
+.wf-run-btn {
+    border: none;
+    border-radius: 3px;
+    padding: 3px 8px;
+    font-size: 11px;
+    cursor: pointer;
+    background-color: var(--theia-button-background);
+    color: var(--theia-button-foreground);
+    display: flex;
+    align-items: center;
+    gap: 3px;
+    white-space: nowrap;
+    flex-shrink: 0;
+}
+
+.wf-run-btn:hover:not(:disabled) {
+    background-color: var(--theia-button-hoverBackground);
+}
+
+.wf-run-btn:disabled {
+    opacity: 0.4;
+    cursor: default;
+}
+
+.wf-entity-select {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    flex-shrink: 0;
+}
+
+.wf-entity-dropdown {
+    font-size: 11px;
+    padding: 2px 4px;
+    border: 1px solid var(--theia-input-border);
+    border-radius: 3px;
+    background-color: var(--theia-input-background);
+    color: var(--theia-input-foreground);
+    max-width: 140px;
+}
+
+.wf-entity-cancel {
+    border: none;
+    background: transparent;
+    color: var(--theia-descriptionForeground);
+    cursor: pointer;
+    padding: 2px;
+}
+
+.wf-entity-cancel:hover {
+    color: var(--theia-foreground);
+}
+
+.wf-selector-empty {
+    padding: 12px 10px;
+    text-align: center;
+    font-size: 11px;
+    color: var(--theia-descriptionForeground);
+    font-style: italic;
+}
+
+/* ===== Agent Meta Workflow ===== */
+.agent-meta-workflow {
+    padding: 8px 10px;
+    border-bottom: 1px solid var(--theia-panel-border);
+    background: rgba(124, 77, 255, 0.03);
+}
+.agent-meta-header {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    font-weight: 500;
+    margin-bottom: 6px;
+}
+.agent-meta-header .codicon {
+    color: #7c4dff;
+}
+.agent-zenoh-badge {
+    font-size: 10px;
+    padding: 1px 5px;
+    border-radius: 3px;
+    background: rgba(76, 175, 80, 0.15);
+    color: #66bb6a;
+}
+.agent-catalog-count {
+    margin-left: auto;
+    font-size: 10px;
+    opacity: 0.6;
+}
+.agent-meta-pipeline {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    flex-wrap: wrap;
+    padding: 4px 0;
+}
+.agent-meta-step {
+    display: flex;
+    align-items: center;
+    gap: 3px;
+    padding: 2px 6px;
+    border-radius: 3px;
+    font-size: 11px;
+    background: rgba(255,255,255,0.04);
+    transition: all 0.3s;
+}
+.agent-meta-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: #555;
+    transition: all 0.3s;
+}
+.agent-meta-step-active .agent-meta-dot {
+    background: #7c4dff;
+    box-shadow: 0 0 6px rgba(124, 77, 255, 0.5);
+    animation: meta-pulse 1s ease-in-out infinite;
+}
+.agent-meta-step-done .agent-meta-dot {
+    background: #4caf50;
+}
+.agent-meta-step-active {
+    background: rgba(124, 77, 255, 0.1);
+    color: #b39ddb;
+}
+.agent-meta-step-done {
+    opacity: 0.6;
+}
+.agent-meta-label {
+    white-space: nowrap;
+}
+.agent-meta-arrow {
+    color: #555;
+    font-size: 10px;
+    margin: 0 1px;
+}
+@keyframes meta-pulse {
+    0%, 100% { transform: scale(1); }
+    50% { transform: scale(1.4); }
+}
+.agent-selection-reasoning {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 8px;
+    margin-top: 4px;
+    font-size: 11px;
+    color: #b0bec5;
+    background: rgba(255, 193, 7, 0.08);
+    border-left: 2px solid #ffc107;
+    border-radius: 2px;
+}
+
+/* 路径规划确认 banner */
+.agent-pending-path {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 8px 12px;
+    margin: 6px 0;
+    background: rgba(33, 150, 243, 0.1);
+    border: 1px solid rgba(33, 150, 243, 0.3);
+    border-radius: 4px;
+    font-size: 12px;
+    color: #e0e0e0;
+}
+.agent-pending-path-info {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex: 1;
+    min-width: 0;
+}
+.agent-pending-path-info .codicon {
+    color: #42a5f5;
+    font-size: 14px;
+    flex-shrink: 0;
+}
+.agent-pending-path-info span:last-child {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.agent-pending-path-actions {
+    display: flex;
+    gap: 6px;
+    flex-shrink: 0;
+}
+.agent-path-confirm,
+.agent-path-dismiss {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 4px 10px;
+    border: none;
+    border-radius: 3px;
+    font-size: 11px;
+    cursor: pointer;
+    transition: background 0.15s;
+}
+.agent-path-confirm {
+    background: rgba(76, 175, 80, 0.25);
+    color: #81c784;
+}
+.agent-path-confirm:hover {
+    background: rgba(76, 175, 80, 0.4);
+}
+.agent-path-dismiss {
+    background: rgba(244, 67, 54, 0.15);
+    color: #e57373;
+}
+.agent-path-dismiss:hover {
+    background: rgba(244, 67, 54, 0.3);
+}

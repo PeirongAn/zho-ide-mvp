@@ -145,6 +145,7 @@ export class ContextIndexer {
         const snapshot: EntitySnapshot = {
             entityId,
             entityType: partial.entityType || existing?.entityType || 'unknown',
+            displayName: partial.displayName || existing?.displayName,
             pose: partial.pose || existing?.pose || { x: 0, y: 0, z: 0, yaw: 0 },
             battery: partial.battery ?? existing?.battery ?? 1.0,
             state: partial.state || existing?.state || 'IDLE',
@@ -190,6 +191,7 @@ export class ContextIndexer {
 
             this.updateSnapshot(entityId, {
                 entityType: state.category || state.entityType || 'unknown',
+                displayName: state.displayName || state.display_name || undefined,
                 pose: state.pose as EntityPose,
                 state: this.mapState(state.state),
                 capabilities: state.capabilities,
@@ -307,6 +309,9 @@ export class ContextIndexer {
         if (upper === 'STUCK') return 'STUCK';
         if (upper === 'ERROR' || upper === 'FAULT') return 'ERROR';
         if (upper === 'CHARGING') return 'CHARGING';
+        if (upper === 'DEAD') return 'DEAD';
+        if (upper === 'DESTROYED') return 'DESTROYED';
+        if (upper === 'DISCONNECTED') return 'DISCONNECTED';
         return 'IDLE';
     }
 
@@ -315,11 +320,13 @@ export class ContextIndexer {
      */
     protected cleanupStale(): void {
         const now = Date.now();
+        const terminalStates: EntityState[] = ['DEAD', 'DESTROYED', 'DISCONNECTED'];
+        const staticTypes = new Set(['object', 'obstacle', 'building', 'wall', 'rock', 'prop']);
         for (const [id, snapshot] of this.snapshots) {
+            if (staticTypes.has(snapshot.entityType)) continue;
             if (now - snapshot.lastUpdated > this.config.snapshotTTL) {
-                // 标记为过期但不删除
-                if (snapshot.state !== 'ERROR') {
-                    snapshot.state = 'ERROR';
+                if (!terminalStates.includes(snapshot.state)) {
+                    snapshot.state = 'DISCONNECTED';
                     this.onContextUpdateEmitter.fire({
                         entityId: id,
                         snapshot,

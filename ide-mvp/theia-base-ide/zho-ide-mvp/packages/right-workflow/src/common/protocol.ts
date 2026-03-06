@@ -23,6 +23,7 @@ export interface WorkflowNodeEvent {
     output?: any;
     workflowName?: string;
     entityDisplayName?: string;
+    taskContextId?: string;
 }
 
 export interface WorkflowInterrupt {
@@ -31,12 +32,14 @@ export interface WorkflowInterrupt {
     entityId: string;
     entityDisplayName: string;
     interruptData: any;
+    taskContextId?: string;
 }
 
 export interface WorkflowCompleteEvent {
     executionId: string;
     status: 'completed' | 'failed';
     output?: any;
+    taskContextId?: string;
 }
 
 export interface WorkflowNodeState {

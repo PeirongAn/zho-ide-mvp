@@ -16,6 +16,7 @@
     "experimentalDecorators": true,
     "emitDecoratorMetadata": true,
     "skipLibCheck": true,
+    "resolveJsonModule": true,
     "jsx": "react",
     "outDir": "lib",
     "rootDir": "src",
@@ -24,6 +25,7 @@
   },
   "include": ["src"],
   "references": [
+    { "path": "../zho-core" },
     { "path": "../zho-node-panel" }
   ]
 }

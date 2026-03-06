@@ -1,6 +1,7 @@
 import { injectable, inject, postConstruct } from '@theia/core/shared/inversify';
 import { ReactWidget } from '@theia/core/lib/browser/widgets/react-widget';
 import { Message } from '@theia/core/lib/browser/widgets/widget';
+import { ExtractableWidget } from '@theia/core/lib/browser/widgets';
 import { Disposable } from '@theia/core/lib/common';
 import * as React from 'react';
 import {
@@ -12,14 +13,21 @@ import {
     WorkflowPanelPhase,
 } from '../common/protocol';
 import { NodePanelService } from 'zho-node-panel/lib/browser/node-panel-service';
+import type { TaskContext, TaskContextEvent } from 'zho-core/lib/common/task-context';
+import { WorkflowDesigner } from './designer/workflow-designer';
+import type { WorkflowDefinition } from './designer/workflow-schema';
 
 import './style.css';
+import './designer/designer-style.css';
 
 @injectable()
-export class RightWorkflowWidget extends ReactWidget {
+export class RightWorkflowWidget extends ReactWidget implements ExtractableWidget {
 
     static readonly ID = RightWorkflowConstants.WIDGET_ID;
     static readonly LABEL = RightWorkflowConstants.WIDGET_LABEL;
+
+    isExtractable: boolean = true;
+    secondaryWindow: Window | undefined = undefined;
 
     @inject(NodePanelService)
     protected readonly nodePanelService!: NodePanelService;
@@ -32,6 +40,18 @@ export class RightWorkflowWidget extends ReactWidget {
     protected interruptData?: any;
     protected completionOutput?: any;
     protected rejectReason = '';
+
+    protected taskContext?: TaskContext;
+    protected taskContextId?: string;
+
+    protected activeTab: 'design' | 'run' = 'run';
+    protected currentWorkflow?: WorkflowDefinition;
+    protected savedWorkflows: WorkflowDefinition[] = [];
+    protected catalogCollapsed = false;
+
+    protected catalogWorkflows: any[] = [];
+    protected zenohConnected = false;
+    protected agentSelectedWorkflow?: { workflowName: string; reason: string; timestamp: number };
 
     protected disposables: Disposable[] = [];
 
@@ -48,12 +68,34 @@ export class RightWorkflowWidget extends ReactWidget {
             this.nodePanelService.onWorkflowNode(e => this.handleNodeEvent(e)),
             this.nodePanelService.onWorkflowInterrupt(e => this.handleInterrupt(e)),
             this.nodePanelService.onWorkflowComplete(e => this.handleComplete(e)),
+            this.nodePanelService.onTaskContextEvent(e => this.handleTaskContextEvent(e)),
+            this.nodePanelService.onTaskReset(() => this.handleLocalReset()),
+            this.nodePanelService.onWorkflowDefinition(wf => this.handleWorkflowDefinition(wf)),
+            this.nodePanelService.onPublishResult(result => this.handlePublishResult(result)),
+            this.nodePanelService.onWorkflowCatalog(data => this.handleCatalogUpdate(data)),
+            this.nodePanelService.onAgentWorkflowSelected(data => this.handleAgentSelection(data)),
         );
+
         this.update();
     }
 
     protected onActivateRequest(msg: Message): void {
         super.onActivateRequest(msg);
+        this.update();
+    }
+
+    protected handleTaskContextEvent(event: TaskContextEvent): void {
+        this.taskContext = event.taskContext;
+        this.taskContextId = event.taskContextId;
+
+        if (event.taskContext.taskName) {
+            this.workflowName = event.taskContext.taskName;
+        }
+        const primary = event.taskContext.entities.find(e => e.role === 'primary');
+        if (primary) {
+            this.entityDisplayName = primary.displayName || primary.entityId;
+        }
+
         this.update();
     }
 
@@ -66,6 +108,9 @@ export class RightWorkflowWidget extends ReactWidget {
             this.completionOutput = undefined;
         }
 
+        if (event.taskContextId) {
+            this.taskContextId = event.taskContextId;
+        }
         if (event.workflowName) {
             this.workflowName = event.workflowName;
         }
@@ -94,6 +139,9 @@ export class RightWorkflowWidget extends ReactWidget {
         this.workflowName = event.workflowName;
         this.entityDisplayName = event.entityDisplayName;
         this.interruptData = event.interruptData;
+        if (event.taskContextId) {
+            this.taskContextId = event.taskContextId;
+        }
         this.rejectReason = '';
         this.update();
     }
@@ -123,6 +171,10 @@ export class RightWorkflowWidget extends ReactWidget {
     };
 
     protected handleReset = (): void => {
+        this.nodePanelService.resetCurrentTask();
+    };
+
+    protected handleLocalReset(): void {
         this.phase = 'idle';
         this.executionId = undefined;
         this.workflowName = undefined;
@@ -131,6 +183,93 @@ export class RightWorkflowWidget extends ReactWidget {
         this.interruptData = undefined;
         this.completionOutput = undefined;
         this.rejectReason = '';
+        this.taskContext = undefined;
+        this.taskContextId = undefined;
+        this.update();
+    }
+
+    protected handleWorkflowDefinition(wf: WorkflowDefinition): void {
+        this.currentWorkflow = wf;
+        this.activeTab = 'design';
+        console.log('[RightWorkflow] Agent-generated workflow loaded into designer:', wf.name, wf.id);
+        this.update();
+    }
+
+    protected handlePublishResult(result: { success: boolean; workflowId?: string; error?: string }): void {
+        if (result.success) {
+            console.log('[RightWorkflow] Published to Coze successfully:', result.workflowId);
+        } else {
+            console.warn('[RightWorkflow] Coze publish failed:', result.error);
+        }
+        this.update();
+    }
+
+    protected handleSaveWorkflow = (wf: WorkflowDefinition): void => {
+        this.currentWorkflow = wf;
+        this.nodePanelService.publishWorkflowToCoze(wf);
+        console.log('[RightWorkflow] Workflow saved to Coze:', wf.name, wf.id);
+        this.update();
+    };
+
+    protected handleRegisterWorkflow = (wf: WorkflowDefinition): void => {
+        console.log('[RightWorkflow] Register to Agent requested for:', wf.name);
+        this.nodePanelService.registerAgentWorkflow(wf);
+    };
+
+    protected handlePublishWorkflow = (wf: WorkflowDefinition): void => {
+        console.log('[RightWorkflow] Publish requested for:', wf.name);
+        this.nodePanelService.publishWorkflowToCoze(wf);
+    };
+
+    protected handleNewWorkflow = (): void => {
+        this.currentWorkflow = undefined;
+        this.update();
+    };
+
+    protected handleCatalogUpdate(data: { workflows: any[]; zenohConnected: boolean }): void {
+        this.catalogWorkflows = data.workflows;
+        this.zenohConnected = data.zenohConnected;
+        this.update();
+    }
+
+    protected handleAgentSelection(data: any): void {
+        this.agentSelectedWorkflow = {
+            workflowName: data.workflowName,
+            reason: data.reason,
+            timestamp: data.timestamp,
+        };
+        this.update();
+        setTimeout(() => {
+            this.agentSelectedWorkflow = undefined;
+            this.update();
+        }, 5000);
+    }
+
+    protected handleLoadFromCatalog = (wfId: string): void => {
+        const entry = this.catalogWorkflows.find((w: any) => w.id === wfId);
+        if (!entry) return;
+
+        const loaded: WorkflowDefinition = {
+            id: entry.id,
+            name: entry.name,
+            description: entry.description || '',
+            version: entry.version || 1,
+            nodes: entry.dag?.nodes || [
+                { id: 'start_0', type: 'start' as const, position: { x: 250, y: 50 }, data: { label: '开始' } },
+                { id: 'end_0', type: 'end' as const, position: { x: 250, y: 400 }, data: { label: '结束' } },
+            ],
+            edges: entry.dag?.edges || [],
+            inputSchema: entry.dag?.inputSchema,
+            createdAt: entry.createdAt || Date.now(),
+            updatedAt: Date.now(),
+        };
+        this.currentWorkflow = loaded;
+        this.activeTab = 'design';
+        this.update();
+    };
+
+    protected handleTabChange = (tab: 'design' | 'run'): void => {
+        this.activeTab = tab;
         this.update();
     };
 
@@ -140,15 +279,136 @@ export class RightWorkflowWidget extends ReactWidget {
                 <div className='wf-header'>
                     <span className='wf-header-icon codicon codicon-tasklist' />
                     <span className='wf-header-title'>任务编排</span>
-                    {this.phase !== 'idle' && (
+                    <span
+                        className={`wf-zenoh-indicator ${this.zenohConnected ? 'connected' : ''}`}
+                        title={this.zenohConnected ? `Zenoh 已连接 · ${this.catalogWorkflows.length} 个工作流` : 'Zenoh 未连接'}
+                    />
+                    {this.activeTab === 'run' && this.phase !== 'idle' && (
                         <span className='wf-header-badge' data-phase={this.phase}>
                             {this.phaseLabel()}
                         </span>
                     )}
+                    {this.activeTab === 'run' && this.phase !== 'idle' && (
+                        <button
+                            className='wf-header-reset'
+                            title='重置当前任务'
+                            onClick={this.handleReset}
+                        >
+                            <span className='codicon codicon-discard' />
+                        </button>
+                    )}
                 </div>
-                <div className='wf-body'>
-                    {this.renderContent()}
+                {this.agentSelectedWorkflow && (
+                    <div className='wf-agent-selection'>
+                        <span className='codicon codicon-hubot' />
+                        <span>Agent 选择: <strong>{this.agentSelectedWorkflow.workflowName}</strong></span>
+                    </div>
+                )}
+                <div className='wf-tabs'>
+                    <button
+                        className={`wf-tab${this.activeTab === 'design' ? ' active' : ''}`}
+                        onClick={() => this.handleTabChange('design')}
+                    >
+                        <span className='codicon codicon-circuit-board' /> 设计
+                    </button>
+                    <button
+                        className={`wf-tab${this.activeTab === 'run' ? ' active' : ''}`}
+                        onClick={() => this.handleTabChange('run')}
+                    >
+                        <span className='codicon codicon-run-all' /> 运行
+                    </button>
                 </div>
+                <div className='wf-tab-content'>
+                    {this.activeTab === 'design' ? this.renderDesignTab() : this.renderRunTab()}
+                </div>
+            </div>
+        );
+    }
+
+    protected renderDesignTab(): React.ReactNode {
+        const cozeWorkflows = this.catalogWorkflows.filter(wf => wf.source === 'coze');
+        const otherWorkflows = this.catalogWorkflows.filter(wf => wf.source !== 'coze');
+
+        return (
+            <div className='wfd-design-layout'>
+                <div className={`wfd-catalog-sidebar${this.catalogCollapsed ? ' collapsed' : ''}`}>
+                    <div
+                        className='wfd-catalog-header'
+                        onClick={() => { this.catalogCollapsed = !this.catalogCollapsed; this.update(); }}
+                    >
+                        <span className={`codicon ${this.catalogCollapsed ? 'codicon-chevron-right' : 'codicon-chevron-down'}`} />
+                        <span>工作流仓库 ({this.catalogWorkflows.length})</span>
+                    </div>
+                    {!this.catalogCollapsed && (
+                        <div className='wfd-catalog-body'>
+                            <div className='wfd-catalog-actions'>
+                                <button
+                                    className='wfd-catalog-new-btn'
+                                    title='新建空白工作流'
+                                    onClick={this.handleNewWorkflow}
+                                >
+                                    <span className='codicon codicon-add' /> 新建
+                                </button>
+                            </div>
+                            {cozeWorkflows.length > 0 && (
+                                <div className='wfd-catalog-section'>
+                                    <div className='wfd-catalog-section-title'>
+                                        <span className='codicon codicon-cloud' /> Coze ({cozeWorkflows.length})
+                                    </div>
+                                    <div className='wfd-catalog-list'>
+                                        {cozeWorkflows.map(wf => (
+                                            <div
+                                                key={wf.id}
+                                                className={`wfd-catalog-item${this.currentWorkflow?.id === wf.id ? ' active' : ''}`}
+                                                title={wf.description || wf.name}
+                                                onClick={() => this.handleLoadFromCatalog(wf.id)}
+                                            >
+                                                <span className='wfd-catalog-name'>{wf.name}</span>
+                                                <span className='wfd-catalog-source'>coze</span>
+                                            </div>
+                                        ))}
+                                    </div>
+                                </div>
+                            )}
+                            {otherWorkflows.length > 0 && (
+                                <div className='wfd-catalog-section'>
+                                    <div className='wfd-catalog-section-title'>
+                                        <span className='codicon codicon-folder' /> 本地 ({otherWorkflows.length})
+                                    </div>
+                                    <div className='wfd-catalog-list'>
+                                        {otherWorkflows.map(wf => (
+                                            <div
+                                                key={wf.id}
+                                                className={`wfd-catalog-item${this.currentWorkflow?.id === wf.id ? ' active' : ''}`}
+                                                title={wf.description || wf.name}
+                                                onClick={() => this.handleLoadFromCatalog(wf.id)}
+                                            >
+                                                <span className='wfd-catalog-name'>{wf.name}</span>
+                                                <span className='wfd-catalog-source'>{wf.source}</span>
+                                            </div>
+                                        ))}
+                                    </div>
+                                </div>
+                            )}
+                        </div>
+                    )}
+                </div>
+                <div className='wfd-designer-main'>
+                    <WorkflowDesigner
+                        workflow={this.currentWorkflow}
+                        onSave={this.handleSaveWorkflow}
+                        onRegister={this.handleRegisterWorkflow}
+                        onPublish={this.handlePublishWorkflow}
+                    />
+                </div>
+            </div>
+        );
+    }
+
+    protected renderRunTab(): React.ReactNode {
+        return (
+            <div className='wf-body'>
+                {this.renderContent()}
             </div>
         );
     }
@@ -170,9 +430,27 @@ export class RightWorkflowWidget extends ReactWidget {
         return (
             <>
                 {this.renderNodeList()}
+                {this.renderSuggestions()}
                 {this.phase === 'interrupt' && this.renderInterruptPanel()}
                 {(this.phase === 'completed' || this.phase === 'failed') && this.renderCompletionPanel()}
             </>
+        );
+    }
+
+    protected renderSuggestions(): React.ReactNode {
+        const suggestions = this.taskContext?.suggestions;
+        if (!suggestions || suggestions.length === 0 || this.phase === 'completed' || this.phase === 'failed') {
+            return null;
+        }
+        return (
+            <div className='wf-suggestions'>
+                {suggestions.map((s, i) => (
+                    <div key={i} className={`wf-suggestion wf-suggestion-${s.type}`}>
+                        <span className='wf-suggestion-icon codicon codicon-lightbulb' />
+                        <span className='wf-suggestion-text'>{s.message}</span>
+                    </div>
+                ))}
+            </div>
         );
     }
 
@@ -181,23 +459,25 @@ export class RightWorkflowWidget extends ReactWidget {
             <div className='wf-idle'>
                 <span className='wf-idle-icon codicon codicon-debug-start' />
                 <span className='wf-idle-text'>等待任务...</span>
-                <span className='wf-idle-hint'>在小地图上点击目标点开始路径规划</span>
+                <span className='wf-idle-hint'>选择实体并下发任务以开始编排</span>
             </div>
         );
     }
 
     protected renderNodeList(): React.ReactNode {
+        const taskType = this.taskContext?.taskType;
         return (
             <div className='wf-node-list'>
                 {this.workflowName && (
                     <div className='wf-exec-info'>
                         <span className='wf-exec-name'>{this.workflowName}</span>
+                        {taskType && <span className='wf-exec-type'>[{taskType}]</span>}
                         {this.entityDisplayName && (
                             <span className='wf-exec-entity'>{this.entityDisplayName}</span>
                         )}
                     </div>
                 )}
-                {this.nodes.map((node, i) => (
+                {this.nodes.map((node) => (
                     <div key={node.nodeId} className={`wf-node-item ${node.status}`}>
                         <span className='wf-node-indicator'>
                             {this.nodeIcon(node.status)}
@@ -260,11 +540,26 @@ export class RightWorkflowWidget extends ReactWidget {
         );
     }
 
+    /**
+     * 根据任务类型泛化渲染审批数据：
+     *  - path_planning → 路径点预览
+     *  - 其他 → 通用 key-value 展示
+     */
     protected renderInterruptData(data: any): React.ReactNode {
         if (!data || typeof data !== 'object') {
             return <div className='wf-data-row'>无附加数据</div>;
         }
 
+        const taskType = this.taskContext?.taskType;
+
+        if (taskType === 'path_planning' || data.waypoints) {
+            return this.renderPathPlanningData(data);
+        }
+
+        return this.renderGenericData(data);
+    }
+
+    protected renderPathPlanningData(data: any): React.ReactNode {
         const { waypoints, ...meta } = data;
         const metaEntries = Object.entries(meta);
 
@@ -300,6 +595,22 @@ export class RightWorkflowWidget extends ReactWidget {
         );
     }
 
+    protected renderGenericData(data: any): React.ReactNode {
+        const entries = Object.entries(data);
+        return (
+            <div className='wf-data-grid'>
+                {entries.map(([key, value]) => (
+                    <div key={key} className='wf-data-row'>
+                        <span className='wf-data-key'>{key}</span>
+                        <span className='wf-data-value'>
+                            {typeof value === 'object' ? JSON.stringify(value, null, 2) : String(value)}
+                        </span>
+                    </div>
+                ))}
+            </div>
+        );
+    }
+
     private fmtN(v: any): string {
         const n = Number(v);
         return isNaN(n) ? String(v ?? '') : n.toFixed(0);
@@ -308,11 +619,12 @@ export class RightWorkflowWidget extends ReactWidget {
     protected renderCompletionPanel(): React.ReactNode {
         const isSuccess = this.phase === 'completed';
         const output = this.completionOutput;
+        const taskName = this.taskContext?.taskName || this.workflowName || '任务';
         return (
             <div className={`wf-completion ${isSuccess ? 'success' : 'error'}`}>
                 <span className={`wf-completion-icon codicon ${isSuccess ? 'codicon-check' : 'codicon-error'}`} />
                 <span className='wf-completion-text'>
-                    {isSuccess ? '路径已发送' : '任务失败'}
+                    {isSuccess ? `${taskName}已完成` : `${taskName}失败`}
                 </span>
                 {output && (
                     <span className='wf-completion-detail'>

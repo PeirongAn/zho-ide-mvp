@@ -1,0 +1,53 @@
+{
+    "id": "tpl_perf_dashboard",
+    "name": "绩效仪表盘配置",
+    "description": "根据任务类型和上下文生成 DashboardConfig JSON",
+    "version": 1,
+    "nodes": [
+        {
+            "id": "start_0",
+            "type": "start",
+            "position": { "x": 250, "y": 30 },
+            "data": { "label": "开始" }
+        },
+        {
+            "id": "llm_metrics",
+            "type": "llm",
+            "position": { "x": 200, "y": 130 },
+            "data": {
+                "label": "指标推理",
+                "model": "qwen2.5:7b",
+                "systemPrompt": "你是一个绩效仪表盘配置专家。根据任务类型和实体信息，推荐合适的仪表盘组件。\n\n可用组件类型：\n- ProgressRing: 圆环进度条\n- Countdown: 倒计时\n- StepTracker: 步骤追踪器\n- BarChart: 柱状图\n- GaugeChart: 仪表盘\n- StatusCard: 状态卡片\n\n可用布局：grid-2x2, grid-1x2, stack\n\n必须严格以 JSON 格式返回：\n{\"layout\": \"grid-2x2\", \"components\": [{\"id\": \"唯一id\", \"type\": \"组件类型\", \"title\": \"显示标题\", \"dataKey\": \"数据键名\"}]}",
+                "temperature": 0.5
+            }
+        },
+        {
+            "id": "code_config",
+            "type": "code",
+            "position": { "x": 200, "y": 300 },
+            "data": {
+                "label": "生成 DashboardConfig",
+                "code": "async function main({ params }) {\n    const raw = params.llm_output;\n    try {\n        const jsonMatch = raw.match(/\\{[\\s\\S]*\\}/);\n        if (jsonMatch) {\n            const config = JSON.parse(jsonMatch[0]);\n            if (config.layout && Array.isArray(config.components)) {\n                return JSON.stringify(config);\n            }\n        }\n    } catch (e) { }\n    return JSON.stringify({\n        layout: 'grid-2x2',\n        components: [\n            { id: 'progress', type: 'ProgressRing', title: '任务完成度', dataKey: 'progress' },\n            { id: 'eta', type: 'Countdown', title: '预估剩余', dataKey: 'eta' },\n            { id: 'steps', type: 'StepTracker', title: '执行进度', dataKey: 'steps' },\n            { id: 'time-compare', type: 'BarChart', title: '用时对比', dataKey: 'timeCompare' }\n        ]\n    });\n}"
+            }
+        },
+        {
+            "id": "end_0",
+            "type": "end",
+            "position": { "x": 250, "y": 450 },
+            "data": { "label": "结束" }
+        }
+    ],
+    "edges": [
+        { "id": "e_start_llm", "source": "start_0", "target": "llm_metrics" },
+        { "id": "e_llm_code", "source": "llm_metrics", "target": "code_config" },
+        { "id": "e_code_end", "source": "code_config", "target": "end_0" }
+    ],
+    "inputSchema": {
+        "task_type": { "type": "string", "label": "任务类型", "required": true },
+        "task_name": { "type": "string", "label": "任务名称", "required": true },
+        "entities": { "type": "string", "label": "实体 JSON", "required": true },
+        "input_summary": { "type": "string", "label": "输入概要", "required": false }
+    },
+    "createdAt": 0,
+    "updatedAt": 0
+}

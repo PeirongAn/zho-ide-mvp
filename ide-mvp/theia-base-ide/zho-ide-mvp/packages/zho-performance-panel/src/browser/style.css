@@ -328,3 +328,34 @@
     color: var(--theia-descriptionForeground);
     margin-top: 4px;
 }
+
+/* ===== Summary Row (TaskContext 摘要指标) ===== */
+
+.perf-summary-row {
+    display: flex;
+    justify-content: space-around;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 12px;
+    border-top: 1px solid var(--theia-panel-border);
+    background-color: var(--theia-sideBar-background);
+    flex-shrink: 0;
+}
+
+.perf-summary-row .perf-stat {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+}
+
+.perf-summary-row .perf-stat-label {
+    font-size: 10px;
+    color: var(--theia-descriptionForeground);
+}
+
+.perf-summary-row .perf-stat-value {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--theia-foreground);
+}

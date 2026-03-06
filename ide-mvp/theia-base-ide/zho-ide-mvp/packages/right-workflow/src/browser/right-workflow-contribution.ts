@@ -34,8 +34,8 @@ export class RightWorkflowContribution extends AbstractViewContribution<RightWor
             widgetId: RightWorkflowConstants.WIDGET_ID,
             widgetName: RightWorkflowConstants.WIDGET_LABEL,
             defaultWidgetOptions: {
-                area: 'right',
-                rank: 1
+                area: 'bottom',
+                rank: 200
             },
             toggleCommandId: RightWorkflowCommands.TOGGLE.id,
             toggleKeybinding: 'ctrlcmd+shift+k'
@@ -58,9 +58,6 @@ export class RightWorkflowContribution extends AbstractViewContribution<RightWor
         const widget = await this.getOrCreateWidget();
         if (!widget.isAttached) {
             await this.openView({ activate: false, reveal: true });
-        }
-        if (widget.isAttached && this.shell.getAreaFor(widget) !== 'right') {
-            await this.shell.addWidget(widget, { area: 'right', rank: 1 });
         }
     }
 

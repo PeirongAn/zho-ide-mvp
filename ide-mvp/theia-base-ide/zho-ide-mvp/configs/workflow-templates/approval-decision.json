@@ -1,0 +1,50 @@
+{
+    "id": "tpl_approval_decision",
+    "name": "审批决策",
+    "description": "根据任务上下文判断是否需要人工审批，返回 { approve, reason, confidence }",
+    "version": 1,
+    "nodes": [
+        {
+            "id": "start_0",
+            "type": "start",
+            "position": { "x": 250, "y": 30 },
+            "data": { "label": "开始" }
+        },
+        {
+            "id": "llm_risk",
+            "type": "llm",
+            "position": { "x": 200, "y": 130 },
+            "data": {
+                "label": "风险评估",
+                "model": "qwen2.5:7b",
+                "systemPrompt": "你是一个人机协同系统的审批决策专家。根据提供的任务上下文，判断该任务是否需要人工审批。\n\n判断规则：\n1. 如果任务距离超过 500 米，或涉及多个实体 → 建议审批\n2. 如果是全新类型的任务（没有历史记录）→ 建议审批\n3. 如果任务简单（短距离、单实体、常规路径）→ 可自动执行\n\n必须严格以 JSON 格式返回：\n{\"approve\": true/false, \"reason\": \"简短原因\", \"confidence\": 0.0-1.0}\n\napprove=true 表示无需审批可自动执行，approve=false 表示需要人工审批。",
+                "temperature": 0.3
+            }
+        },
+        {
+            "id": "code_normalize",
+            "type": "code",
+            "position": { "x": 200, "y": 300 },
+            "data": {
+                "label": "输出规范化",
+                "code": "async function main({ params }) {\n    const raw = params.llm_output;\n    try {\n        const jsonMatch = raw.match(/\\{[\\s\\S]*\\}/);\n        if (jsonMatch) {\n            const result = JSON.parse(jsonMatch[0]);\n            return JSON.stringify({\n                approve: !!result.approve,\n                reason: result.reason || '',\n                confidence: typeof result.confidence === 'number' ? result.confidence : 0.5\n            });\n        }\n    } catch (e) { }\n    return JSON.stringify({ approve: false, reason: 'LLM 输出解析失败', confidence: 0.3 });\n}"
+            }
+        },
+        {
+            "id": "end_0",
+            "type": "end",
+            "position": { "x": 250, "y": 450 },
+            "data": { "label": "结束" }
+        }
+    ],
+    "edges": [
+        { "id": "e_start_llm", "source": "start_0", "target": "llm_risk" },
+        { "id": "e_llm_code", "source": "llm_risk", "target": "code_normalize" },
+        { "id": "e_code_end", "source": "code_normalize", "target": "end_0" }
+    ],
+    "inputSchema": {
+        "task_context": { "type": "string", "label": "任务上下文 JSON", "required": true }
+    },
+    "createdAt": 0,
+    "updatedAt": 0
+}

@@ -9,6 +9,7 @@ export interface NodeInfo {
     online: boolean;
     lastHeartbeat: number;
     capabilities?: string[];
+    displayName?: string;
     metadata?: Record<string, any>;
 }
 
@@ -146,9 +147,15 @@ export class NodeRegistry {
     /**
      * 检查心跳超时
      */
+    private static readonly STATIC_NODE_TYPES = new Set([
+        'object', 'obstacle', 'building', 'wall', 'rock', 'tree',
+        'prop', 'sensor', 'supply_point', 'vehicle_wreck',
+    ]);
+
     private checkTimeouts() {
         const now = Date.now();
         for (const [nodeId, node] of this.nodes) {
+            if (NodeRegistry.STATIC_NODE_TYPES.has(node.nodeType)) continue;
             if (node.online && (now - node.lastHeartbeat > this.heartbeatTimeout)) {
                 node.online = false;
                 console.warn(`[NodeRegistry] Node ${nodeId} timeout (last: ${new Date(node.lastHeartbeat).toISOString()})`);

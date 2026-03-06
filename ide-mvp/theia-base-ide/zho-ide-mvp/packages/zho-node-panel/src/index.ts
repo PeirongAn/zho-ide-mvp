@@ -3,3 +3,4 @@
  */
 
 export * from './common/protocol';
+export { NodePanelService } from './browser/node-panel-service';

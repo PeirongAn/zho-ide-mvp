@@ -60,4 +60,8 @@ export interface PlanServiceResult {
     executed?: boolean;
     /** 任务类型: IMMEDIATE 直接执行, PLANNING 需要审批 */
     type?: 'IMMEDIATE' | 'PLANNING';
+    /** Agent 模式返回的额外信息 */
+    agentAction?: string;
+    agentReasoning?: string;
+    agentWorkflowId?: string;
 }

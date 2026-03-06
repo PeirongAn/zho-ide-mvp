@@ -2,6 +2,7 @@ import * as React from 'react';
 import { injectable, inject, postConstruct } from '@theia/core/shared/inversify';
 import { ReactWidget } from '@theia/core/lib/browser/widgets/react-widget';
 import { Message } from '@theia/core/lib/browser/widgets/widget';
+import { ExtractableWidget } from '@theia/core/lib/browser/widgets';
 import { LOG_PANEL_ID, LOG_PANEL_LABEL, LogEntry, LogLevel } from '../common/protocol';
 import { LogAggregator } from './log-aggregator';
 
@@ -20,9 +21,12 @@ function formatTime(timestamp: number): string {
 }
 
 @injectable()
-export class LogPanelWidget extends ReactWidget {
+export class LogPanelWidget extends ReactWidget implements ExtractableWidget {
     static readonly ID = LOG_PANEL_ID;
     static readonly LABEL = LOG_PANEL_LABEL;
+
+    isExtractable: boolean = true;
+    secondaryWindow: Window | undefined = undefined;
 
     @inject(LogAggregator)
     protected readonly logAggregator: LogAggregator;

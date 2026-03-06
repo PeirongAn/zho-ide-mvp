@@ -1,14 +1,18 @@
 import { injectable, postConstruct } from '@theia/core/shared/inversify';
 import { ReactWidget } from '@theia/core/lib/browser/widgets/react-widget';
 import { Message } from '@theia/core/lib/browser/widgets/widget';
+import { ExtractableWidget } from '@theia/core/lib/browser/widgets';
 import * as React from 'react';
 import { LeftMetadataConstants } from '../common/protocol';
 
 @injectable()
-export class LeftMetadataWidget extends ReactWidget {
+export class LeftMetadataWidget extends ReactWidget implements ExtractableWidget {
     
     static readonly ID = LeftMetadataConstants.WIDGET_ID;
     static readonly LABEL = LeftMetadataConstants.WIDGET_LABEL;
+
+    isExtractable: boolean = true;
+    secondaryWindow: Window | undefined = undefined;
     
     private url: string = LeftMetadataConstants.DEFAULT_URL;
     

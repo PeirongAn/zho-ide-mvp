@@ -51,6 +51,8 @@ export class CozeWorkflowClient {
                     if (json.planWorkflowId) merged.planWorkflowId = json.planWorkflowId;
                     if (json.perfWorkflowId) merged.perfWorkflowId = json.perfWorkflowId;
                     if (json.pathPlanningWorkflowId) merged.pathPlanningWorkflowId = json.pathPlanningWorkflowId;
+                    if (json.approvalDecisionWorkflowId) merged.approvalDecisionWorkflowId = json.approvalDecisionWorkflowId;
+                    if (json.agentLlmWorkflowId) merged.agentLlmWorkflowId = json.agentLlmWorkflowId;
                     this.config = { ...this.config, ...merged };
                     console.log(`[CozeClient] Loaded config from ${configPath} (runtimeUrl=${this.config.runtimeUrl})`);
                     return;

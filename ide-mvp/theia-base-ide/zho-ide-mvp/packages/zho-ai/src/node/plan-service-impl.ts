@@ -48,16 +48,17 @@ export class PlanServiceImpl implements PlanService {
 
     async processInput(input: string): Promise<PlanServiceResult> {
         try {
-            // 优先尝试 Coze 工作流（如果可用）
+            // 优先通过 Agent LLM 工作流解析意图
             if (this.cozeClient) {
                 try {
                     const cozeAvailable = await this.cozeClient.isAvailable();
-                    if (cozeAvailable) {
-                        this.logger.info('[PlanService] Coze Runtime available, using workflow mode');
-                        return this.processViaCoze(input);
+                    const config = this.cozeClient.getConfig();
+                    if (cozeAvailable && config.agentLlmWorkflowId) {
+                        this.logger.info('[PlanService] Using Agent LLM workflow for intent parsing');
+                        return this.processViaAgentLlm(input);
                     }
                 } catch {
-                    this.logger.info('[PlanService] Coze not available, falling back to local pipeline');
+                    this.logger.info('[PlanService] Agent LLM not available, falling back');
                 }
             }
 
@@ -67,6 +68,77 @@ export class PlanServiceImpl implements PlanService {
             const message = `处理失败: ${error}`;
             this.setState('FAILED', message);
             return { success: false, message };
+        }
+    }
+
+    /**
+     * 通过 Agent LLM 工作流解析意图并处理
+     */
+    protected async processViaAgentLlm(input: string): Promise<PlanServiceResult> {
+        this.setState('PARSING_INTENT', '正在通过 Agent LLM 解析意图...');
+
+        const config = this.cozeClient!.getConfig();
+        const systemPrompt = `You are an intent parser for a human-machine collaborative OS.
+Given a user message, extract the intent. Available actions: path_plan, execute_path, teleport, zenoh_publish, get_entity_status, llm_query.
+Keywords: 路径/规划→path_plan, 移动→execute_path, 瞬移/传送→teleport, 状态/查询→get_entity_status.
+Respond in JSON: {"action":"action_id or unknown","params":{},"confidence":0.0-1.0,"description":"brief description in Chinese"}`;
+
+        try {
+            const resp = await this.cozeClient!.runWorkflow(config.agentLlmWorkflowId, {
+                system_prompt: systemPrompt,
+                input: input,
+                temperature: '0.2',
+            });
+
+            let output = '';
+            let data: any = resp.data;
+            if (typeof data === 'string') {
+                try { data = JSON.parse(data); } catch { /* use as-is */ }
+            }
+            output = data?.output || (typeof data === 'string' ? data : JSON.stringify(data));
+
+            this.logger.info(`[PlanService] Agent LLM output: ${output}`);
+
+            let intent: { action: string; params: Record<string, any>; confidence: number; description?: string } | null = null;
+            try {
+                const cleaned = output.replace(/```json\s*/g, '').replace(/```/g, '').trim();
+                const firstBrace = cleaned.indexOf('{');
+                const lastBrace = cleaned.lastIndexOf('}');
+                if (firstBrace !== -1 && lastBrace > firstBrace) {
+                    intent = JSON.parse(cleaned.slice(firstBrace, lastBrace + 1));
+                }
+            } catch {
+                this.logger.warn('[PlanService] Failed to parse Agent LLM intent JSON');
+            }
+
+            this.setState('COMPLETED', 'Agent 意图解析完成');
+
+            const actionName = intent?.action || 'unknown';
+            const description = intent?.description || output.slice(0, 200);
+            const confidence = intent?.confidence ?? 0;
+
+            return {
+                success: true,
+                message: description,
+                type: 'IMMEDIATE',
+                executed: true,
+                agentAction: actionName,
+                agentReasoning: `LLM 意图解析: ${actionName} (置信度: ${(confidence * 100).toFixed(0)}%)`,
+                goal: {
+                    id: `agent-${Date.now()}`,
+                    action: actionName,
+                    type: confidence > 0.7 ? 'IMMEDIATE' : 'PLANNING',
+                    confidence,
+                    targets: [],
+                    params: intent?.params || {},
+                    constraints: [],
+                    rawInput: input,
+                } as any,
+            };
+        } catch (err) {
+            const errMsg = err instanceof Error ? err.message : String(err);
+            this.logger.warn(`[PlanService] Agent LLM failed: ${errMsg}, falling back to local`);
+            return this.processViaLocalPipeline(input);
         }
     }
 

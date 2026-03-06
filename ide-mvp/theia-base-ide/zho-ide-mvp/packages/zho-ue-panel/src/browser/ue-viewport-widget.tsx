@@ -2,6 +2,7 @@ import * as React from 'react';
 import { injectable, inject, postConstruct } from '@theia/core/shared/inversify';
 import { ReactWidget } from '@theia/core/lib/browser/widgets/react-widget';
 import { Message } from '@theia/core/lib/browser/widgets/widget';
+import { ExtractableWidget } from '@theia/core/lib/browser/widgets';
 import { UE_PANEL_ID, UE_PANEL_LABEL, DEFAULT_CONFIG } from '../common/protocol';
 import { UERemoteControl } from './ue-remote-control';
 import { SpatialInputService } from './spatial-input-service';
@@ -11,9 +12,12 @@ import './style.css';
 type ConnectionStatus = 'disconnected' | 'connecting' | 'connected' | 'error';
 
 @injectable()
-export class UEViewportWidget extends ReactWidget {
+export class UEViewportWidget extends ReactWidget implements ExtractableWidget {
     static readonly ID = UE_PANEL_ID;
     static readonly LABEL = UE_PANEL_LABEL;
+
+    isExtractable: boolean = true;
+    secondaryWindow: Window | undefined = undefined;
 
     @inject(UERemoteControl)
     protected readonly remoteControl!: UERemoteControl;

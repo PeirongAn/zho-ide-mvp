@@ -10,6 +10,18 @@ import { WorkflowRegistry } from './workflow-registry';
 import { WorkflowRouter } from './workflow-router';
 import { AutomationTracker } from './automation-tracker';
 import { EntityCategory } from './workflow-types';
+import { TaskContextManager } from './task-context-manager';
+import { TaskEntity } from '../common/task-context';
+import { ApprovalDecisionEngine } from './approval-decision-engine';
+import { DashboardConfigGenerator } from './dashboard-config-generator';
+import { AgentCore } from './agent-core';
+import { CozeLlmAdapter } from './coze-llm-adapter';
+import { ToolRegistry } from './tool-registry';
+import { DAGExecutor } from './dag-executor';
+import { WorkflowGenerator } from './workflow-generator';
+import { createAgentRequest, AgentEvent } from '../common/agent-protocol';
+import { WorkflowCatalogService } from './workflow-catalog-service';
+import type { ZenohWorkflowEntry } from '../common/workflow-zenoh-protocol';
 
 /**
  * 空间打点事件（从 UE5 WebSocket 消息解析）
@@ -41,10 +53,20 @@ export class ZhoCoreBackendService implements BackendApplicationContribution {
     private workflowRegistry: WorkflowRegistry;
     private workflowRouter: WorkflowRouter;
     private automationTracker: AutomationTracker;
+    private taskContextManager: TaskContextManager;
+    private approvalEngine: ApprovalDecisionEngine;
+    private dashboardGen: DashboardConfigGenerator;
+    private agentCore: AgentCore | null = null;
+    private cozeLlmAdapter: CozeLlmAdapter | null = null;
+    private agentToolRegistry: ToolRegistry;
+    private workflowCatalogService: WorkflowCatalogService;
     private isInitialized = false;
     private navMeshCache: any = null;
     private actorRegistry = new Map<string, number>();  // entityId → actorId
     private actorIdToEntity = new Map<number, string>(); // actorId → entityId
+    private activeTaskByExecution = new Map<string, string>(); // executionId → taskContextId
+    private waypointTracker = new Map<string, { total: number; reached: number; taskContextId: string; waypoints: { x: number; y: number; z: number }[]; executionId?: string }>(); // entityId → tracker
+    private entityIdAliases = new Map<string, string>(); // UAID → shortId
     private pendingInterrupts = new Map<string, {
         resolve: (decision: { decision: string; reason?: string }) => void;
         workflowId: string;
@@ -67,7 +89,17 @@ export class ZhoCoreBackendService implements BackendApplicationContribution {
         this.workflowRegistry = new WorkflowRegistry();
         this.workflowRouter = new WorkflowRouter(this.workflowRegistry);
         this.automationTracker = new AutomationTracker(this.workflowRegistry);
+        this.taskContextManager = new TaskContextManager();
+        this.approvalEngine = new ApprovalDecisionEngine(this.automationTracker);
+        this.dashboardGen = new DashboardConfigGenerator();
+        this.workflowCatalogService = new WorkflowCatalogService(this.zenohClient);
+        this.agentToolRegistry = new ToolRegistry();
+        this.agentToolRegistry.registerBuiltins();
+        if (this.cozeClient) {
+            this.approvalEngine.setCozeClient(this.cozeClient as any);
+        }
         this.setupAutomationEvents();
+        this.setupTaskContextEvents();
     }
 
     /**
@@ -86,13 +118,40 @@ export class ZhoCoreBackendService implements BackendApplicationContribution {
         console.log('[ZhoCore] Initializing backend service...');
 
         try {
-            // 0. 注入 Coze 客户端（如果可用）
+            // 0a. 注册任务模板
+            this.taskContextManager.registerTemplate({
+                id: 'path_planning',
+                name: '路径规划',
+                taskType: 'path_planning',
+                cozeWorkflowId: undefined,
+                requiredCapabilities: ['locomotion'],
+                inputSchema: {
+                    startPos: { type: 'position', label: '起点', required: true },
+                    endPos: { type: 'position', label: '终点', required: true },
+                },
+                defaultAllocation: 'collaborative',
+                approvalPolicy: { mode: 'auto', riskThreshold: 0.6 },
+                defaultDashboardConfig: {
+                    layout: 'grid-2x2',
+                    components: [
+                        { id: 'progress', type: 'ProgressRing', title: '任务完成度' },
+                        { id: 'eta', type: 'Countdown', title: '预估剩余' },
+                        { id: 'steps', type: 'StepTracker', title: '执行进度' },
+                        { id: 'time-compare', type: 'BarChart', title: '用时对比' },
+                    ],
+                },
+            });
+
+            // 0b. 注入 Coze 客户端（如果可用）
             if (this.cozeClient) {
                 this.pathPlanningService.setCozeClient(this.cozeClient);
                 console.log('[ZhoCore] CozeWorkflowClient injected into PathPlanningService');
             } else {
                 console.log('[ZhoCore] No CozeWorkflowClient available, path planning will use fallback');
             }
+
+            // 0c. 初始化 AgentCore
+            this.initAgentCore();
 
             // 1. 启动节点注册中心
             this.nodeRegistry.start();
@@ -105,7 +164,13 @@ export class ZhoCoreBackendService implements BackendApplicationContribution {
             // 使用后台连接，不阻塞后端启动
             this.connectZenohInBackground();
 
-            // 4. 设置事件监听
+            // 4. 启动 WorkflowCatalogService 并桥接事件到 WS
+            this.workflowCatalogService.start().catch(err => {
+                console.warn('[ZhoCore] WorkflowCatalogService start failed:', err);
+            });
+            this.setupWorkflowCatalogBridge();
+
+            // 5. 设置事件监听
             this.setupEventHandlers();
 
             this.isInitialized = true;
@@ -134,6 +199,7 @@ export class ZhoCoreBackendService implements BackendApplicationContribution {
                     timeoutPromise
                 ]);
                 await this.setupZenohSubscriptions();
+                this.workflowCatalogService.onZenohConnected();
                 console.log('[ZhoCore] Zenoh connected and subscriptions ready');
             } catch (error) {
                 console.warn('[ZhoCore] Zenoh connection failed (zenohd may not be running):', error);
@@ -211,22 +277,36 @@ export class ZhoCoreBackendService implements BackendApplicationContribution {
                 this.navMeshCache = JSON.parse(json);
                 console.log('[ZhoCore] Received NavMesh data, broadcasting to clients');
 
-                // 从 NavMesh obstacles 中注册"物"类节点并广播实体更新
                 if (this.navMeshCache.obstacles && Array.isArray(this.navMeshCache.obstacles)) {
                     for (const obs of this.navMeshCache.obstacles) {
                         if (obs.id && obs.position) {
+                            const displayName = obs.name || this.resolveDisplayName(obs.id);
                             this.nodeRegistry.register({
                                 nodeId: obs.id,
                                 nodeType: obs.type || 'object',
                                 capabilities: [],
+                                displayName,
                             });
                             this.wsServer.broadcast({
                                 type: 'entity_update',
                                 data: {
                                     entityId: obs.id,
                                     entityType: obs.type || 'object',
+                                    category: 'object',
+                                    displayName,
                                     pose: { x: obs.position.x, y: obs.position.y, z: obs.position.z, yaw: 0 },
                                     state: 'IDLE',
+                                    extent: obs.extent || obs.size || undefined,
+                                    objectMeta: {
+                                        objectType: obs.type || 'obstacle',
+                                        extent: obs.extent || obs.size || undefined,
+                                        vertices: obs.vertices,
+                                        isStatic: obs.isStatic ?? true,
+                                        traversable: obs.traversable ?? false,
+                                        material: obs.material,
+                                        ueClass: obs.ueClass || obs.class,
+                                        properties: obs.properties,
+                                    },
                                 }
                             });
                         }
@@ -258,10 +338,17 @@ export class ZhoCoreBackendService implements BackendApplicationContribution {
                         nodeId: entityId,
                         nodeType: category || 'unknown',
                         capabilities: msg.capabilities || [],
+                        displayName,
                     });
                     this.wsServer.broadcast({
                         type: 'entity_register',
-                        data: { entityId, category, displayName, capabilities: msg.capabilities }
+                        data: {
+                            entityId,
+                            category,
+                            displayName,
+                            capabilities: msg.capabilities,
+                            structuredCapabilities: msg.structuredCapabilities,
+                        }
                     });
                     console.log(`[ZhoCore] ZEP entity registered: ${entityId} [${category}]`);
                 } else if (action === 'unregister' && entityId) {
@@ -286,6 +373,14 @@ export class ZhoCoreBackendService implements BackendApplicationContribution {
                     data: msg
                 });
                 console.log(`[ZhoCore] ZEP entity event: ${msg.entityId} -> ${msg.eventType}`);
+
+                const resolvedId = this.resolveEntityId(msg.entityId);
+
+                if (msg.eventType === 'path_complete') {
+                    this.handlePathCompleteEvent(resolvedId);
+                } else if (msg.eventType === 'waypoint_reached') {
+                    this.handleWaypointReached(resolvedId);
+                }
             } catch (error) {
                 console.warn('[ZhoCore] Failed to parse ZEP entity event:', error);
             }
@@ -325,13 +420,26 @@ export class ZhoCoreBackendService implements BackendApplicationContribution {
         (this.contextIndexer as any).zenohClient = this.zenohClient;
         await this.contextIndexer.start();
 
-        // 监听实体上下文更新，广播到 WebSocket（包含 category 字段）
         this.contextIndexer.onContextUpdate(event => {
+            const resolvedId = this.resolveEntityId(event.entityId);
+            const displayName = event.snapshot.displayName || this.resolveDisplayName(resolvedId);
+
+            if (!this.nodeRegistry.getNode(resolvedId)) {
+                this.nodeRegistry.register({
+                    nodeId: resolvedId,
+                    nodeType: event.snapshot.entityType || 'unknown',
+                    capabilities: event.snapshot.capabilities || [],
+                    displayName,
+                });
+            }
+
             this.wsServer.broadcast({
                 type: 'entity_update',
                 data: {
                     ...event.snapshot,
+                    entityId: resolvedId,
                     category: event.snapshot.entityType,
+                    displayName,
                 }
             });
         });
@@ -443,6 +551,16 @@ export class ZhoCoreBackendService implements BackendApplicationContribution {
                     data: this.navMeshCache
                 });
             }
+            // 发送工作流目录
+            if (this.workflowCatalogService.size > 0) {
+                this.wsServer.sendToClient(client.id, {
+                    type: 'workflow_catalog',
+                    data: {
+                        workflows: this.workflowCatalogService.getAll(),
+                        zenohConnected: this.workflowCatalogService.isZenohConnected,
+                    },
+                });
+            }
         });
     }
 
@@ -508,7 +626,7 @@ export class ZhoCoreBackendService implements BackendApplicationContribution {
                 break;
 
             case 'plan_path':
-                this.handlePathPlanRequest(clientId, message.data);
+                this.handlePathPlanViaAgent(clientId, message.data);
                 break;
 
             case 'execute_path':
@@ -529,6 +647,32 @@ export class ZhoCoreBackendService implements BackendApplicationContribution {
 
             case 'workflow_decision':
                 this.handleWorkflowDecision(clientId, message.data);
+                break;
+
+            case 'agent_request':
+                this.handleAgentRequest(clientId, message.data);
+                break;
+
+            case 'register_agent_workflow':
+                this.handleRegisterAgentWorkflow(clientId, message.data);
+                break;
+
+            case 'publish_workflow_coze':
+                this.handlePublishWorkflowToCoze(clientId, message.data);
+                break;
+
+            case 'publish_metadata':
+                this.handlePublishMetadata(clientId, message.data);
+                break;
+
+            case 'get_workflow_catalog':
+                this.wsServer.sendToClient(clientId, {
+                    type: 'workflow_catalog',
+                    data: {
+                        workflows: this.workflowCatalogService.getAll(),
+                        zenohConnected: this.workflowCatalogService.isZenohConnected,
+                    },
+                });
                 break;
 
             default:
@@ -614,7 +758,645 @@ export class ZhoCoreBackendService implements BackendApplicationContribution {
     }
 
     /**
-     * 处理路径规划请求
+     * 桥接 WorkflowCatalogService 事件到 WebSocket，
+     * 使前端 right-workflow 和 task-panel 实时感知目录变更和 Agent 执行状态。
+     */
+    private setupWorkflowCatalogBridge(): void {
+        this.workflowCatalogService.onCatalogChanged(workflows => {
+            this.wsServer.broadcast({
+                type: 'workflow_catalog',
+                data: { workflows, zenohConnected: this.workflowCatalogService.isZenohConnected },
+            });
+        });
+
+        this.workflowCatalogService.onWorkflowSelected(msg => {
+            this.wsServer.broadcast({
+                type: 'agent_workflow_selected',
+                data: msg,
+            });
+        });
+
+        this.workflowCatalogService.onExecutionEvent(msg => {
+            this.wsServer.broadcast({
+                type: 'agent_execution_event',
+                data: msg,
+            });
+        });
+
+        this.workflowCatalogService.onExecutionComplete(msg => {
+            this.wsServer.broadcast({
+                type: 'agent_execution_complete',
+                data: msg,
+            });
+        });
+    }
+
+    /**
+     * 初始化 AgentCore — 统一编排中枢
+     */
+    private initAgentCore(): void {
+        try {
+            this.cozeLlmAdapter = new CozeLlmAdapter(
+                (this.cozeClient as any) || {
+                    getConfig: () => ({ agentLlmWorkflowId: '' }),
+                    runWorkflow: async () => ({ code: -1, msg: 'no client', data: { execute_id: '', output: '', execute_status: 'Failed' } }),
+                    isAvailable: async () => false,
+                }
+            );
+
+            this.wireToolExecutors();
+
+            const dagExecutor = new DAGExecutor(this.cozeLlmAdapter, this.agentToolRegistry);
+            const workflowGenerator = new WorkflowGenerator(this.cozeLlmAdapter, this.agentToolRegistry);
+
+            this.agentCore = new AgentCore({
+                llm: this.cozeLlmAdapter,
+                toolRegistry: this.agentToolRegistry,
+                dagExecutor,
+                workflowGenerator,
+                catalogService: this.workflowCatalogService,
+                cozeClient: this.cozeClient as any,
+                approvalCallback: async (nodeId, promptData) => {
+                    return new Promise(resolve => {
+                        const approvalId = `agent-approval-${Date.now()}`;
+                        this.wsServer.broadcast({
+                            type: 'agent_approval_needed',
+                            data: { approvalId, nodeId, promptData },
+                        });
+                        this.pendingInterrupts.set(approvalId, {
+                            resolve: (decision) => resolve({
+                                approved: decision.decision === 'APPROVE',
+                                data: { reason: decision.reason },
+                            }),
+                            workflowId: 'agent',
+                            executeId: approvalId,
+                        });
+                    });
+                },
+            });
+
+            const cozePathPlanId = (this.cozeClient as any)?.getConfig?.()?.pathPlanningWorkflowId || '';
+            const existingCoze = this.workflowCatalogService.getById(`coze_${cozePathPlanId}`);
+            const pathPlanEntry: ZenohWorkflowEntry = {
+                id: 'wf_path_planning',
+                name: '路径规划',
+                description: '为实体规划从起点到终点的路径',
+                version: 1,
+                source: 'config',
+                actions: ['path_plan', 'path_planning'],
+                keywords: ['路径', '规划', 'path', 'plan', 'navigate'],
+                applicableEntityTypes: ['machine'],
+                cozeWorkflowId: cozePathPlanId,
+                dag: existingCoze?.dag ?? {
+                    nodes: [
+                        { id: 'start_0', type: 'start', position: { x: 250, y: 0 }, data: { label: '开始' } },
+                        { id: 'code_1', type: 'code', position: { x: 250, y: 150 }, data: { label: '路径计算' } },
+                        { id: 'end_0', type: 'end', position: { x: 250, y: 300 }, data: { label: '结束' } },
+                    ],
+                    edges: [
+                        { id: 'e_s_c', source: 'start_0', target: 'code_1' },
+                        { id: 'e_c_e', source: 'code_1', target: 'end_0' },
+                    ],
+                },
+                createdAt: Date.now(),
+                updatedAt: Date.now(),
+            };
+            this.workflowCatalogService.register(pathPlanEntry);
+            this.agentCore.registerWorkflow({
+                id: pathPlanEntry.id,
+                name: pathPlanEntry.name,
+                description: pathPlanEntry.description,
+                actions: pathPlanEntry.actions,
+                keywords: pathPlanEntry.keywords,
+                cozeWorkflowId: pathPlanEntry.cozeWorkflowId,
+            });
+
+            this.agentCore.onAgentEvent(event => {
+                this.wsServer.broadcast({
+                    type: 'agent_event',
+                    data: event,
+                });
+                this.bridgeAgentEventToWorkflowPanel(event);
+            });
+
+            console.log('[ZhoCore] AgentCore initialized successfully');
+        } catch (err) {
+            console.warn('[ZhoCore] AgentCore initialization failed, will use legacy flow:', err);
+        }
+    }
+
+    private agentExecutionId?: string;
+
+    /**
+     * 将 AgentCore 事件桥接到右侧工作流面板：
+     *  - workflow_generated → 广播 workflow_definition（推送到设计器）
+     *  - node_started / node_completed → 广播 workflow_node（驱动运行 Tab）
+     *  - completed / failed → 广播 workflow_complete
+     */
+    private bridgeAgentEventToWorkflowPanel(event: AgentEvent): void {
+        if (event.eventType === 'workflow_generated' && event.data?.workflowDefinition) {
+            this.agentExecutionId = `agent-${event.requestId}`;
+            this.wsServer.broadcast({
+                type: 'workflow_definition',
+                data: event.data.workflowDefinition,
+            });
+        }
+
+        const execId = this.agentExecutionId || `agent-${event.requestId}`;
+
+        switch (event.eventType) {
+            case 'node_started':
+                this.wsServer.broadcast({
+                    type: 'workflow_node',
+                    data: {
+                        executionId: execId,
+                        nodeId: event.nodeId || event.data?.nodeType as string || 'unknown',
+                        nodeName: event.message || 'Node',
+                        status: 'started',
+                        workflowName: event.data?.dagName as string,
+                    },
+                });
+                break;
+            case 'node_completed':
+                this.wsServer.broadcast({
+                    type: 'workflow_node',
+                    data: {
+                        executionId: execId,
+                        nodeId: event.nodeId || event.data?.nodeType as string || 'unknown',
+                        nodeName: event.message || 'Node',
+                        status: 'completed',
+                        output: event.data?.output,
+                    },
+                });
+                break;
+            case 'completed':
+                this.wsServer.broadcast({
+                    type: 'workflow_complete',
+                    data: { executionId: execId, status: 'completed', output: { message: event.message } },
+                });
+                this.agentExecutionId = undefined;
+                break;
+            case 'failed':
+                this.wsServer.broadcast({
+                    type: 'workflow_complete',
+                    data: { executionId: execId, status: 'failed', output: { message: event.message } },
+                });
+                this.agentExecutionId = undefined;
+                break;
+        }
+    }
+
+    /**
+     * 将 ToolRegistry 中的占位 execute 绑定到实际实现
+     */
+    private wireToolExecutors(): void {
+        const pathPlanTool = this.agentToolRegistry.get('path_plan');
+        if (pathPlanTool) {
+            pathPlanTool.execute = async (params) => {
+                const result = await this.pathPlanningService.planPath({
+                    entityId: params.entityId as string,
+                    startPos: params.startPos as any,
+                    endPos: params.endPos as any,
+                    entityType: params.entityType as string,
+                    navMeshBounds: this.navMeshCache?.bounds,
+                });
+                return result;
+            };
+        }
+
+        const execPathTool = this.agentToolRegistry.get('execute_path');
+        if (execPathTool) {
+            execPathTool.execute = async (params) => {
+                await this.pathPlanningService.executePath(
+                    params.entityId as string,
+                    params.waypoints as any[],
+                );
+                return { status: 'success' };
+            };
+        }
+
+        const teleportTool = this.agentToolRegistry.get('teleport');
+        if (teleportTool) {
+            teleportTool.execute = async (params) => {
+                if (this.zenohClient.isConnected()) {
+                    const topic = `zho/entity/${params.entityId}/control/teleport`;
+                    await this.zenohClient.publish(topic, JSON.stringify({
+                        entityId: params.entityId,
+                        pose: params.pose,
+                        timestamp: Date.now(),
+                    }));
+                    return { status: 'success' };
+                }
+                throw new Error('Zenoh not connected');
+            };
+        }
+
+        const zenohTool = this.agentToolRegistry.get('zenoh_publish');
+        if (zenohTool) {
+            zenohTool.execute = async (params) => {
+                if (this.zenohClient.isConnected()) {
+                    await this.zenohClient.publish(
+                        params.topic as string,
+                        JSON.stringify(params.payload),
+                    );
+                    return { status: 'success' };
+                }
+                throw new Error('Zenoh not connected');
+            };
+        }
+
+        const entityStatusTool = this.agentToolRegistry.get('get_entity_status');
+        if (entityStatusTool) {
+            entityStatusTool.execute = async (params) => {
+                const contexts = this.contextIndexer.getAllContexts();
+                const found = contexts.find((c: any) => c.entityId === params.entityId);
+                return found || { entityId: params.entityId, status: 'unknown' };
+            };
+        }
+
+        if (this.cozeLlmAdapter) {
+            const llmTool = this.agentToolRegistry.get('llm_query');
+            if (llmTool) {
+                const adapter = this.cozeLlmAdapter;
+                llmTool.execute = async (params) => {
+                    const result = await adapter.query(
+                        params.systemPrompt as string,
+                        params.userMessage as string,
+                        { temperature: params.temperature as number },
+                    );
+                    return { output: result };
+                };
+            }
+        }
+    }
+
+    /**
+     * 处理 Agent 请求（统一入口）
+     */
+    private async handleAgentRequest(clientId: string, data: any): Promise<void> {
+        if (!this.agentCore) {
+            this.wsServer.sendToClient(clientId, {
+                type: 'agent_result',
+                data: { type: 'error', message: 'AgentCore not initialized' },
+            });
+            return;
+        }
+
+        const request = createAgentRequest(
+            data.source || 'ui',
+            {
+                naturalLanguage: data.naturalLanguage || data.message,
+                structuredIntent: data.structuredIntent,
+                context: data.context,
+            },
+        );
+
+        const action = await this.agentCore.process(request);
+
+        this.wsServer.sendToClient(clientId, {
+            type: 'agent_result',
+            data: { requestId: request.id, ...action },
+        });
+
+        if (action.type === 'use_workflow' && action.workflowId) {
+            console.log(`[ZhoCore] Agent selected workflow: ${action.workflowId}`);
+        }
+    }
+
+    private handleRegisterAgentWorkflow(clientId: string, data: any): void {
+        if (!data) {
+            this.wsServer.sendToClient(clientId, {
+                type: 'register_workflow_result',
+                data: { success: false, error: 'Invalid data' },
+            });
+            return;
+        }
+
+        try {
+            const name: string = data.name || 'Unnamed Workflow';
+            const description: string = data.description || '';
+            const keywords = this.extractKeywords(name, description);
+            const wfId = data.id || `wf_custom_${Date.now()}`;
+
+            const catalogEntry: ZenohWorkflowEntry = {
+                id: wfId,
+                name,
+                description,
+                version: data.version || 1,
+                source: 'designer',
+                actions: keywords,
+                keywords,
+                applicableEntityTypes: data.applicableEntityTypes,
+                dag: data.nodes ? { nodes: data.nodes, edges: data.edges || [], inputSchema: data.inputSchema } : undefined,
+                createdAt: data.createdAt || Date.now(),
+                updatedAt: Date.now(),
+            };
+            this.workflowCatalogService.register(catalogEntry);
+
+            if (this.agentCore) {
+                this.agentCore.registerWorkflow({
+                    id: wfId,
+                    name,
+                    description,
+                    actions: keywords,
+                    keywords,
+                    dag: data,
+                });
+            }
+
+            console.log(`[ZhoCore] Registered workflow to catalog + agent: ${name} (keywords: ${keywords.join(', ')})`);
+            this.wsServer.sendToClient(clientId, {
+                type: 'register_workflow_result',
+                data: { success: true, workflowId: wfId, name },
+            });
+        } catch (err) {
+            this.wsServer.sendToClient(clientId, {
+                type: 'register_workflow_result',
+                data: { success: false, error: String(err) },
+            });
+        }
+    }
+
+    private extractKeywords(name: string, description: string): string[] {
+        const text = `${name} ${description}`.toLowerCase();
+        const keywords: string[] = [];
+        const patterns: Array<[RegExp, string]> = [
+            [/路径|规划|path|plan|navigate/g, 'path_plan'],
+            [/审批|approve|approval/g, 'approval'],
+            [/分析|analyze|analysis/g, 'analyze'],
+            [/安全|safety|security/g, 'safety_check'],
+            [/监控|monitor/g, 'monitor'],
+            [/报告|report/g, 'report'],
+        ];
+        for (const [regex, action] of patterns) {
+            if (regex.test(text)) keywords.push(action);
+        }
+        const nameTokens = name.split(/[\s_\-,，]+/).filter(t => t.length >= 2);
+        keywords.push(...nameTokens);
+        return [...new Set(keywords)];
+    }
+
+    /**
+     * 泳道面板元数据/路径点输入 → 发布到 Zenoh + 广播通知
+     */
+    private async handlePublishMetadata(_clientId: string, data: any): Promise<void> {
+        if (!data) return;
+        const { entityId, dataType, payload, timestamp } = data;
+        console.log(`[ZhoCore] Metadata published: ${entityId} -> ${dataType}`, payload);
+
+        if (this.zenohClient) {
+            try {
+                const topic = `zho/metadata/${entityId}/${dataType}`;
+                const buf = new TextEncoder().encode(JSON.stringify({ entityId, dataType, payload, timestamp }));
+                await this.zenohClient.publish(topic, buf);
+            } catch (err) {
+                console.warn('[ZhoCore] Failed to publish metadata to Zenoh:', err);
+            }
+        }
+
+        this.wsServer.broadcast({
+            type: 'metadata_published',
+            data: { entityId, dataType, payload, timestamp },
+        });
+
+        if (this.agentCore) {
+            this.agentCore.notifyExternalTask({
+                source: 'swimlane_input',
+                taskType: dataType === 'waypoint' ? 'manual_waypoint' : 'metadata',
+                entityId,
+                phase: 'published',
+                detail: payload,
+            });
+        }
+    }
+
+    private async handlePublishWorkflowToCoze(clientId: string, data: any): Promise<void> {
+        if (!data) {
+            this.wsServer.sendToClient(clientId, {
+                type: 'publish_workflow_result',
+                data: { success: false, error: 'No workflow data' },
+            });
+            return;
+        }
+
+        try {
+            const config = this.loadCozeConfig();
+            if (!config.runtimeUrl || !config.token || !config.spaceId) {
+                throw new Error('Coze config incomplete: runtimeUrl, token, spaceId required');
+            }
+
+            const result = await this.publishToCozeStudio(config, data);
+
+            this.wsServer.broadcast({
+                type: 'publish_workflow_result',
+                data: result,
+            });
+
+            if (result.success && result.workflowId) {
+                const name: string = data.name || 'Published Workflow';
+                const keywords = this.extractKeywords(name, data.description || '');
+                const wfId = data.id || `wf_coze_${Date.now()}`;
+
+                const catalogEntry: ZenohWorkflowEntry = {
+                    id: wfId,
+                    name,
+                    description: data.description || '',
+                    version: data.version || 1,
+                    source: 'coze',
+                    actions: keywords,
+                    keywords,
+                    cozeWorkflowId: result.workflowId,
+                    dag: data.nodes ? { nodes: data.nodes, edges: data.edges || [], inputSchema: data.inputSchema } : undefined,
+                    createdAt: data.createdAt || Date.now(),
+                    updatedAt: Date.now(),
+                };
+                this.workflowCatalogService.register(catalogEntry);
+
+                if (this.agentCore) {
+                    this.agentCore.registerWorkflow({
+                        id: wfId,
+                        name,
+                        description: data.description || '',
+                        actions: keywords,
+                        keywords,
+                        cozeWorkflowId: result.workflowId,
+                        dag: data,
+                    });
+                }
+                console.log(`[ZhoCore] Published & registered Coze workflow: ${name} → ${result.workflowId}`);
+            }
+        } catch (err) {
+            console.error('[ZhoCore] Coze publish failed:', err);
+            this.wsServer.sendToClient(clientId, {
+                type: 'publish_workflow_result',
+                data: { success: false, error: String(err) },
+            });
+        }
+    }
+
+    private async publishToCozeStudio(config: any, wf: any): Promise<{ success: boolean; workflowId?: string; error?: string }> {
+        const fetchModule = await import('node-fetch');
+        const fetch = fetchModule.default;
+
+        const cozeApi = async (path: string, body: Record<string, unknown>) => {
+            const url = `${config.runtimeUrl}${path}`;
+            const res = await fetch(url, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': `Bearer ${config.token}`,
+                },
+                body: JSON.stringify(body),
+            });
+            if (!res.ok) {
+                const text = await res.text();
+                throw new Error(`Coze API ${path}: ${res.status} ${text}`);
+            }
+            const json = await res.json() as any;
+            return json.data ?? json;
+        };
+
+        const createRes = await cozeApi('/api/workflow_api/create', {
+            space_id: config.spaceId,
+            name: wf.name || 'IDE Workflow',
+            desc: wf.description || '',
+        });
+
+        if (!createRes?.workflow_id) {
+            return { success: false, error: 'Coze API did not return workflow_id' };
+        }
+        const workflowId = createRes.workflow_id;
+
+        const schema = this.workflowToFDL(wf);
+        await cozeApi('/api/workflow_api/save', {
+            workflow_id: workflowId,
+            space_id: config.spaceId,
+            schema: JSON.stringify(schema),
+            name: wf.name || 'IDE Workflow',
+            desc: wf.description || '',
+        });
+
+        await cozeApi('/api/workflow_api/publish', {
+            workflow_id: workflowId,
+            space_id: config.spaceId,
+        });
+
+        return { success: true, workflowId };
+    }
+
+    private workflowToFDL(wf: any): Record<string, unknown> {
+        const nodeTypeMap: Record<string, string> = {
+            start: 'Start', end: 'End', llm: 'LLM',
+            code: 'Code', question: 'Question', condition: 'If',
+        };
+
+        const fdlNodes = (wf.nodes || []).map((n: any) => {
+            const base: Record<string, unknown> = {
+                id: n.id,
+                type: nodeTypeMap[n.type] || n.type,
+                name: n.data?.label || n.id,
+                position: n.position,
+            };
+            if (n.type === 'llm') {
+                base.config = {
+                    model: n.data?.model || 'qwen2.5:7b',
+                    system_prompt: n.data?.systemPrompt || '',
+                    temperature: n.data?.temperature ?? 0.3,
+                };
+            } else if (n.type === 'code') {
+                base.config = { code: n.data?.code || '' };
+            } else if (n.type === 'question') {
+                base.config = {
+                    prompt: n.data?.prompt || '',
+                    options: n.data?.options || ['APPROVE', 'REJECT'],
+                    interrupt_type: 'question',
+                };
+            } else if (n.type === 'condition') {
+                base.config = { expression: n.data?.expression || '' };
+            }
+            return base;
+        });
+
+        return {
+            version: '1.0',
+            nodes: fdlNodes,
+            edges: (wf.edges || []).map((e: any) => ({
+                id: e.id, source: e.source, target: e.target,
+                source_handle: e.sourceHandle, label: e.label,
+            })),
+        };
+    }
+
+    private loadCozeConfig(): any {
+        try {
+            const path = require('path');
+            const fs = require('fs');
+            const configPath = path.resolve(__dirname, '../../../../configs/coze-config.json');
+            const raw = fs.readFileSync(configPath, 'utf-8');
+            return JSON.parse(raw);
+        } catch (err) {
+            console.warn('[ZhoCore] Failed to load coze-config.json:', err);
+            return {};
+        }
+    }
+
+    /**
+     * 辅助地图 plan_path → 经 AgentCore 统一调度（与 task-panel 对等）
+     */
+    private async handlePathPlanViaAgent(clientId: string, data: any): Promise<void> {
+        if (!data?.entityId || !data?.startPos || !data?.endPos) {
+            console.warn(`[ZhoCore] Invalid plan_path request from ${clientId}`);
+            this.wsServer.sendToClient(clientId, {
+                type: 'path_plan_result',
+                data: { status: 'failed', waypoints: [], message: 'Invalid request' },
+            });
+            return;
+        }
+
+        const agentDisplayName = this.resolveDisplayName(data.entityId);
+        console.log(`[ZhoCore] Path plan via Agent: ${agentDisplayName} (${data.entityId}) → (${data.endPos.x?.toFixed(0)}, ${data.endPos.y?.toFixed(0)})`);
+
+        if (this.agentCore) {
+            const request = createAgentRequest('minimap', {
+                naturalLanguage: `为实体 ${agentDisplayName} 规划路径，从 (${data.startPos.x?.toFixed(0)}, ${data.startPos.y?.toFixed(0)}) 到 (${data.endPos.x?.toFixed(0)}, ${data.endPos.y?.toFixed(0)})`,
+                structuredIntent: {
+                    action: 'path_plan',
+                    params: {
+                        entityId: data.entityId,
+                        startPos: data.startPos,
+                        endPos: data.endPos,
+                        entityType: data.entityType,
+                    },
+                    entityId: data.entityId,
+                },
+                context: { source: 'minimap', entityId: data.entityId },
+            });
+
+            this.wsServer.broadcast({
+                type: 'agent_event',
+                data: {
+                    requestId: request.id,
+                    eventType: 'thinking',
+                    message: `[辅助地图] 路径规划: ${agentDisplayName}`,
+                    timestamp: Date.now(),
+                },
+            });
+
+            const action = await this.agentCore.process(request);
+
+            this.wsServer.broadcast({
+                type: 'agent_result',
+                data: { requestId: request.id, source: 'minimap', ...action },
+            });
+
+            console.log(`[ZhoCore] Agent path plan result: ${action.type} - ${action.message}`);
+        }
+
+        await this.handlePathPlanRequest(clientId, data);
+    }
+
+    /**
+     * 路径规划专用执行 — TaskContext、审批、waypoints 提取等特化逻辑
      * 优先使用 streamWorkflow (SSE) 实现流式节点进度 + Decision Gate 审批；
      * 若 Coze 不可用或无 streamWorkflow 方法，降级到同步 planPath。
      */
@@ -644,6 +1426,8 @@ export class ZhoCoreBackendService implements BackendApplicationContribution {
 
     /**
      * 流式路径规划：通过 Coze streamWorkflow SSE，实时广播节点事件到前端
+     * 同样由 TaskContext 驱动——如果 Coze 失败则 fallback 到 handlePathPlanSync，
+     * 后者会自己创建一个新的 TaskContext。
      */
     private async handlePathPlanStream(clientId: string, data: any): Promise<void> {
         const executionId = `pp-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
@@ -651,7 +1435,35 @@ export class ZhoCoreBackendService implements BackendApplicationContribution {
         const workflowId = config.pathPlanningWorkflowId || '7610608537433014272';
 
         const entityId = data.entityId;
-        const displayName = entityId;
+        const displayName = this.resolveDisplayName(entityId);
+
+        const entities: TaskEntity[] = [{
+            entityId,
+            role: 'primary',
+            category: 'machine',
+            displayName,
+        }];
+
+        const taskCtx = this.taskContextManager.createTask(
+            'path_planning',
+            { startPos: data.startPos, endPos: data.endPos, entityType: data.entityType },
+            entities,
+            { source: 'coze_stream', clientId, cozeWorkflowId: workflowId },
+        );
+        const taskId = taskCtx.id;
+        this.activeTaskByExecution.set(executionId, taskId);
+
+        if (this.agentCore) {
+            this.agentCore.notifyExternalTask({
+                source: 'minimap',
+                taskType: 'path_planning',
+                entityId,
+                phase: 'created',
+                detail: { startPos: data.startPos, endPos: data.endPos, taskContextId: taskId, cozeWorkflowId: workflowId },
+            });
+        }
+
+        this.taskContextManager.transitionPhase(taskId, 'planning');
 
         const params: Record<string, string> = {
             start: JSON.stringify(data.startPos),
@@ -668,6 +1480,12 @@ export class ZhoCoreBackendService implements BackendApplicationContribution {
                 params,
                 (event) => {
                     if (event.event === 'node_start') {
+                        this.taskContextManager.recordMachineStep(taskId, {
+                            stepId: event.data.node_id || 'unknown',
+                            stepName: event.data.node_name || event.data.node_id || 'Node',
+                            startedAt: Date.now(),
+                            success: true,
+                        });
                         this.wsServer.broadcast({
                             type: 'workflow_node',
                             data: {
@@ -675,6 +1493,7 @@ export class ZhoCoreBackendService implements BackendApplicationContribution {
                                 nodeId: event.data.node_id || 'unknown',
                                 nodeName: event.data.node_name || event.data.node_id || 'Node',
                                 status: 'started',
+                                taskContextId: taskId,
                                 ...(isFirstNode ? { workflowName: '路径规划', entityDisplayName: displayName } : {}),
                             }
                         });
@@ -688,6 +1507,7 @@ export class ZhoCoreBackendService implements BackendApplicationContribution {
                                 nodeName: event.data.node_name || event.data.node_id || 'Node',
                                 status: 'completed',
                                 output: event.data.output,
+                                taskContextId: taskId,
                             }
                         });
                     }
@@ -695,6 +1515,9 @@ export class ZhoCoreBackendService implements BackendApplicationContribution {
             );
 
             if (result.interrupted && result.interruptData) {
+                this.taskContextManager.transitionPhase(taskId, 'awaiting_approval');
+                const approvalPresentedAt = Date.now();
+
                 this.wsServer.broadcast({
                     type: 'workflow_interrupt',
                     data: {
@@ -702,6 +1525,7 @@ export class ZhoCoreBackendService implements BackendApplicationContribution {
                         workflowName: '路径规划',
                         entityId,
                         entityDisplayName: displayName,
+                        taskContextId: taskId,
                         interruptData: result.interruptData,
                     }
                 });
@@ -715,7 +1539,16 @@ export class ZhoCoreBackendService implements BackendApplicationContribution {
                 });
                 this.pendingInterrupts.delete(executionId);
 
+                const decisionLatencyMs = Date.now() - approvalPresentedAt;
+
                 if (decision.decision === 'APPROVE') {
+                    this.taskContextManager.recordDecision(taskId, {
+                        decision: 'approve', decidedBy: 'human',
+                        decidedAt: Date.now(), latencyMs: decisionLatencyMs, reason: decision.reason,
+                    });
+                    this.taskContextManager.recordHumanIntervention(taskId, 'approve', decisionLatencyMs);
+                    this.taskContextManager.transitionPhase(taskId, 'approved');
+
                     const resumeResult = await this.cozeClient!.resumeWorkflow!(
                         workflowId,
                         result.executeId,
@@ -725,14 +1558,22 @@ export class ZhoCoreBackendService implements BackendApplicationContribution {
                     );
                     console.log(`[ZhoCore] Workflow resumed: executeId=${resumeResult.executeId}`);
                 } else {
+                    this.taskContextManager.recordDecision(taskId, {
+                        decision: 'reject', decidedBy: 'human',
+                        decidedAt: Date.now(), latencyMs: decisionLatencyMs, reason: decision.reason,
+                    });
+                    this.taskContextManager.recordHumanIntervention(taskId, 'reject', decisionLatencyMs);
+                    this.taskContextManager.completeTask(taskId, 'failed', { message: 'Rejected by user' });
+
                     this.wsServer.broadcast({
                         type: 'workflow_complete',
-                        data: { executionId, status: 'failed', output: { message: 'Rejected by user' } }
+                        data: { executionId, status: 'failed', output: { message: 'Rejected by user' }, taskContextId: taskId }
                     });
                     this.wsServer.sendToClient(clientId, {
                         type: 'path_plan_result',
-                        data: { status: 'failed', waypoints: [], message: 'Rejected by user', entityId }
+                        data: { status: 'failed', waypoints: [], message: 'Rejected by user', entityId, taskContextId: taskId }
                     });
+                    this.activeTaskByExecution.delete(executionId);
                     return;
                 }
             }
@@ -740,18 +1581,25 @@ export class ZhoCoreBackendService implements BackendApplicationContribution {
             const waypoints = this.extractWaypointsFromCozeOutput(result);
             if (!waypoints || waypoints.length < 2) {
                 console.warn('[ZhoCore] Coze 未返回有效路径点，降级到本地计算。Coze output:', JSON.stringify(result).slice(0, 500));
+                this.taskContextManager.completeTask(taskId, 'failed', { message: 'Coze 无有效路径，降级' });
+                this.activeTaskByExecution.delete(executionId);
                 this.wsServer.broadcast({
                     type: 'workflow_node',
-                    data: { executionId, nodeId: 'coze_fallback', nodeName: 'Coze 无路径 → 本地计算', status: 'started' }
+                    data: { executionId, nodeId: 'coze_fallback', nodeName: 'Coze 无路径 → 本地计算', status: 'started', taskContextId: taskId }
                 });
                 await this.handlePathPlanSync(clientId, data);
                 return;
             }
 
+            this.taskContextManager.setPlanResult(taskId, { waypoints, source: 'coze' });
+
             if (!result.interrupted) {
+                this.taskContextManager.transitionPhase(taskId, 'awaiting_approval');
+                const approvalPresentedAt = Date.now();
+
                 this.wsServer.broadcast({
                     type: 'workflow_node',
-                    data: { executionId, nodeId: 'approval', nodeName: '人工审批', status: 'started' }
+                    data: { executionId, nodeId: 'approval', nodeName: '人工审批', status: 'started', taskContextId: taskId }
                 });
 
                 const startPt = waypoints[0];
@@ -763,6 +1611,7 @@ export class ZhoCoreBackendService implements BackendApplicationContribution {
                         workflowName: '路径规划 (Coze)',
                         entityId,
                         entityDisplayName: displayName,
+                        taskContextId: taskId,
                         interruptData: {
                             实体: displayName,
                             起点: `(${this.fmtNum(startPt.x)}, ${this.fmtNum(startPt.y)}, ${this.fmtNum(startPt.z)})`,
@@ -778,38 +1627,57 @@ export class ZhoCoreBackendService implements BackendApplicationContribution {
                 });
                 this.pendingInterrupts.delete(executionId);
 
+                const decisionLatencyMs = Date.now() - approvalPresentedAt;
+
                 if (localDecision.decision !== 'APPROVE') {
+                    this.taskContextManager.recordDecision(taskId, {
+                        decision: 'reject', decidedBy: 'human',
+                        decidedAt: Date.now(), latencyMs: decisionLatencyMs, reason: localDecision.reason,
+                    });
+                    this.taskContextManager.recordHumanIntervention(taskId, 'reject', decisionLatencyMs);
+                    this.taskContextManager.completeTask(taskId, 'failed', { message: `用户拒绝: ${localDecision.reason || ''}` });
+
                     this.wsServer.broadcast({
                         type: 'workflow_node',
-                        data: { executionId, nodeId: 'approval', nodeName: '人工审批', status: 'failed' }
+                        data: { executionId, nodeId: 'approval', nodeName: '人工审批', status: 'failed', taskContextId: taskId }
                     });
                     this.wsServer.broadcast({
                         type: 'workflow_complete',
-                        data: { executionId, status: 'failed', output: { message: `用户拒绝: ${localDecision.reason || ''}` } }
+                        data: { executionId, status: 'failed', output: { message: `用户拒绝: ${localDecision.reason || ''}` }, taskContextId: taskId }
                     });
                     this.wsServer.sendToClient(clientId, {
                         type: 'path_plan_result',
-                        data: { status: 'rejected', waypoints: [], entityId, message: localDecision.reason || '用户拒绝' }
+                        data: { status: 'rejected', waypoints: [], entityId, message: localDecision.reason || '用户拒绝', taskContextId: taskId }
                     });
+                    this.activeTaskByExecution.delete(executionId);
                     return;
                 }
 
+                this.taskContextManager.recordDecision(taskId, {
+                    decision: 'approve', decidedBy: 'human',
+                    decidedAt: Date.now(), latencyMs: decisionLatencyMs, reason: localDecision.reason,
+                });
+                this.taskContextManager.recordHumanIntervention(taskId, 'approve', decisionLatencyMs);
+                this.taskContextManager.transitionPhase(taskId, 'approved');
+
                 this.wsServer.broadcast({
                     type: 'workflow_node',
-                    data: { executionId, nodeId: 'approval', nodeName: '人工审批', status: 'completed' }
+                    data: { executionId, nodeId: 'approval', nodeName: '人工审批', status: 'completed', taskContextId: taskId }
                 });
             }
 
             this.wsServer.broadcast({
                 type: 'workflow_complete',
-                data: { executionId, status: 'completed', output: { waypointCount: waypoints.length } }
+                data: { executionId, status: 'completed', output: { waypointCount: waypoints.length }, taskContextId: taskId }
             });
             this.wsServer.sendToClient(clientId, {
                 type: 'path_plan_result',
-                data: { status: 'success', waypoints, entityId }
+                data: { status: 'success', waypoints, entityId, taskContextId: taskId }
             });
         } catch (error) {
             console.error('[ZhoCore] Stream workflow failed, falling back to local planning:', error);
+            try { this.taskContextManager.completeTask(taskId, 'failed', { error: String(error) }); } catch { /* may already be completed */ }
+            this.activeTaskByExecution.delete(executionId);
             await this.handlePathPlanSync(clientId, data);
         }
     }
@@ -831,12 +1699,56 @@ export class ZhoCoreBackendService implements BackendApplicationContribution {
     }
 
     /**
-     * 同步路径规划 — 计算 waypoints 后进入审批环节，用户确认后才发送结果
+     * 同步路径规划 — 用 TaskContext 驱动全流程，计算 waypoints 后进入审批环节
      */
     private async handlePathPlanSync(clientId: string, data: any): Promise<void> {
         const executionId = `pp-sync-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
         const entityId = data.entityId;
+        const displayName = this.resolveDisplayName(entityId);
 
+        const entities: TaskEntity[] = [{
+            entityId,
+            role: 'primary',
+            category: 'machine',
+            displayName,
+        }];
+
+        const taskCtx = this.taskContextManager.createTask(
+            'path_planning',
+            { startPos: data.startPos, endPos: data.endPos, entityType: data.entityType },
+            entities,
+            { source: 'sync', clientId },
+        );
+        const taskId = taskCtx.id;
+        this.activeTaskByExecution.set(executionId, taskId);
+
+        if (this.agentCore) {
+            this.agentCore.notifyExternalTask({
+                source: 'minimap',
+                taskType: 'path_planning',
+                entityId,
+                phase: 'created',
+                detail: { startPos: data.startPos, endPos: data.endPos, taskContextId: taskId },
+            });
+        }
+
+        const template = this.taskContextManager.getTemplate('path_planning');
+        if (template) {
+            this.dashboardGen.generate(taskCtx, template).then(config => {
+                const ctx = this.taskContextManager.getTask(taskId);
+                if (ctx) {
+                    ctx.dashboardConfig = config;
+                    ctx.updatedAt = Date.now();
+                    console.log(`[ZhoCore] Dashboard config generated for task ${taskId}: ${config.components.length} components`);
+                }
+            }).catch(err => {
+                console.warn(`[ZhoCore] Dashboard generation failed for task ${taskId}:`, err);
+            });
+        }
+
+        this.taskContextManager.transitionPhase(taskId, 'planning');
+
+        const inputParseStart = Date.now();
         this.wsServer.broadcast({
             type: 'workflow_node',
             data: {
@@ -845,19 +1757,25 @@ export class ZhoCoreBackendService implements BackendApplicationContribution {
                 nodeName: '输入解析',
                 status: 'started',
                 workflowName: '路径规划',
-                entityDisplayName: entityId,
+                entityDisplayName: displayName,
+                taskContextId: taskId,
             }
         });
 
         try {
+            this.taskContextManager.recordMachineStep(taskId, {
+                stepId: 'input_parse', stepName: '输入解析',
+                startedAt: inputParseStart, completedAt: Date.now(), success: true,
+            });
             this.wsServer.broadcast({
                 type: 'workflow_node',
-                data: { executionId, nodeId: 'input_parse', nodeName: '输入解析', status: 'completed' }
+                data: { executionId, nodeId: 'input_parse', nodeName: '输入解析', status: 'completed', taskContextId: taskId }
             });
 
+            const pathCalcStart = Date.now();
             this.wsServer.broadcast({
                 type: 'workflow_node',
-                data: { executionId, nodeId: 'path_calc', nodeName: '路径计算', status: 'started' }
+                data: { executionId, nodeId: 'path_calc', nodeName: '路径计算', status: 'started', taskContextId: taskId }
             });
 
             const result = await this.pathPlanningService.planPath({
@@ -869,97 +1787,173 @@ export class ZhoCoreBackendService implements BackendApplicationContribution {
             });
 
             if (result.status === 'failed') {
+                this.taskContextManager.recordMachineStep(taskId, {
+                    stepId: 'path_calc', stepName: '路径计算',
+                    startedAt: pathCalcStart, completedAt: Date.now(), success: false,
+                });
                 this.wsServer.broadcast({
                     type: 'workflow_node',
-                    data: { executionId, nodeId: 'path_calc', nodeName: '路径计算', status: 'failed' }
+                    data: { executionId, nodeId: 'path_calc', nodeName: '路径计算', status: 'failed', taskContextId: taskId }
                 });
                 this.wsServer.broadcast({
                     type: 'workflow_complete',
-                    data: { executionId, status: 'failed', output: { message: result.message } }
+                    data: { executionId, status: 'failed', output: { message: result.message }, taskContextId: taskId }
                 });
+                this.taskContextManager.completeTask(taskId, 'failed', { message: result.message });
                 this.wsServer.sendToClient(clientId, { type: 'path_plan_result', data: result });
+                this.activeTaskByExecution.delete(executionId);
                 return;
             }
 
-            this.wsServer.broadcast({
-                type: 'workflow_node',
-                data: { executionId, nodeId: 'path_calc', nodeName: '路径计算', status: 'completed' }
+            this.taskContextManager.recordMachineStep(taskId, {
+                stepId: 'path_calc', stepName: '路径计算',
+                startedAt: pathCalcStart, completedAt: Date.now(), success: true,
             });
-
             this.wsServer.broadcast({
                 type: 'workflow_node',
-                data: { executionId, nodeId: 'approval', nodeName: '人工审批', status: 'started' }
+                data: { executionId, nodeId: 'path_calc', nodeName: '路径计算', status: 'completed', taskContextId: taskId }
             });
 
             const waypoints = result.waypoints || [];
-            const startPt = waypoints[0] || data.startPos;
-            const endPt = waypoints[waypoints.length - 1] || data.endPos;
-
-            this.wsServer.broadcast({
-                type: 'workflow_interrupt',
-                data: {
-                    executionId,
-                    workflowName: '路径规划',
-                    entityId,
-                    entityDisplayName: entityId,
-                    interruptData: {
-                        实体: entityId,
-                        起点: `(${this.fmtNum(startPt.x)}, ${this.fmtNum(startPt.y)}, ${this.fmtNum(startPt.z)})`,
-                        终点: `(${this.fmtNum(endPt.x)}, ${this.fmtNum(endPt.y)}, ${this.fmtNum(endPt.z)})`,
-                        路径点数: waypoints.length,
-                        waypoints,
-                    },
-                }
+            this.taskContextManager.setPlanResult(taskId, {
+                waypoints,
+                totalDistance: result.totalDistance,
+                estimatedSeconds: result.estimatedTimeSeconds,
             });
 
-            const decision = await new Promise<{ decision: string; reason?: string }>((resolve) => {
-                this.pendingInterrupts.set(executionId, {
-                    resolve,
-                    workflowId: 'local-path-plan',
-                    executeId: executionId,
+            // ── 审批决策引擎 ──
+            const template = this.taskContextManager.getTemplate('path_planning');
+            const approvalPolicy = template?.approvalPolicy ?? { mode: 'auto' as const };
+            const taskCtx = this.taskContextManager.getTask(taskId)!;
+            const engineDecision = await this.approvalEngine.evaluate(taskCtx, approvalPolicy);
+            console.log(`[ZhoCore] ApprovalEngine: needsApproval=${engineDecision.needsApproval}, confidence=${engineDecision.confidence}, by=${engineDecision.decidedBy}, reason=${engineDecision.reason}`);
+
+            if (!engineDecision.needsApproval) {
+                // 自动审批 — 跳过人工审批
+                this.taskContextManager.recordDecision(taskId, {
+                    decision: 'approve', decidedBy: 'auto',
+                    decidedAt: Date.now(), latencyMs: 0, reason: engineDecision.reason,
                 });
-            });
-            this.pendingInterrupts.delete(executionId);
+                this.taskContextManager.transitionPhase(taskId, 'approved');
 
-            console.log(`[ZhoCore] Path plan decision: ${decision.decision} for ${executionId}`);
-
-            if (decision.decision === 'APPROVE') {
                 this.wsServer.broadcast({
                     type: 'workflow_node',
-                    data: { executionId, nodeId: 'approval', nodeName: '人工审批', status: 'completed' }
+                    data: { executionId, nodeId: 'approval', nodeName: '自动审批', status: 'completed', taskContextId: taskId }
                 });
                 this.wsServer.broadcast({
                     type: 'workflow_complete',
-                    data: { executionId, status: 'completed', output: { waypointCount: waypoints.length } }
+                    data: { executionId, status: 'completed', output: { waypointCount: waypoints.length, autoApproved: true }, taskContextId: taskId }
                 });
                 this.wsServer.sendToClient(clientId, {
                     type: 'path_plan_result',
-                    data: result
+                    data: { ...result, taskContextId: taskId }
                 });
             } else {
+                // 需要人工审批
+                this.taskContextManager.transitionPhase(taskId, 'awaiting_approval');
+                const approvalPresentedAt = Date.now();
+
                 this.wsServer.broadcast({
                     type: 'workflow_node',
-                    data: { executionId, nodeId: 'approval', nodeName: '人工审批', status: 'failed' }
+                    data: { executionId, nodeId: 'approval', nodeName: '人工审批', status: 'started', taskContextId: taskId }
                 });
+
+                const startPt = waypoints[0] || data.startPos;
+                const endPt = waypoints[waypoints.length - 1] || data.endPos;
+
                 this.wsServer.broadcast({
-                    type: 'workflow_complete',
-                    data: { executionId, status: 'failed', output: { message: `用户拒绝: ${decision.reason || '无理由'}` } }
+                    type: 'workflow_interrupt',
+                    data: {
+                        executionId,
+                        workflowName: '路径规划',
+                        entityId,
+                        entityDisplayName: displayName,
+                        taskContextId: taskId,
+                        interruptData: {
+                            实体: displayName,
+                            起点: `(${this.fmtNum(startPt.x)}, ${this.fmtNum(startPt.y)}, ${this.fmtNum(startPt.z)})`,
+                            终点: `(${this.fmtNum(endPt.x)}, ${this.fmtNum(endPt.y)}, ${this.fmtNum(endPt.z)})`,
+                            路径点数: waypoints.length,
+                            审批原因: engineDecision.reason,
+                            waypoints,
+                        },
+                    }
                 });
-                this.wsServer.sendToClient(clientId, {
-                    type: 'path_plan_result',
-                    data: { status: 'rejected', waypoints: [], entityId, message: decision.reason || '用户拒绝' }
+
+                const decision = await new Promise<{ decision: string; reason?: string }>((resolve) => {
+                    this.pendingInterrupts.set(executionId, {
+                        resolve,
+                        workflowId: 'local-path-plan',
+                        executeId: executionId,
+                    });
                 });
+                this.pendingInterrupts.delete(executionId);
+
+                const decisionLatencyMs = Date.now() - approvalPresentedAt;
+                console.log(`[ZhoCore] Path plan decision: ${decision.decision} for ${executionId} (latency ${decisionLatencyMs}ms)`);
+
+                if (decision.decision === 'APPROVE') {
+                    this.taskContextManager.recordDecision(taskId, {
+                        decision: 'approve',
+                        decidedBy: 'human',
+                        decidedAt: Date.now(),
+                        latencyMs: decisionLatencyMs,
+                        reason: decision.reason,
+                    });
+                    this.taskContextManager.recordHumanIntervention(taskId, 'approve', decisionLatencyMs);
+                    this.taskContextManager.transitionPhase(taskId, 'approved');
+
+                    this.wsServer.broadcast({
+                        type: 'workflow_node',
+                        data: { executionId, nodeId: 'approval', nodeName: '人工审批', status: 'completed', taskContextId: taskId }
+                    });
+                    this.wsServer.broadcast({
+                        type: 'workflow_complete',
+                        data: { executionId, status: 'completed', output: { waypointCount: waypoints.length }, taskContextId: taskId }
+                    });
+                    this.wsServer.sendToClient(clientId, {
+                        type: 'path_plan_result',
+                        data: { ...result, taskContextId: taskId }
+                    });
+                } else {
+                    this.taskContextManager.recordDecision(taskId, {
+                        decision: 'reject',
+                        decidedBy: 'human',
+                        decidedAt: Date.now(),
+                        latencyMs: decisionLatencyMs,
+                        reason: decision.reason,
+                    });
+                    this.taskContextManager.recordHumanIntervention(taskId, 'reject', decisionLatencyMs);
+                    this.taskContextManager.transitionPhase(taskId, 'rejected');
+                    this.taskContextManager.completeTask(taskId, 'failed', { message: `用户拒绝: ${decision.reason || ''}` });
+
+                    this.wsServer.broadcast({
+                        type: 'workflow_node',
+                        data: { executionId, nodeId: 'approval', nodeName: '人工审批', status: 'failed', taskContextId: taskId }
+                    });
+                    this.wsServer.broadcast({
+                        type: 'workflow_complete',
+                        data: { executionId, status: 'failed', output: { message: `用户拒绝: ${decision.reason || '无理由'}` }, taskContextId: taskId }
+                    });
+                    this.wsServer.sendToClient(clientId, {
+                        type: 'path_plan_result',
+                        data: { status: 'rejected', waypoints: [], entityId, message: decision.reason || '用户拒绝', taskContextId: taskId }
+                    });
+                    this.activeTaskByExecution.delete(executionId);
+                }
             }
         } catch (error) {
             console.error('[ZhoCore] Path planning failed:', error);
+            this.taskContextManager.completeTask(taskId, 'failed', { error: String(error) });
             this.wsServer.broadcast({
                 type: 'workflow_complete',
-                data: { executionId, status: 'failed', output: { error: String(error) } }
+                data: { executionId, status: 'failed', output: { error: String(error) }, taskContextId: taskId }
             });
             this.wsServer.sendToClient(clientId, {
                 type: 'path_plan_result',
-                data: { status: 'failed', waypoints: [], message: String(error) }
+                data: { status: 'failed', waypoints: [], message: String(error), taskContextId: taskId }
             });
+            this.activeTaskByExecution.delete(executionId);
         }
     }
 
@@ -984,6 +1978,25 @@ export class ZhoCoreBackendService implements BackendApplicationContribution {
 
         console.log(`[ZhoCore] Execute path: ${data.entityId}, ${data.waypoints.length} waypoints`);
 
+        const taskContextId: string | undefined = data.taskContextId || this.findTaskForEntity(data.entityId);
+        const estimatedSeconds = data.estimatedSeconds as number | undefined;
+
+        if (taskContextId) {
+            try {
+                const calibrated = this.calibrateEstimate(estimatedSeconds, 'path_planning');
+                this.taskContextManager.startExecution(taskContextId, calibrated);
+                this.taskContextManager.recordHumanIntervention(taskContextId, 'execute_path');
+                const execId = Array.from(this.activeTaskByExecution.entries()).find(([, tid]) => tid === taskContextId)?.[0];
+                this.waypointTracker.set(data.entityId, {
+                    total: data.waypoints.length,
+                    reached: 0,
+                    taskContextId,
+                    waypoints: data.waypoints,
+                    executionId: execId,
+                });
+            } catch { /* task may not exist */ }
+        }
+
         try {
             await this.pathPlanningService.executePath(
                 data.entityId,
@@ -998,14 +2011,192 @@ export class ZhoCoreBackendService implements BackendApplicationContribution {
 
             this.wsServer.sendToClient(clientId, {
                 type: 'execute_path_result',
-                data: { status: 'success', entityId: data.entityId, waypointCount: data.waypoints.length }
+                data: { status: 'success', entityId: data.entityId, waypointCount: data.waypoints.length, taskContextId }
             });
         } catch (error) {
             console.error('[ZhoCore] Execute path failed:', error);
+            if (taskContextId) {
+                try { this.taskContextManager.completeTask(taskContextId, 'failed', { error: String(error) }); } catch { /* ignore */ }
+            }
             this.wsServer.sendToClient(clientId, {
                 type: 'execute_path_result',
-                data: { status: 'failed', message: String(error) }
+                data: { status: 'failed', message: String(error), taskContextId }
             });
+        }
+    }
+
+    /**
+     * 查找某实体当前关联的、处于指定阶段的 TaskContext
+     */
+    private findTaskForEntity(entityId: string, ...phases: string[]): string | undefined {
+        const allowed = phases.length > 0 ? phases : ['approved'];
+        for (const [, taskId] of this.activeTaskByExecution) {
+            const ctx = this.taskContextManager.getTask(taskId);
+            if (ctx && ctx.entities.some(e => e.entityId === entityId) && allowed.includes(ctx.phase)) {
+                return taskId;
+            }
+        }
+        return undefined;
+    }
+
+    /**
+     * 处理 path_complete 实体事件：将关联任务标记为 completed
+     */
+    private handlePathCompleteEvent(entityId: string): void {
+        const taskId = this.findTaskForEntity(entityId, 'executing', 'approved');
+        if (!taskId) return;
+
+        try {
+            this.taskContextManager.completeTask(taskId, 'success', { completedBy: 'path_complete', entityId });
+            console.log(`[ZhoCore] Task ${taskId} completed via path_complete for entity ${entityId}`);
+
+            for (const [execId, tid] of this.activeTaskByExecution) {
+                if (tid === taskId) {
+                    this.activeTaskByExecution.delete(execId);
+                    break;
+                }
+            }
+        } catch (err) {
+            console.warn(`[ZhoCore] Failed to complete task ${taskId} on path_complete:`, err);
+        }
+    }
+
+    /**
+     * UAID → 短名映射：从 UAID 格式提取基础实体名进行模糊匹配
+     * 例如: BP_Warhound_C_UAID_C0470E57A238E4B402_1798695706 → BP_Warhound_C-6
+     */
+    private resolveEntityId(rawId: string): string {
+        if (this.entityIdAliases.has(rawId)) {
+            return this.entityIdAliases.get(rawId)!;
+        }
+
+        if (this.waypointTracker.has(rawId)) return rawId;
+
+        const uaidMatch = rawId.match(/^(.+?)_UAID_/);
+        if (uaidMatch) {
+            const prefix = uaidMatch[1];
+            for (const trackedId of this.waypointTracker.keys()) {
+                const trackedPrefix = trackedId.replace(/-\d+$/, '');
+                if (trackedPrefix === prefix || trackedId.startsWith(prefix)) {
+                    this.entityIdAliases.set(rawId, trackedId);
+                    console.log(`[ZhoCore] Entity alias: ${rawId} → ${trackedId}`);
+                    return trackedId;
+                }
+            }
+        }
+
+        return rawId;
+    }
+
+    /**
+     * UE 蓝图类名 → 中文显示名映射。
+     * key 为类名前缀（不含实例后缀 -N），value 为显示名。
+     */
+    private static readonly UE_CLASS_DISPLAY_NAMES: Record<string, string> = {
+        'BP_Warhound_C': '机器狗',
+        'B_Hero_ShooterMannequin_C': '操作员',
+    };
+
+    /**
+     * 从 entityId 提取 UE 类名前缀：
+     *   BP_Warhound_C_UAID_xxx → BP_Warhound_C
+     *   BP_Warhound_C-3        → BP_Warhound_C
+     *   some-other-id          → some-other-id（原样返回）
+     */
+    private extractClassPrefix(entityId: string): string {
+        const uaid = entityId.match(/^(.+?)_UAID_/);
+        if (uaid) return uaid[1];
+        const inst = entityId.match(/^(.+?)-\d+$/);
+        if (inst) return inst[1];
+        return entityId;
+    }
+
+    /**
+     * 解析实体的展示名称：
+     *  1) NodeRegistry 精确匹配（已有注册 displayName）
+     *  2) resolveEntityId 别名匹配
+     *  3) 按类名前缀在注册表中模糊查找
+     *  4) UE 类名映射表 → 降级到类名前缀
+     */
+    private resolveDisplayName(entityId: string): string {
+        const prefix = this.extractClassPrefix(entityId);
+        const mapped = ZhoCoreBackendService.UE_CLASS_DISPLAY_NAMES[prefix];
+
+        const direct = this.nodeRegistry.getNode(entityId);
+        if (direct?.displayName && direct.displayName !== entityId
+            && direct.displayName !== prefix) {
+            return direct.displayName;
+        }
+
+        const resolvedId = this.resolveEntityId(entityId);
+        if (resolvedId !== entityId) {
+            const aliased = this.nodeRegistry.getNode(resolvedId);
+            if (aliased?.displayName && aliased.displayName !== resolvedId) {
+                return aliased.displayName;
+            }
+        }
+
+        for (const regNode of this.nodeRegistry.getAllNodes()) {
+            if (this.extractClassPrefix(regNode.nodeId) === prefix
+                && regNode.displayName
+                && regNode.displayName !== regNode.nodeId
+                && regNode.displayName !== prefix) {
+                return regNode.displayName;
+            }
+        }
+
+        return mapped || prefix;
+    }
+
+    /**
+     * 处理 waypoint_reached 事件：广播到达的路径点坐标，计数到达全部 waypoints 时视为任务完成
+     */
+    private handleWaypointReached(entityId: string): void {
+        const tracker = this.waypointTracker.get(entityId);
+        if (!tracker) return;
+
+        tracker.reached++;
+        const displayName = this.resolveDisplayName(entityId);
+        const wp = tracker.waypoints[tracker.reached - 1];
+        const coordStr = wp ? `(${this.fmtNum(wp.x)}, ${this.fmtNum(wp.y)}, ${this.fmtNum(wp.z)})` : '';
+
+        console.log(`[ZhoCore] Waypoint reached: ${displayName} ${coordStr} (${tracker.reached}/${tracker.total})`);
+
+        this.wsServer.broadcast({
+            type: 'entity_event',
+            data: {
+                entityId,
+                eventType: 'waypoint_reached',
+                displayName,
+                waypointIndex: tracker.reached,
+                waypointTotal: tracker.total,
+                coordinate: wp || null,
+                description: `${displayName} 到达路径点 ${tracker.reached}/${tracker.total} ${coordStr}`,
+                taskContextId: tracker.taskContextId,
+            }
+        });
+
+        if (tracker.executionId) {
+            this.wsServer.broadcast({
+                type: 'workflow_node',
+                data: {
+                    executionId: tracker.executionId,
+                    nodeId: `waypoint_${tracker.reached}`,
+                    nodeName: `到达路径点 ${tracker.reached}/${tracker.total} ${coordStr}`,
+                    status: 'completed',
+                    taskContextId: tracker.taskContextId,
+                    output: { waypointIndex: tracker.reached, coordinate: wp },
+                }
+            });
+        }
+
+        if (tracker.reached >= tracker.total) {
+            console.log(`[ZhoCore] All waypoints reached for ${displayName}, completing task`);
+            this.waypointTracker.delete(entityId);
+            for (const [alias, mapped] of this.entityIdAliases) {
+                if (mapped === entityId) this.entityIdAliases.delete(alias);
+            }
+            this.handlePathCompleteEvent(entityId);
         }
     }
 
@@ -1066,6 +2257,36 @@ export class ZhoCoreBackendService implements BackendApplicationContribution {
         } else {
             console.warn(`[ZhoCore] No pending interrupt for executionId=${executionId}`);
         }
+    }
+
+    /**
+     * 订阅 TaskContextManager 事件，广播到所有 WebSocket 客户端
+     */
+    private setupTaskContextEvents(): void {
+        this.taskContextManager.onTaskEvent(event => {
+            this.wsServer.broadcast({
+                type: 'task_context_event',
+                data: event,
+            });
+        });
+    }
+
+    /**
+     * 用历史实际执行时间校准预估值
+     */
+    private calibrateEstimate(rawEstimate: number | undefined, taskType: string): number | undefined {
+        if (!rawEstimate) return rawEstimate;
+        const records = this.taskContextManager.getHistoryStore().getByTaskType(taskType);
+        const successRecords = records.filter(r =>
+            r.execution?.outcome === 'success' && r.execution?.actualDurationSec
+        );
+        if (successRecords.length < 2) return rawEstimate;
+
+        const avgActual = successRecords.reduce((s, r) => s + r.execution!.actualDurationSec!, 0) / successRecords.length;
+        const historyWeight = Math.min(0.7, successRecords.length * 0.1);
+        const calibrated = rawEstimate * (1 - historyWeight) + avgActual * historyWeight;
+        console.log(`[ZhoCore] Calibrated estimate: raw=${rawEstimate.toFixed(1)}s, avg=${avgActual.toFixed(1)}s, result=${calibrated.toFixed(1)}s`);
+        return Math.round(calibrated * 10) / 10;
     }
 
     /**
@@ -1242,7 +2463,10 @@ export class ZhoCoreBackendService implements BackendApplicationContribution {
      */
     dispose(): void {
         console.log('[ZhoCore] Disposing backend service...');
+        this.agentCore?.dispose();
+        this.workflowCatalogService.dispose();
         this.onSpatialPointEmitter.dispose();
+        this.taskContextManager.dispose();
         this.automationTracker.dispose();
         this.workflowRegistry.dispose();
         this.contextIndexer.dispose();
