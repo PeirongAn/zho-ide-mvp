@@ -8,7 +8,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import * as os from 'os';
-import type { TaskContext, TaskDecision, TaskEntity, AllocationRecord } from '../common/task-context';
+import type { TaskContext, TaskDecision, TaskEntity, AllocationRecord, TaskFeedbackReport } from '../common/task-context';
 
 export interface PersistedTaskRecord {
     id: string;
@@ -28,6 +28,7 @@ export interface PersistedTaskRecord {
     };
     allocation: AllocationRecord;
     contextFeatures: Record<string, unknown>;
+    feedback?: TaskFeedbackReport;
 }
 
 const MAX_RECORDS = 500;
@@ -113,6 +114,15 @@ export class TaskHistoryStore {
     getRecent(count: number): PersistedTaskRecord[] {
         this.ensureLoaded();
         return this.records.slice(-count);
+    }
+
+    updateFeedback(taskId: string, feedback: TaskFeedbackReport): boolean {
+        this.ensureLoaded();
+        const record = this.records.find(r => r.id === taskId);
+        if (!record) return false;
+        record.feedback = feedback;
+        this.save();
+        return true;
     }
 
     /**

@@ -10,6 +10,7 @@
     "pathPlanningWorkflowId": "7610608537433014272",
     "approvalDecisionWorkflowId": "",
     "agentLlmWorkflowId": "7611081248131252224",
+    "ganttPlannerWorkflowId": "",
 
     "cloud": {
         "apiKey": "sat_XgXrq3swmNQnX16o54vQwikgLD1D9zZE4u5GeuC2qsKOCSv1UEDrpHtweeyvAXTw",

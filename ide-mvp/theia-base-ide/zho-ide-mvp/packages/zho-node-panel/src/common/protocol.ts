@@ -113,6 +113,7 @@ export interface EntityMeta {
     category: EntityCategory;
     position?: { x: number; y: number; z: number };
     state?: string;
+    lastUpdated?: number;
     capabilities?: EntityCapabilityInfo[];
     /** "物"类实体的结构化元数据 */
     objectMeta?: ObjectMeta;
@@ -208,6 +209,7 @@ export function nodeToEntityMeta(node: NodeInfo): EntityMeta | null {
         category,
         position: node.pose ? { x: node.pose.x, y: node.pose.y, z: node.pose.z } : undefined,
         state: node.entityState,
+        lastUpdated: node.lastHeartbeat,
     };
     if (category === 'object' && node.objectMeta) {
         meta.objectMeta = node.objectMeta;

@@ -127,7 +127,8 @@
     "zho-harmonyos": "0.1.0",
     "zho-performance-panel": "0.1.0",
     "right-workflow": "0.1.0",
-    "zho-zenoh-debugger": "0.1.0"
+    "zho-zenoh-debugger": "0.1.0",
+    "zho-video-panel": "0.1.0"
   },
   "devDependencies": {
     "@theia/cli": "1.67.0",

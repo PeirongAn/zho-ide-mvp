@@ -1,5 +1,6 @@
 import * as React from 'react';
 import { NodeInfo } from '../common/protocol';
+import type { GanttLaneWaypoints } from './node-panel-service';
 
 const ENTITY_COLORS: Record<string, string> = {
     human: '#66bb6a',
@@ -17,6 +18,10 @@ const DOT_RADIUS = 5;
 const PADDING = 12;
 const DEST_COLOR = '#ef5350';
 const PATH_COLOR = '#ffa726';
+const PATROL_COLOR = '#ab47bc';
+const PATROL_POINT_RADIUS = 6;
+const GANTT_LANE_COLORS = ['#42a5f5', '#ff9800', '#66bb6a', '#ef5350', '#ab47bc', '#26c6da'];
+const GANTT_WP_RADIUS = 5;
 
 export interface NavMeshObstacle {
     id: string;
@@ -52,8 +57,12 @@ interface MinimapProps {
     planningEntityId?: string;
     plannedPath?: PathWaypoint[];
     entityTrails?: EntityTrail[];
+    patrolPickingMode?: boolean;
+    patrolPoints?: PathWaypoint[];
+    ganttWaypoints?: GanttLaneWaypoints[];
     onFocusEntity?: (entityId: string) => void;
     onDestinationPicked?: (worldX: number, worldY: number) => void;
+    onPatrolPointPicked?: (worldX: number, worldY: number) => void;
 }
 
 function computeBounds(navMesh: NavMeshData | null, nodes: NodeInfo[]): { minX: number; minY: number; maxX: number; maxY: number } | null {
@@ -86,7 +95,7 @@ function computeTransform(bounds: { minX: number; minY: number; maxX: number; ma
 
 const TRAIL_COLORS = ['#42a5f5', '#ff9800', '#66bb6a', '#ab47bc', '#ef5350'];
 
-export const Minimap: React.FC<MinimapProps> = ({ navMesh, nodes, planningEntityId, plannedPath, entityTrails, onFocusEntity, onDestinationPicked }) => {
+export const Minimap: React.FC<MinimapProps> = ({ navMesh, nodes, planningEntityId, plannedPath, entityTrails, patrolPickingMode, patrolPoints, ganttWaypoints, onFocusEntity, onDestinationPicked, onPatrolPointPicked }) => {
     const canvasRef = React.useRef<HTMLCanvasElement>(null);
     const containerRef = React.useRef<HTMLDivElement>(null);
     const [size, setSize] = React.useState({ w: 300, h: 180 });
@@ -168,7 +177,8 @@ export const Minimap: React.FC<MinimapProps> = ({ navMesh, nodes, planningEntity
 
         // NavMesh obstacles (物)
         if (navMesh?.obstacles && navMesh.obstacles.length > 0) {
-            for (const obs of navMesh.obstacles) {
+            for (let obsIdx = 0; obsIdx < navMesh.obstacles.length; obsIdx++) {
+                const obs = navMesh.obstacles[obsIdx];
                 if (obs.vertices && obs.vertices.length >= 3) {
                     ctx.fillStyle = OBSTACLE_FILL;
                     ctx.strokeStyle = OBSTACLE_STROKE;
@@ -203,13 +213,18 @@ export const Minimap: React.FC<MinimapProps> = ({ navMesh, nodes, planningEntity
                     ctx.stroke();
                 }
 
-                if (obs.name) {
-                    const [lx, ly] = toCanvas(obs.position.x, obs.position.y);
-                    ctx.fillStyle = 'rgba(158, 158, 158, 0.8)';
-                    ctx.font = '9px sans-serif';
-                    ctx.textAlign = 'center';
-                    ctx.fillText(obs.name, lx, ly - 6);
-                }
+                const [lx, ly] = toCanvas(obs.position.x, obs.position.y);
+                const numLabel = `${obsIdx + 1}`;
+                ctx.font = 'bold 8px sans-serif';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillStyle = 'rgba(40, 40, 40, 0.8)';
+                ctx.beginPath();
+                ctx.arc(lx, ly, 7, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.fillStyle = '#e0e0e0';
+                ctx.fillText(numLabel, lx, ly);
+                ctx.textBaseline = 'alphabetic';
             }
         }
 
@@ -303,8 +318,99 @@ export const Minimap: React.FC<MinimapProps> = ({ navMesh, nodes, planningEntity
             }
         }
 
-        // Entity dots
-        const onlineNodes = nodes.filter(n => n.pose && n.online);
+        // Patrol points
+        if (patrolPoints && patrolPoints.length > 0) {
+            for (let i = 0; i < patrolPoints.length; i++) {
+                const pt = patrolPoints[i];
+                const [px, py] = toCanvas(pt.x, pt.y);
+
+                ctx.beginPath();
+                ctx.arc(px, py, PATROL_POINT_RADIUS, 0, Math.PI * 2);
+                ctx.fillStyle = 'rgba(171, 71, 188, 0.3)';
+                ctx.fill();
+                ctx.strokeStyle = PATROL_COLOR;
+                ctx.lineWidth = 2;
+                ctx.stroke();
+
+                ctx.fillStyle = PATROL_COLOR;
+                ctx.font = 'bold 9px sans-serif';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText(`P${i + 1}`, px, py);
+                ctx.textBaseline = 'alphabetic';
+            }
+        }
+
+        // Patrol picking mode hint
+        if (patrolPickingMode && !isPlanning) {
+            ctx.fillStyle = 'rgba(171, 71, 188, 0.85)';
+            ctx.font = '11px sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText(`点击添加巡逻点 (已选 ${patrolPoints?.length ?? 0} 个)`, size.w / 2, size.h - 6);
+        }
+
+        // Gantt plan waypoints per lane
+        if (ganttWaypoints && ganttWaypoints.length > 0) {
+            for (let li = 0; li < ganttWaypoints.length; li++) {
+                const lane = ganttWaypoints[li];
+                if (!lane.waypoints || lane.waypoints.length === 0) continue;
+                const color = GANTT_LANE_COLORS[li % GANTT_LANE_COLORS.length];
+
+                // Draw connecting path line
+                ctx.beginPath();
+                ctx.strokeStyle = color;
+                ctx.lineWidth = 2;
+                ctx.setLineDash([6, 3]);
+                for (let wi = 0; wi < lane.waypoints.length; wi++) {
+                    const [wx, wy] = toCanvas(lane.waypoints[wi].x, lane.waypoints[wi].y);
+                    if (wi === 0) ctx.moveTo(wx, wy);
+                    else ctx.lineTo(wx, wy);
+                }
+                ctx.stroke();
+                ctx.setLineDash([]);
+
+                // Draw waypoint dots with numbered labels
+                for (let wi = 0; wi < lane.waypoints.length; wi++) {
+                    const wp = lane.waypoints[wi];
+                    const [wx, wy] = toCanvas(wp.x, wp.y);
+
+                    ctx.beginPath();
+                    ctx.arc(wx, wy, GANTT_WP_RADIUS, 0, Math.PI * 2);
+                    ctx.fillStyle = color;
+                    ctx.globalAlpha = 0.3;
+                    ctx.fill();
+                    ctx.globalAlpha = 1.0;
+                    ctx.strokeStyle = color;
+                    ctx.lineWidth = 1.5;
+                    ctx.stroke();
+
+                    ctx.fillStyle = '#fff';
+                    ctx.font = 'bold 8px sans-serif';
+                    ctx.textAlign = 'center';
+                    ctx.textBaseline = 'middle';
+                    ctx.fillText(`${wi + 1}`, wx, wy);
+                    ctx.textBaseline = 'alphabetic';
+                }
+
+                // Lane label at first waypoint
+                const [lx, ly] = toCanvas(lane.waypoints[0].x, lane.waypoints[0].y);
+                ctx.fillStyle = color;
+                ctx.font = '9px sans-serif';
+                ctx.textAlign = 'left';
+                ctx.fillText(lane.executorName || lane.executorId, lx + GANTT_WP_RADIUS + 3, ly - 2);
+            }
+        }
+
+        // Entity dots — only human & machine, skip all object/obstacle entities
+        const onlineNodes = nodes.filter(n => {
+            if (!n.pose || !n.online) return false;
+            const cat = (n as any).category;
+            if (cat === 'object') return false;
+            const nt = n.nodeType;
+            if (nt === 'object' || nt === 'obstacle' || nt === 'building' || nt === 'wall' || nt === 'rock' || nt === 'prop') return false;
+            if ((n as any).objectMeta) return false;
+            return true;
+        });
         for (const node of onlineNodes) {
             const [cx, cy] = toCanvas(node.pose!.x, node.pose!.y);
             const cat = (node as any).category;
@@ -344,7 +450,7 @@ export const Minimap: React.FC<MinimapProps> = ({ navMesh, nodes, planningEntity
             ctx.textAlign = 'center';
             ctx.fillText('点击选择目标位置', size.w / 2, size.h - 6);
         }
-    }, [navMesh, nodes, size, mousePos, destination, planningEntityId, plannedPath, planningNode, isPlanning, entityTrails]);
+    }, [navMesh, nodes, size, mousePos, destination, planningEntityId, plannedPath, planningNode, isPlanning, entityTrails, patrolPickingMode, patrolPoints, ganttWaypoints]);
 
     const handleClick = (e: React.MouseEvent<HTMLCanvasElement>) => {
         const canvas = canvasRef.current;
@@ -358,6 +464,13 @@ export const Minimap: React.FC<MinimapProps> = ({ navMesh, nodes, planningEntity
         if (!bounds) return;
 
         const { scale, offsetX, offsetY } = computeTransform(bounds, size.w, size.h);
+
+        if (patrolPickingMode && onPatrolPointPicked && !isPlanning) {
+            const worldX = bounds.minX + (mx - offsetX) / scale;
+            const worldY = bounds.minY + (my - offsetY) / scale;
+            onPatrolPointPicked(worldX, worldY);
+            return;
+        }
 
         if (isPlanning && onDestinationPicked) {
             const worldX = bounds.minX + (mx - offsetX) / scale;
@@ -381,7 +494,7 @@ export const Minimap: React.FC<MinimapProps> = ({ navMesh, nodes, planningEntity
     };
 
     const handleMouseMove = (e: React.MouseEvent<HTMLCanvasElement>) => {
-        if (!isPlanning) return;
+        if (!isPlanning && !patrolPickingMode) return;
         const canvas = canvasRef.current;
         if (!canvas) return;
         const rect = canvas.getBoundingClientRect();
@@ -389,14 +502,14 @@ export const Minimap: React.FC<MinimapProps> = ({ navMesh, nodes, planningEntity
     };
 
     const handleMouseLeave = () => {
-        if (isPlanning) setMousePos(null);
+        if (isPlanning || patrolPickingMode) setMousePos(null);
     };
 
     return (
         <div className="minimap-container" ref={containerRef}>
             <canvas
                 ref={canvasRef}
-                className={`minimap-canvas ${isPlanning ? 'planning' : ''}`}
+                className={`minimap-canvas ${isPlanning ? 'planning' : ''} ${patrolPickingMode ? 'patrol-picking' : ''}`}
                 style={{ width: size.w, height: size.h }}
                 onClick={handleClick}
                 onMouseMove={handleMouseMove}

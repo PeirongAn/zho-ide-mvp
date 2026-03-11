@@ -72,6 +72,16 @@ export interface TimeSeriesData {
 /** 组件级别的报警状态 */
 export type AlertLevel = 'normal' | 'warning' | 'critical';
 
+// ===== 反馈提交 =====
+
+export interface FeedbackSubmission {
+    taskContextId: string;
+    entityId: string;
+    score: number;
+    tags: string[];
+    comment?: string;
+}
+
 // ===== 命令定义 =====
 
 export const PerformancePanelCommands = {

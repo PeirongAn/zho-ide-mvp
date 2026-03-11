@@ -1,3 +1,5 @@
+/* ── Log Panel ─────────────────────────────────────────────────────── */
+
 .log-panel {
     display: flex;
     flex-direction: column;
@@ -6,7 +8,10 @@
     font-size: var(--theia-ui-font-size1);
     color: var(--theia-foreground);
     background-color: var(--theia-editor-background);
+    position: relative;
 }
+
+/* ── Toolbar ───────────────────────────────────────────────────────── */
 
 .log-toolbar {
     display: flex;
@@ -45,6 +50,8 @@
     background-color: var(--theia-button-hoverBackground);
 }
 
+/* ── Content area ──────────────────────────────────────────────────── */
+
 .log-content {
     flex: 1;
     overflow-y: auto;
@@ -53,15 +60,24 @@
     font-size: 12px;
 }
 
+/* ── Log entry row ─────────────────────────────────────────────────── */
+
 .log-entry {
     display: flex;
     padding: 4px 10px;
     border-bottom: 1px solid var(--theia-panel-border);
+    align-items: baseline;
 }
 
 .log-entry:hover {
     background-color: var(--theia-list-hoverBackground);
 }
+
+.log-entry.expandable {
+    cursor: pointer;
+}
+
+/* ── Fixed-width columns ───────────────────────────────────────────── */
 
 .log-timestamp {
     flex-shrink: 0;
@@ -80,8 +96,8 @@
 }
 
 .log-level.debug { color: #888888; }
-.log-level.info { color: #4fc3f7; }
-.log-level.warn { color: #ffb74d; }
+.log-level.info  { color: #4fc3f7; }
+.log-level.warn  { color: #ffb74d; }
 .log-level.error { color: #ef5350; }
 
 .log-node {
@@ -96,8 +112,23 @@
 
 .log-message {
     flex: 1;
-    word-break: break-word;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
+
+.log-toggle {
+    font-size: 10px;
+    color: var(--theia-descriptionForeground);
+    margin-right: 2px;
+}
+
+.log-json-hint {
+    color: var(--theia-descriptionForeground);
+    opacity: 0.5;
+}
+
+/* ── Empty state ───────────────────────────────────────────────────── */
 
 .log-empty {
     display: flex;
@@ -119,4 +150,180 @@
 
 .auto-scroll-indicator input {
     margin: 0;
+}
+
+/* ── JSON Dialog ───────────────────────────────────────────────────── */
+
+.json-dialog-overlay {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: rgba(0, 0, 0, 0.55);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 10000;
+    outline: none;
+}
+
+.json-dialog {
+    background: var(--theia-editor-background);
+    border: 1px solid var(--theia-panel-border);
+    border-radius: 8px;
+    box-shadow: 0 8px 40px rgba(0, 0, 0, 0.6);
+    width: 80vw;
+    max-width: 960px;
+    max-height: 85vh;
+    min-width: 400px;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+
+.json-dialog-header {
+    display: flex;
+    align-items: center;
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--theia-panel-border);
+    background: var(--theia-sideBar-background);
+    gap: 12px;
+}
+
+.json-dialog-title {
+    flex: 1;
+    font-weight: 600;
+    font-size: 13px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.json-dialog-actions {
+    display: flex;
+    gap: 6px;
+    flex-shrink: 0;
+}
+
+.json-dialog-actions button {
+    padding: 4px 12px;
+    border: 1px solid var(--theia-button-border);
+    border-radius: 4px;
+    background: var(--theia-button-background);
+    color: var(--theia-button-foreground);
+    cursor: pointer;
+    font-size: 12px;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    white-space: nowrap;
+}
+
+.json-dialog-actions button:hover {
+    background: var(--theia-button-hoverBackground);
+}
+
+.json-dialog-body {
+    flex: 1;
+    overflow: auto;
+    padding: 16px 20px;
+    margin: 0;
+    font-family: var(--theia-code-font-family);
+    font-size: 13px;
+    line-height: 1.6;
+    white-space: pre-wrap;
+    word-break: break-word;
+    tab-size: 2;
+}
+
+/* ── JSON Syntax Highlighting ──────────────────────────────────────── */
+
+.jv-key       { color: #9cdcfe; }
+.jv-str       { color: #ce9178; }
+.jv-num       { color: #b5cea8; }
+.jv-bool      { color: #569cd6; }
+.jv-null      { color: #569cd6; font-style: italic; }
+
+/* Multi-line / long string block */
+.jv-str-block {
+    color: #ce9178;
+}
+
+.jv-str-block .jv-str-content {
+    background: rgba(206, 145, 120, 0.06);
+    border-left: 2px solid rgba(206, 145, 120, 0.25);
+    padding-left: 8px;
+    display: inline;
+}
+
+.jv-str-block .jv-quote {
+    opacity: 0.35;
+}
+
+/* ── Markdown rendered block ───────────────────────────────────────── */
+
+.jv-str-content.md-rendered {
+    display: block;
+    white-space: normal;
+    line-height: 1.7;
+    color: #d4d4d4;
+    margin: 6px 0;
+    padding: 8px 12px;
+    border-left: 3px solid rgba(78, 154, 220, 0.4);
+    background: rgba(78, 154, 220, 0.04);
+    border-radius: 0 4px 4px 0;
+}
+
+.md-rendered .md-heading {
+    color: #e2e2e2;
+    margin: 12px 0 4px;
+    font-weight: 700;
+}
+
+.md-rendered h3.md-heading { font-size: 1.3em; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 4px; }
+.md-rendered h4.md-heading { font-size: 1.15em; }
+.md-rendered h5.md-heading { font-size: 1.05em; }
+
+.md-rendered strong { color: #e2e2e2; }
+
+.md-rendered .md-ic {
+    color: #d7ba7d;
+    background: rgba(215, 186, 125, 0.12);
+    padding: 1px 5px;
+    border-radius: 3px;
+    font-family: var(--theia-code-font-family);
+    font-size: 0.92em;
+}
+
+.md-rendered .md-li {
+    padding-left: 8px;
+    margin: 2px 0;
+}
+
+.md-rendered .md-li-sub {
+    padding-left: 24px;
+}
+
+.md-rendered .md-codeblock {
+    background: rgba(0, 0, 0, 0.25);
+    border: 1px solid rgba(255, 255, 255, 0.06);
+    border-radius: 4px;
+    padding: 10px 14px;
+    margin: 8px 0;
+    overflow-x: auto;
+    font-family: var(--theia-code-font-family);
+    font-size: 0.9em;
+    color: #d7ba7d;
+    white-space: pre;
+    line-height: 1.5;
+}
+
+.md-rendered .md-codeblock code {
+    background: none;
+    padding: 0;
+}
+
+.md-rendered .md-break {
+    height: 8px;
 }

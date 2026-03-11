@@ -60,6 +60,7 @@ message HumanStateUpdate {
     EntityLifecycleState state = 4;
     float cognitive_load = 5;
     int64 timestamp = 6;
+    string name = 7;                // 逻辑名称，跨 UE5 重启保持不变
 }
 
 // =============================================

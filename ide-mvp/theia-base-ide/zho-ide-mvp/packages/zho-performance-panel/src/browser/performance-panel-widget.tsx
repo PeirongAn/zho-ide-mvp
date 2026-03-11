@@ -6,8 +6,13 @@ import { ExtractableWidget } from '@theia/core/lib/browser/widgets';
 import { Disposable } from '@theia/core/lib/common';
 import { PERFORMANCE_PANEL_ID, PERFORMANCE_PANEL_LABEL, DashboardConfig, MetricComponentConfig } from '../common/protocol';
 import { DashboardLayout, ComponentData } from './components/DashboardLayout';
+import { FeedbackCard } from './components/FeedbackCard';
+import { CapabilityGauge } from './components/CapabilityGauge';
+import { PlanExpectationView } from './components/PlanExpectationView';
+import type { CapabilityReliabilityInfo } from './components/CapabilityGauge';
 import { NodePanelService } from 'zho-node-panel/lib/browser/node-panel-service';
-import type { TaskContext, TaskContextEvent, DashboardConfig as TaskDashboardConfig } from 'zho-core/lib/common/task-context';
+import type { TaskContext, TaskContextEvent, AutoFeedbackMetrics, DashboardConfig as TaskDashboardConfig } from 'zho-core/lib/common/task-context';
+import type { PlanExpectation } from 'zho-core/lib/common/plan-expectation';
 
 import './style.css';
 
@@ -109,6 +114,18 @@ export class PerformancePanelWidget extends ReactWidget implements ExtractableWi
     protected disposables: Disposable[] = [];
     protected tickTimer?: ReturnType<typeof setInterval>;
 
+    protected pendingFeedback?: {
+        taskContextId: string;
+        taskName: string;
+        entityName: string;
+        entityId: string;
+        autoMetrics: AutoFeedbackMetrics;
+    };
+    protected capabilityReliabilities: CapabilityReliabilityInfo[] = [];
+    protected allEntityCapabilities: Map<string, { entityName: string; capabilities: CapabilityReliabilityInfo[] }> = new Map();
+    protected recentFeedbackSummary: Array<{ taskContextId: string; entityId: string; outcome: string; timestamp: number }> = [];
+    protected planExpectation?: PlanExpectation;
+
     @postConstruct()
     protected init(): void {
         this.id = PerformancePanelWidget.ID;
@@ -124,6 +141,27 @@ export class PerformancePanelWidget extends ReactWidget implements ExtractableWi
             this.nodePanelService.onEntityEvent(e => this.handleEntityEvent(e)),
             this.nodePanelService.onTaskReset(() => this.handleTaskReset()),
         );
+
+        if (this.nodePanelService.onTaskFeedbackRequest) {
+            this.disposables.push(
+                this.nodePanelService.onTaskFeedbackRequest(req => this.handleFeedbackRequest(req)),
+            );
+        }
+        if (this.nodePanelService.onCapabilityUpdated) {
+            this.disposables.push(
+                this.nodePanelService.onCapabilityUpdated(data => this.handleCapabilityUpdated(data)),
+            );
+        }
+        if (this.nodePanelService.onCapabilityStatus) {
+            this.disposables.push(
+                this.nodePanelService.onCapabilityStatus(data => this.handleCapabilityStatus(data)),
+            );
+        }
+        if (this.nodePanelService.onPlanExpectation) {
+            this.disposables.push(
+                this.nodePanelService.onPlanExpectation(data => this.handlePlanExpectation(data)),
+            );
+        }
 
         this.tickTimer = setInterval(() => {
             if (!this.currentTaskContext) return;
@@ -402,6 +440,76 @@ export class PerformancePanelWidget extends ReactWidget implements ExtractableWi
         return dm;
     }
 
+    protected handleFeedbackRequest(req: any): void {
+        this.pendingFeedback = {
+            taskContextId: req.taskContextId,
+            taskName: req.taskName ?? '未知任务',
+            entityName: req.entityName ?? '未知实体',
+            entityId: req.entityId ?? '',
+            autoMetrics: req.autoMetrics,
+        };
+        this.update();
+    }
+
+    protected handleCapabilityUpdated(data: any): void {
+        if (data.capabilities && Array.isArray(data.capabilities)) {
+            this.capabilityReliabilities = data.capabilities;
+            if (data.entityId) {
+                this.allEntityCapabilities.set(data.entityId, {
+                    entityName: data.entityName || data.entityId,
+                    capabilities: data.capabilities,
+                });
+            }
+            this.update();
+        }
+    }
+
+    protected handleCapabilityStatus(data: any): void {
+        if (data.entities && Array.isArray(data.entities)) {
+            for (const entity of data.entities) {
+                this.allEntityCapabilities.set(entity.entityId, {
+                    entityName: entity.entityName || entity.entityId,
+                    capabilities: entity.capabilities || [],
+                });
+            }
+        }
+        if (data.recentFeedbacks && Array.isArray(data.recentFeedbacks)) {
+            this.recentFeedbackSummary = data.recentFeedbacks.slice(-10).map((f: any) => ({
+                taskContextId: f.taskContextId,
+                entityId: f.entityId,
+                outcome: f.auto?.outcome ?? 'unknown',
+                timestamp: f.timestamp,
+            }));
+        }
+        this.update();
+    }
+
+    protected handleFeedbackSubmit(score: number, tags: string[], comment: string): void {
+        if (!this.pendingFeedback) return;
+        this.nodePanelService.sendMessage({
+            type: 'task_feedback',
+            data: {
+                taskContextId: this.pendingFeedback.taskContextId,
+                entityId: this.pendingFeedback.entityId,
+                score,
+                tags,
+                comment,
+            },
+        });
+        this.pendingFeedback = undefined;
+        this.update();
+    }
+
+    protected handlePlanExpectation(data: any): void {
+        this.planExpectation = data as PlanExpectation;
+        this.update();
+    }
+
+    protected handleFeedbackDismiss(): void {
+        this.pendingFeedback = undefined;
+        this.update();
+    }
+
     protected toDashboardConfig(taskDashConfig: TaskDashboardConfig): DashboardConfig {
         const layoutMap: Record<string, string> = {
             'grid-2x2': 'grid-2x2',
@@ -440,10 +548,32 @@ export class PerformancePanelWidget extends ReactWidget implements ExtractableWi
 
         const summaryItems = this.renderSummaryRow();
 
+        const gaugeEntries = this.getGaugeEntries();
+
         return (
             <div className="perf-panel">
-                <DashboardLayout config={config} dataMap={dataMap} />
-                {summaryItems}
+                {this.planExpectation && (
+                    <PlanExpectationView expectation={this.planExpectation} />
+                )}
+                {!this.planExpectation && <DashboardLayout config={config} dataMap={dataMap} />}
+                {!this.planExpectation && summaryItems}
+                {this.pendingFeedback && (
+                    <FeedbackCard
+                        taskName={this.pendingFeedback.taskName}
+                        entityName={this.pendingFeedback.entityName}
+                        autoMetrics={this.pendingFeedback.autoMetrics}
+                        onSubmit={(s, t, c) => this.handleFeedbackSubmit(s, t, c)}
+                        onDismiss={() => this.handleFeedbackDismiss()}
+                    />
+                )}
+                {gaugeEntries.map(entry => (
+                    <CapabilityGauge
+                        key={entry.entityId}
+                        entityName={entry.entityName}
+                        capabilities={entry.capabilities}
+                    />
+                ))}
+                {this.recentFeedbackSummary.length > 0 && this.renderFeedbackHistory()}
             </div>
         );
     }
@@ -485,6 +615,56 @@ export class PerformancePanelWidget extends ReactWidget implements ExtractableWi
                 </div>
             </div>
         );
+    }
+
+    private getGaugeEntries(): Array<{ entityId: string; entityName: string; capabilities: CapabilityReliabilityInfo[] }> {
+        if (this.capabilityReliabilities.length > 0) {
+            const entityId = this.pendingFeedback?.entityId ?? '';
+            const entityName = this.pendingFeedback?.entityName ?? this.getActiveEntityName();
+            const existing = this.allEntityCapabilities.get(entityId);
+            if (existing) {
+                existing.capabilities = this.capabilityReliabilities;
+            }
+            if (!this.allEntityCapabilities.has(entityId) && entityId) {
+                this.allEntityCapabilities.set(entityId, { entityName, capabilities: this.capabilityReliabilities });
+            }
+        }
+
+        const entries: Array<{ entityId: string; entityName: string; capabilities: CapabilityReliabilityInfo[] }> = [];
+        for (const [entityId, data] of this.allEntityCapabilities) {
+            if (data.capabilities.length > 0) {
+                entries.push({ entityId, entityName: data.entityName, capabilities: data.capabilities });
+            }
+        }
+        return entries;
+    }
+
+    protected renderFeedbackHistory(): React.ReactNode {
+        const recent = this.recentFeedbackSummary.slice(-5).reverse();
+        return (
+            <div className="perf-feedback-history">
+                <div className="perf-feedback-history-title">近期任务反馈</div>
+                {recent.map((f, i) => {
+                    const outcomeLabel = f.outcome === 'success' ? '成功' : f.outcome === 'partial' ? '部分完成' : '失败';
+                    const outcomeClass = f.outcome === 'success' ? 'fb-outcome-success' : f.outcome === 'failed' ? 'fb-outcome-failed' : 'fb-outcome-partial';
+                    const timeStr = new Date(f.timestamp).toLocaleTimeString();
+                    return (
+                        <div key={i} className="perf-feedback-history-item">
+                            <span className="perf-feedback-history-entity">{f.entityId}</span>
+                            <span className={`perf-feedback-history-outcome ${outcomeClass}`}>{outcomeLabel}</span>
+                            <span className="perf-feedback-history-time">{timeStr}</span>
+                        </div>
+                    );
+                })}
+            </div>
+        );
+    }
+
+    private getActiveEntityName(): string {
+        const tc = this.currentTaskContext;
+        if (!tc) return '';
+        const primary = tc.entities.find(e => e.role === 'primary');
+        return primary?.displayName || primary?.entityId || '';
     }
 
     dispose(): void {

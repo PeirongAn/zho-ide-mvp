@@ -16,6 +16,9 @@ import { NodePanelService } from 'zho-node-panel/lib/browser/node-panel-service'
 import type { TaskContext, TaskContextEvent } from 'zho-core/lib/common/task-context';
 import { WorkflowDesigner } from './designer/workflow-designer';
 import type { WorkflowDefinition } from './designer/workflow-schema';
+import type { BehaviorTree } from './bt/bt-schema';
+
+const LazyBTView = React.lazy(() => import('./bt/bt-view').then(m => ({ default: m.BTView })));
 
 import './style.css';
 import './designer/designer-style.css';
@@ -44,10 +47,13 @@ export class RightWorkflowWidget extends ReactWidget implements ExtractableWidge
     protected taskContext?: TaskContext;
     protected taskContextId?: string;
 
-    protected activeTab: 'design' | 'run' = 'run';
+    protected activeTab: 'design' | 'task' = 'task';
     protected currentWorkflow?: WorkflowDefinition;
     protected savedWorkflows: WorkflowDefinition[] = [];
     protected catalogCollapsed = false;
+
+    protected behaviorTree?: BehaviorTree;
+    protected btGenerating = false;
 
     protected catalogWorkflows: any[] = [];
     protected zenohConnected = false;
@@ -74,6 +80,11 @@ export class RightWorkflowWidget extends ReactWidget implements ExtractableWidge
             this.nodePanelService.onPublishResult(result => this.handlePublishResult(result)),
             this.nodePanelService.onWorkflowCatalog(data => this.handleCatalogUpdate(data)),
             this.nodePanelService.onAgentWorkflowSelected(data => this.handleAgentSelection(data)),
+            this.nodePanelService.onBTPlanResult(data => this.handleBTPlanResult(data)),
+            this.nodePanelService.onBTNodeStatusUpdate(data => this.handleBTNodeStatusUpdate(data)),
+            this.nodePanelService.onBTHumanGateReached(data => this.handleBTHumanGateReached(data)),
+            this.nodePanelService.onBTApproved(data => this.handleBTApprovedEvent(data)),
+            this.nodePanelService.onSessionReset(() => this.handleSessionReset()),
         );
 
         this.update();
@@ -188,6 +199,16 @@ export class RightWorkflowWidget extends ReactWidget implements ExtractableWidge
         this.update();
     }
 
+    protected handleSessionReset(): void {
+        this.handleLocalReset();
+        this.behaviorTree = undefined;
+        this.btGenerating = false;
+        this.currentWorkflow = undefined;
+        this.agentSelectedWorkflow = undefined;
+        console.log('[RightWorkflow] Session reset — all state cleared');
+        this.update();
+    }
+
     protected handleWorkflowDefinition(wf: WorkflowDefinition): void {
         this.currentWorkflow = wf;
         this.activeTab = 'design';
@@ -268,10 +289,139 @@ export class RightWorkflowWidget extends ReactWidget implements ExtractableWidge
         this.update();
     };
 
-    protected handleTabChange = (tab: 'design' | 'run'): void => {
+    protected handleTabChange = (tab: 'design' | 'task'): void => {
         this.activeTab = tab;
         this.update();
     };
+
+    protected handleRequestBTPlan = (objective: string): void => {
+        this.btGenerating = true;
+        this.update();
+
+        this.nodePanelService.requestBTPlan(objective);
+
+        const timeoutTimer = setTimeout(() => {
+            if (this.btGenerating) {
+                console.error('[RightWorkflow] BT plan generation timed out (60s)');
+                this.btGenerating = false;
+                this.behaviorTree = undefined;
+                this.update();
+            }
+        }, 60000);
+
+        const disposable = this.nodePanelService.onBTPlanResult(() => {
+            clearTimeout(timeoutTimer);
+            disposable.dispose();
+        });
+    };
+
+    protected handleBTApprove = (tree: BehaviorTree): void => {
+        this.behaviorTree = { ...tree, status: 'approved' as const, updatedAt: new Date().toISOString() };
+        this.nodePanelService.sendMessage({
+            type: 'bt_approve',
+            data: { treeId: tree.id, tree: this.behaviorTree },
+        });
+        this.update();
+    };
+
+    protected handleBTReplan = (): void => {
+        if (this.behaviorTree) {
+            this.btGenerating = true;
+            this.update();
+            this.nodePanelService.sendMessage({
+                type: 'bt_replan',
+                data: { treeId: this.behaviorTree.id, currentTree: this.behaviorTree, objective: this.behaviorTree.description },
+            });
+
+            setTimeout(() => {
+                if (this.btGenerating) {
+                    console.error('[RightWorkflow] BT replan timed out (60s)');
+                    this.btGenerating = false;
+                    this.update();
+                }
+            }, 60000);
+        }
+    };
+
+    protected handleBTHumanDecision = (nodeId: string, decision: 'approve' | 'reject'): void => {
+        console.log(`[RightWorkflow] BT human decision: ${nodeId} → ${decision}`);
+        this.nodePanelService.sendMessage({
+            type: 'bt_human_decision',
+            data: { treeId: this.behaviorTree?.id, nodeId, decision: decision === 'approve' ? 'APPROVE' : 'REJECT' },
+        });
+    };
+
+    protected handleBTTreeChange = (tree: BehaviorTree): void => {
+        this.behaviorTree = tree;
+        this.pushBTWaypointsToMinimap(tree);
+        this.update();
+    };
+
+    protected handleBTPlanResult(data: any): void {
+        this.btGenerating = false;
+        if (data.success && data.tree) {
+            this.behaviorTree = data.tree;
+            this.activeTab = 'task';
+            this.pushBTWaypointsToMinimap(data.tree);
+            console.log('[RightWorkflow] BehaviorTree received, switched to task tab');
+        } else {
+            console.warn('[RightWorkflow] BT plan generation failed:', data.error);
+        }
+        this.update();
+    }
+
+    protected pushBTWaypointsToMinimap(tree: BehaviorTree): void {
+        const NAVIGATION_ACTIONS = new Set(['PATROL', 'MOVE', 'NAVIGATE', 'patrol', 'move', 'navigate']);
+        const lanes: Array<{ executorId: string; executorName: string; executorType: 'human' | 'machine'; taskName: string; waypoints: { x: number; y: number; z: number }[] }> = [];
+
+        for (const node of Object.values(tree.nodes)) {
+            if (node.type !== 'action') continue;
+            if (!NAVIGATION_ACTIONS.has(node.action || '')) continue;
+            const raw = node.params?.waypoints;
+            let waypoints: { x: number; y: number; z: number }[] | undefined;
+            if (typeof raw === 'string') {
+                try { waypoints = JSON.parse(raw); } catch { /* ignore */ }
+            } else if (Array.isArray(raw)) {
+                waypoints = raw;
+            }
+            if (waypoints && waypoints.length > 0) {
+                lanes.push({
+                    executorId: node.executorId || 'unknown',
+                    executorName: node.executorId || 'unknown',
+                    executorType: (node.executorType || 'machine') as 'human' | 'machine',
+                    taskName: node.name,
+                    waypoints,
+                });
+            }
+        }
+
+        this.nodePanelService.setGanttWaypoints(lanes);
+    }
+
+    protected handleBTNodeStatusUpdate(data: any): void {
+        if (!this.behaviorTree || this.behaviorTree.id !== data.treeId) return;
+
+        const node = this.behaviorTree.nodes[data.nodeId];
+        if (node) {
+            node.status = data.status;
+            if (data.failureReason) node.failureReason = data.failureReason;
+        }
+        this.update();
+    }
+
+    protected handleBTHumanGateReached(data: any): void {
+        if (!this.behaviorTree) return;
+        console.log('[RightWorkflow] HumanGate reached:', data.gateDescription);
+        this.activeTab = 'task';
+        this.update();
+    }
+
+    protected handleBTApprovedEvent(data: any): void {
+        if (this.behaviorTree && this.behaviorTree.id === data.treeId) {
+            this.behaviorTree = { ...this.behaviorTree, status: 'running' as const };
+            this.update();
+        }
+    }
 
     protected render(): React.ReactNode {
         return (
@@ -283,19 +433,10 @@ export class RightWorkflowWidget extends ReactWidget implements ExtractableWidge
                         className={`wf-zenoh-indicator ${this.zenohConnected ? 'connected' : ''}`}
                         title={this.zenohConnected ? `Zenoh 已连接 · ${this.catalogWorkflows.length} 个工作流` : 'Zenoh 未连接'}
                     />
-                    {this.activeTab === 'run' && this.phase !== 'idle' && (
-                        <span className='wf-header-badge' data-phase={this.phase}>
-                            {this.phaseLabel()}
+                    {this.activeTab === 'task' && this.behaviorTree && (
+                        <span className='wf-header-badge' data-phase={this.behaviorTree.status === 'running' ? 'running' : this.behaviorTree.status === 'completed' ? 'completed' : this.behaviorTree.status === 'failed' ? 'failed' : 'idle'}>
+                            {this.behaviorTree.status}
                         </span>
-                    )}
-                    {this.activeTab === 'run' && this.phase !== 'idle' && (
-                        <button
-                            className='wf-header-reset'
-                            title='重置当前任务'
-                            onClick={this.handleReset}
-                        >
-                            <span className='codicon codicon-discard' />
-                        </button>
                     )}
                 </div>
                 {this.agentSelectedWorkflow && (
@@ -312,14 +453,14 @@ export class RightWorkflowWidget extends ReactWidget implements ExtractableWidge
                         <span className='codicon codicon-circuit-board' /> 设计
                     </button>
                     <button
-                        className={`wf-tab${this.activeTab === 'run' ? ' active' : ''}`}
-                        onClick={() => this.handleTabChange('run')}
+                        className={`wf-tab${this.activeTab === 'task' ? ' active' : ''}`}
+                        onClick={() => this.handleTabChange('task')}
                     >
-                        <span className='codicon codicon-run-all' /> 运行
+                        <span className='codicon codicon-graph' /> 任务
                     </button>
                 </div>
                 <div className='wf-tab-content'>
-                    {this.activeTab === 'design' ? this.renderDesignTab() : this.renderRunTab()}
+                    {this.activeTab === 'design' ? this.renderDesignTab() : this.renderTaskTab()}
                 </div>
             </div>
         );
@@ -405,10 +546,19 @@ export class RightWorkflowWidget extends ReactWidget implements ExtractableWidge
         );
     }
 
-    protected renderRunTab(): React.ReactNode {
+    protected renderTaskTab(): React.ReactNode {
         return (
-            <div className='wf-body'>
-                {this.renderContent()}
+            <div className='wf-body' style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
+                <React.Suspense fallback={<div style={{ padding: 20, color: '#aaa' }}>Loading BT View...</div>}>
+                    <LazyBTView
+                        tree={this.behaviorTree || null}
+                        generating={this.btGenerating}
+                        onApprove={this.handleBTApprove}
+                        onReplan={this.handleBTReplan}
+                        onHumanDecision={this.handleBTHumanDecision}
+                        onTreeChange={this.handleBTTreeChange}
+                    />
+                </React.Suspense>
             </div>
         );
     }

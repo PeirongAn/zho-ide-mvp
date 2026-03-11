@@ -81,6 +81,7 @@ message MachineStateUpdate {
     EntityConstraints constraints = 7;
     map<string, string> sensor_status = 8;  // "lidar" -> "OK"
     int64 timestamp = 9;
+    string name = 10;               // 逻辑名称，跨 UE5 重启保持不变，用于驱逐旧实例
 }
 
 // Zenoh: zho/entity/{id}/event — 机器实体事件

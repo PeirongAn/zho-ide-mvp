@@ -28,3 +28,12 @@ export type { CountdownProps } from './Countdown';
 
 export { GaugeChart } from './GaugeChart';
 export type { GaugeChartProps } from './GaugeChart';
+
+export { FeedbackCard } from './FeedbackCard';
+export type { FeedbackCardProps } from './FeedbackCard';
+
+export { CapabilityGauge } from './CapabilityGauge';
+export type { CapabilityGaugeProps, CapabilityReliabilityInfo } from './CapabilityGauge';
+
+export { PlanExpectationView } from './PlanExpectationView';
+export type { PlanExpectationViewProps } from './PlanExpectationView';

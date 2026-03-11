@@ -4,6 +4,15 @@ import { FrontendApplicationContribution } from '@theia/core/lib/browser';
 import { NodeInfo, EntityCategory, toEntityCategory } from '../common/protocol';
 import { HistoryStore } from './history-store';
 import type { TaskContextEvent, TaskContext } from 'zho-core/lib/common/task-context';
+import type { SessionResetEvent } from 'zho-core/lib/common/scenario-session';
+
+export interface GanttLaneWaypoints {
+    executorId: string;
+    executorName: string;
+    executorType: 'human' | 'machine';
+    taskName: string;
+    waypoints: { x: number; y: number; z: number }[];
+}
 
 /**
  * 节点面板服务
@@ -93,6 +102,68 @@ export class NodePanelService implements FrontendApplicationContribution {
     protected readonly onAgentExecutionCompleteEmitter = new Emitter<any>();
     readonly onAgentExecutionComplete: Event<any> = this.onAgentExecutionCompleteEmitter.event;
 
+    // Legacy Gantt emitters (still fire for backward compatibility)
+    protected readonly onGanttPlanResultEmitter = new Emitter<any>();
+    readonly onGanttPlanResult: Event<any> = this.onGanttPlanResultEmitter.event;
+
+    protected readonly onGanttPlanApprovedEmitter = new Emitter<any>();
+    readonly onGanttPlanApproved: Event<any> = this.onGanttPlanApprovedEmitter.event;
+
+    protected readonly onGanttTaskStatusUpdateEmitter = new Emitter<any>();
+    readonly onGanttTaskStatusUpdate: Event<any> = this.onGanttTaskStatusUpdateEmitter.event;
+
+    protected readonly onGanttHumanTaskTriggeredEmitter = new Emitter<any>();
+    readonly onGanttHumanTaskTriggered: Event<any> = this.onGanttHumanTaskTriggeredEmitter.event;
+
+    protected readonly onGanttContextPreviewEmitter = new Emitter<any>();
+    readonly onGanttContextPreview: Event<any> = this.onGanttContextPreviewEmitter.event;
+
+    // BT emitters
+    protected readonly onBTPlanResultEmitter = new Emitter<any>();
+    readonly onBTPlanResult: Event<any> = this.onBTPlanResultEmitter.event;
+
+    protected readonly onBTApprovedEmitter = new Emitter<any>();
+    readonly onBTApproved: Event<any> = this.onBTApprovedEmitter.event;
+
+    protected readonly onBTNodeStatusUpdateEmitter = new Emitter<any>();
+    readonly onBTNodeStatusUpdate: Event<any> = this.onBTNodeStatusUpdateEmitter.event;
+
+    protected readonly onBTHumanGateReachedEmitter = new Emitter<any>();
+    readonly onBTHumanGateReached: Event<any> = this.onBTHumanGateReachedEmitter.event;
+
+    protected readonly onBTContextPreviewEmitter = new Emitter<any>();
+    readonly onBTContextPreview: Event<any> = this.onBTContextPreviewEmitter.event;
+
+    protected readonly onBTCompletedEmitter = new Emitter<any>();
+    readonly onBTCompleted: Event<any> = this.onBTCompletedEmitter.event;
+
+    protected readonly onCozeApiLogEmitter = new Emitter<{ direction: 'request' | 'response'; endpoint: string; payload: any; durationMs?: number; error?: string }>();
+    readonly onCozeApiLog: Event<{ direction: 'request' | 'response'; endpoint: string; payload: any; durationMs?: number; error?: string }> = this.onCozeApiLogEmitter.event;
+
+    protected readonly onPatrolPointPickingEmitter = new Emitter<{ active: boolean; points?: { x: number; y: number; z: number }[] }>();
+    readonly onPatrolPointPicking: Event<{ active: boolean; points?: { x: number; y: number; z: number }[] }> = this.onPatrolPointPickingEmitter.event;
+
+    protected readonly onPatrolPointsSelectedEmitter = new Emitter<{ x: number; y: number; z: number }[]>();
+    readonly onPatrolPointsSelected: Event<{ x: number; y: number; z: number }[]> = this.onPatrolPointsSelectedEmitter.event;
+
+    protected readonly onGanttWaypointsChangedEmitter = new Emitter<GanttLaneWaypoints[]>();
+    readonly onGanttWaypointsChanged: Event<GanttLaneWaypoints[]> = this.onGanttWaypointsChangedEmitter.event;
+
+    protected readonly onTaskFeedbackRequestEmitter = new Emitter<any>();
+    readonly onTaskFeedbackRequest: Event<any> = this.onTaskFeedbackRequestEmitter.event;
+
+    protected readonly onCapabilityUpdatedEmitter = new Emitter<any>();
+    readonly onCapabilityUpdated: Event<any> = this.onCapabilityUpdatedEmitter.event;
+
+    protected readonly onCapabilityStatusEmitter = new Emitter<any>();
+    readonly onCapabilityStatus: Event<any> = this.onCapabilityStatusEmitter.event;
+
+    protected readonly onPlanExpectationEmitter = new Emitter<any>();
+    readonly onPlanExpectation: Event<any> = this.onPlanExpectationEmitter.event;
+
+    protected readonly onSessionResetEmitter = new Emitter<SessionResetEvent>();
+    readonly onSessionReset: Event<SessionResetEvent> = this.onSessionResetEmitter.event;
+
     protected currentTaskContext: TaskContext | undefined;
 
     protected _pendingPathPlan: {
@@ -175,6 +246,7 @@ export class NodePanelService implements FrontendApplicationContribution {
                 this.ws?.send(JSON.stringify({ type: 'get_navmesh' }));
                 this.ws?.send(JSON.stringify({ type: 'get_workflows' }));
                 this.ws?.send(JSON.stringify({ type: 'get_workflow_catalog' }));
+                this.ws?.send(JSON.stringify({ type: 'get_capability_status' }));
             };
 
             this.ws.onmessage = (event) => {
@@ -245,9 +317,6 @@ export class NodePanelService implements FrontendApplicationContribution {
 
             case 'entity_update':
                 if (message.data && message.data.entityId) {
-                    console.log('[NodePanelService] Entity update:', message.data.entityId,
-                        'type:', message.data.entityType || message.data.category,
-                        'state:', message.data.state);
                     this.mergeEntityUpdate(message.data);
                 }
                 break;
@@ -292,11 +361,8 @@ export class NodePanelService implements FrontendApplicationContribution {
 
             case 'entity_unregister':
                 if (message.data?.entityId) {
-                    const node = this.nodes.get(message.data.entityId);
-                    if (node) {
-                        node.online = false;
-                        this.fireNodesChanged();
-                    }
+                    this.nodes.delete(message.data.entityId);
+                    this.fireNodesChanged();
                     console.log('[NodePanelService] Entity unregistered:', message.data.entityId);
                 }
                 break;
@@ -405,6 +471,103 @@ export class NodePanelService implements FrontendApplicationContribution {
                 if (message.data) {
                     this.onAgentExecutionCompleteEmitter.fire(message.data);
                     console.log(`[NodePanelService] Agent execution complete: ${message.data.status}`);
+                }
+                break;
+
+            case 'gantt_plan_result':
+            case 'bt_plan_result':
+                if (message.data) {
+                    this.onGanttPlanResultEmitter.fire(message.data);
+                    this.onBTPlanResultEmitter.fire(message.data);
+                    console.log('[NodePanelService] BT plan result:', message.data.success ? 'success' : 'failed');
+                }
+                break;
+
+            case 'gantt_plan_approved':
+            case 'bt_approved':
+                if (message.data) {
+                    this.onGanttPlanApprovedEmitter.fire(message.data);
+                    this.onBTApprovedEmitter.fire(message.data);
+                }
+                break;
+
+            case 'gantt_task_status_update':
+            case 'bt_node_status_update':
+                if (message.data) {
+                    this.onGanttTaskStatusUpdateEmitter.fire(message.data);
+                    this.onBTNodeStatusUpdateEmitter.fire(message.data);
+                }
+                break;
+
+            case 'gantt_human_task_triggered':
+            case 'bt_human_gate_reached':
+                if (message.data) {
+                    this.onGanttHumanTaskTriggeredEmitter.fire(message.data);
+                    this.onBTHumanGateReachedEmitter.fire(message.data);
+                    console.log(`[NodePanelService] BT HumanGate: ${message.data.gateDescription || message.data.taskName}`);
+                }
+                break;
+
+            case 'gantt_context_preview':
+            case 'bt_context_preview':
+                if (message.data) {
+                    this.onGanttContextPreviewEmitter.fire(message.data);
+                    this.onBTContextPreviewEmitter.fire(message.data);
+                    console.log(`[NodePanelService] BT context preview: ready=${message.data.ready}`);
+                }
+                break;
+
+            case 'bt_completed':
+                if (message.data) {
+                    this.onBTCompletedEmitter.fire(message.data);
+                    console.log(`[NodePanelService] BT completed: ${message.data.treeId}`);
+                }
+                break;
+
+            case 'coze_api_log':
+                if (message.data) {
+                    this.onCozeApiLogEmitter.fire(message.data);
+                }
+                break;
+
+            case 'task_feedback_request':
+                if (message.data) {
+                    this.onTaskFeedbackRequestEmitter.fire(message.data);
+                    console.log(`[NodePanelService] Feedback request for task: ${message.data.taskContextId}`);
+                }
+                break;
+
+            case 'capability_updated':
+                if (message.data) {
+                    this.onCapabilityUpdatedEmitter.fire(message.data);
+                    console.log(`[NodePanelService] Capability updated: ${message.data.entityId}`);
+                }
+                break;
+
+            case 'capability_status':
+                if (message.data) {
+                    this.onCapabilityStatusEmitter.fire(message.data);
+                    console.log(`[NodePanelService] Capability status: ${message.data.entities?.length ?? 0} entities`);
+                }
+                break;
+
+            case 'plan_expectation':
+                if (message.data) {
+                    this.onPlanExpectationEmitter.fire(message.data);
+                    console.log(`[NodePanelService] Plan expectation: phase=${message.data.phase}, risk=${message.data.overallRiskScore}`);
+                }
+                break;
+
+            case 'session_reset':
+                if (message.data) {
+                    this.nodes.clear();
+                    this.navMeshData = null;
+                    this.historyStore.clear();
+                    this.currentTaskContext = undefined;
+                    this._pendingPathPlan = undefined;
+                    this.fireNodesChanged();
+                    this.onSessionResetEmitter.fire(message.data as SessionResetEvent);
+                    console.log(`[NodePanelService] Session reset: reason=${message.data.reason}, new=${message.data.newSession?.sessionId}`);
                 }
                 break;
 
@@ -532,9 +695,22 @@ export class NodePanelService implements FrontendApplicationContribution {
     /**
      * 合并实体状态更新到节点列表
      */
+    private static readonly TERMINAL_ENTITY_STATES = new Set(['DEAD', 'DESTROYED', 'DISCONNECTED']);
+
     protected mergeEntityUpdate(entity: any): void {
         const entityId = entity.entityId;
         if (!entityId) return;
+
+        const stateUpper = (entity.state || '').toUpperCase();
+        if (NodePanelService.TERMINAL_ENTITY_STATES.has(stateUpper)) {
+            const existing = this.nodes.get(entityId);
+            if (existing) {
+                existing.online = false;
+                existing.entityState = stateUpper;
+                this.fireNodesChanged();
+            }
+            return;
+        }
 
         const rawType = entity.category || entity.entityType;
         const resolvedCategory: EntityCategory | undefined =
@@ -795,6 +971,145 @@ export class NodePanelService implements FrontendApplicationContribution {
         }
     }
 
+    /**
+     * 手动触发场景会话重置
+     */
+    sendResetSession(scenarioName?: string): void {
+        this.sendMessage({ type: 'reset_session', data: { scenarioName } });
+    }
+
+    // ===== Gantt Plan Methods =====
+
+    previewGanttContext(objective: string): void {
+        if (this.ws && this.ws.readyState === WebSocket.OPEN) {
+            this.ws.send(JSON.stringify({
+                type: 'preview_gantt_context',
+                data: { objective },
+            }));
+            console.log(`[NodePanelService] Requesting gantt context preview: "${objective}"`);
+        }
+    }
+
+    confirmGanttPlan(objective: string, contextOverrides?: any): void {
+        if (this.ws && this.ws.readyState === WebSocket.OPEN) {
+            this.ws.send(JSON.stringify({
+                type: 'confirm_gantt_plan',
+                data: { objective, contextOverrides },
+            }));
+            console.log(`[NodePanelService] Confirming gantt plan: "${objective}"`);
+        }
+    }
+
+    startPatrolPointPicking(): void {
+        this.onPatrolPointPickingEmitter.fire({ active: true });
+        console.log('[NodePanelService] Started patrol point picking mode');
+    }
+
+    protected _lastSelectedPatrolPoints: { x: number; y: number; z: number }[] = [];
+
+    get lastSelectedPatrolPoints(): { x: number; y: number; z: number }[] {
+        return this._lastSelectedPatrolPoints;
+    }
+
+    finishPatrolPointPicking(points: { x: number; y: number; z: number }[]): void {
+        this._lastSelectedPatrolPoints = points;
+        this.onPatrolPointPickingEmitter.fire({ active: false, points });
+        this.onPatrolPointsSelectedEmitter.fire(points);
+        this.sendMessage({
+            type: 'patrol_points_selected',
+            data: { points },
+        });
+        console.log(`[NodePanelService] Finished patrol point picking: ${points.length} points (stored + emitter + WS)`);
+    }
+
+    cancelPatrolPointPicking(): void {
+        this.onPatrolPointPickingEmitter.fire({ active: false });
+        console.log('[NodePanelService] Cancelled patrol point picking');
+    }
+
+    setGanttWaypoints(lanes: GanttLaneWaypoints[]): void {
+        this.onGanttWaypointsChangedEmitter.fire(lanes);
+    }
+
+    clearGanttWaypoints(): void {
+        this.onGanttWaypointsChangedEmitter.fire([]);
+    }
+
+    requestGanttPlan(objective: string): void {
+        if (this.ws && this.ws.readyState === WebSocket.OPEN) {
+            this.ws.send(JSON.stringify({
+                type: 'request_gantt_plan',
+                data: { objective },
+            }));
+            console.log(`[NodePanelService] Requesting gantt plan: "${objective}"`);
+        }
+    }
+
+    approveGanttPlan(planId: string): void {
+        if (this.ws && this.ws.readyState === WebSocket.OPEN) {
+            this.ws.send(JSON.stringify({
+                type: 'gantt_plan_approve',
+                data: { planId },
+            }));
+        }
+    }
+
+    replanGantt(planId: string, currentPlan?: any, objective?: string): void {
+        if (this.ws && this.ws.readyState === WebSocket.OPEN) {
+            this.ws.send(JSON.stringify({
+                type: 'gantt_plan_replan',
+                data: { planId, currentPlan, objective },
+            }));
+        }
+    }
+
+    sendGanttTaskDecision(planId: string, taskId: string, decision: 'APPROVE' | 'REJECT', reason?: string): void {
+        if (this.ws && this.ws.readyState === WebSocket.OPEN) {
+            this.ws.send(JSON.stringify({
+                type: 'gantt_task_decision',
+                data: { planId, taskId, decision, reason },
+            }));
+            this.onHumanActionEmitter.fire({
+                action: 'gantt_task_decision',
+                detail: `${decision} task ${taskId}${reason ? ` (${reason})` : ''}`,
+            });
+        }
+    }
+
+    // ===== Behavior Tree Methods =====
+
+    previewBTContext(objective: string): void {
+        this.sendMessage({ type: 'preview_bt_context', data: { objective } });
+    }
+
+    confirmBTPlan(objective: string, contextOverrides?: any): void {
+        this.sendMessage({ type: 'confirm_bt_plan', data: { objective, contextOverrides } });
+    }
+
+    requestBTPlan(objective: string): void {
+        this.sendMessage({ type: 'request_bt_plan', data: { objective } });
+    }
+
+    approveBT(treeId: string, tree?: any): void {
+        this.sendMessage({ type: 'bt_approve', data: { treeId, tree } });
+    }
+
+    replanBT(treeId: string, currentTree?: any, objective?: string): void {
+        this.sendMessage({ type: 'bt_replan', data: { treeId, currentTree, objective } });
+    }
+
+    loadLastBT(): void {
+        this.sendMessage({ type: 'load_last_bt', data: {} });
+    }
+
+    sendBTHumanDecision(treeId: string, nodeId: string, decision: 'APPROVE' | 'REJECT'): void {
+        this.sendMessage({ type: 'bt_human_decision', data: { treeId, nodeId, decision } });
+        this.onHumanActionEmitter.fire({
+            action: 'bt_human_decision',
+            detail: `${decision} node ${nodeId}`,
+        });
+    }
+
     getWorkflowCatalog(): any[] {
         return this._workflowCatalog;
     }
@@ -864,5 +1179,20 @@ export class NodePanelService implements FrontendApplicationContribution {
         this.onAgentExecutionEventEmitter.dispose();
         this.onAgentExecutionCompleteEmitter.dispose();
         this.onPendingPathPlanChangedEmitter.dispose();
+        this.onGanttContextPreviewEmitter.dispose();
+        this.onBTPlanResultEmitter.dispose();
+        this.onBTApprovedEmitter.dispose();
+        this.onBTNodeStatusUpdateEmitter.dispose();
+        this.onBTHumanGateReachedEmitter.dispose();
+        this.onBTContextPreviewEmitter.dispose();
+        this.onBTCompletedEmitter.dispose();
+        this.onCozeApiLogEmitter.dispose();
+        this.onPatrolPointPickingEmitter.dispose();
+        this.onPatrolPointsSelectedEmitter.dispose();
+        this.onGanttWaypointsChangedEmitter.dispose();
+        this.onTaskFeedbackRequestEmitter.dispose();
+        this.onCapabilityUpdatedEmitter.dispose();
+        this.onCapabilityStatusEmitter.dispose();
+        this.onPlanExpectationEmitter.dispose();
     }
 }

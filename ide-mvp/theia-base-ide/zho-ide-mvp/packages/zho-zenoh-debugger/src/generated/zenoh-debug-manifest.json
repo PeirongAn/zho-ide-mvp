@@ -552,7 +552,7 @@
       "protoType": "zho.ObjectRegistration",
       "zenohTopic": "zho/entity/registry",
       "topicParams": [],
-      "source": "object.proto",
+      "source": "env.proto",
       "description": "物体实体注册",
       "fields": [
         {
@@ -708,7 +708,7 @@
       "topicParams": [
         "id"
       ],
-      "source": "object.proto",
+      "source": "env.proto",
       "description": "物体状态（低频，仅动态物体需要）",
       "fields": [
         {
@@ -774,7 +774,7 @@
       "protoType": "zho.NavMeshData",
       "zenohTopic": "zho/scene/navmesh",
       "topicParams": [],
-      "source": "object.proto",
+      "source": "env.proto",
       "description": "导航网格（一次性上报）",
       "fields": [
         {

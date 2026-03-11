@@ -16,6 +16,9 @@
   "references": [
     {
       "path": "../zho-core"
+    },
+    {
+      "path": "../zho-node-panel"
     }
   ]
 }

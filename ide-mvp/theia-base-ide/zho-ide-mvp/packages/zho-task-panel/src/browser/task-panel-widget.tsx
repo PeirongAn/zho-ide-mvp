@@ -48,7 +48,47 @@ function getStatusIcon(status: TaskStatus): string {
     }
 }
 
-type ViewMode = 'chat' | 'plan-review';
+type ViewMode = 'chat' | 'plan-review' | 'gantt-action' | 'bt-action';
+
+type BTPlanningState = 'idle' | 'context_loading' | 'context_preview' | 'generating' | 'plan_received';
+/** @deprecated alias for backward compatibility */
+type GanttPlanningState = BTPlanningState;
+
+interface BTHumanGateAction {
+    treeId: string;
+    nodeId: string;
+    gateDescription?: string;
+    canModifySubtree?: boolean;
+    executorId?: string;
+    // Legacy compat fields
+    planId?: string;
+    taskId?: string;
+    taskName?: string;
+    action?: string;
+    params?: Record<string, any>;
+}
+/** @deprecated alias */
+type GanttHumanAction = BTHumanGateAction;
+
+interface ContextCheckResult {
+    ready: boolean;
+    context: {
+        scene: {
+            bounds: { minX: number; minY: number; maxX: number; maxY: number };
+            patrolPoints: any[];
+            obstacles: any[];
+            hasNavMesh?: boolean;
+            navMeshSummary?: string;
+        };
+        executors: {
+            machines: any[];
+            humans: any[];
+        };
+        taskObjective: string;
+    } | null;
+    warnings: string[];
+    errors: string[];
+}
 
 @injectable()
 export class TaskPanelWidget extends ReactWidget implements PlanServiceClient, ExtractableWidget {
@@ -91,6 +131,17 @@ export class TaskPanelWidget extends ReactWidget implements PlanServiceClient, E
     ];
 
     protected lastSelectionReasoning: string = '';
+
+    // 行为树联动
+    protected ganttHumanAction: BTHumanGateAction | null = null;
+    protected ganttPlanReceived = false;
+
+    // 行为树规划上下文流程
+    protected ganttPlanningState: GanttPlanningState = 'idle';
+    protected ganttContextResult: ContextCheckResult | null = null;
+    protected ganttObjective: string = '';
+    protected ganttContextCollapsed: boolean = false;
+    protected ganttContextOverrides: any = null;
 
     // 路径规划待确认
     protected pendingPathPlan: {
@@ -180,6 +231,9 @@ export class TaskPanelWidget extends ReactWidget implements PlanServiceClient, E
 
     dispose(): void {
         this.taskMonitorDisposables.dispose();
+        if (this.patrolPollingTimer) {
+            clearInterval(this.patrolPollingTimer);
+        }
         if (this.wsClient) {
             this.wsClient.close();
         }
@@ -238,13 +292,169 @@ export class TaskPanelWidget extends ReactWidget implements PlanServiceClient, E
         this.isProcessing = true;
         this.update();
 
-        if (this.wsClient && this.wsClient.readyState === WebSocket.OPEN) {
+        if (this.isBTPlanIntent(input)) {
+            await this.handleGanttPlanRequest(input);
+        } else if (this.wsClient && this.wsClient.readyState === WebSocket.OPEN) {
             await this.handleAgentInput(input);
         } else if (this.planService) {
             await this.handlePlanModeInput(input);
         } else {
             this.handleLocalInput(input);
         }
+    };
+
+    // ===== 行为树规划（人机任务分配） =====
+
+    protected isBTPlanIntent(input: string): boolean {
+        const lower = input.toLowerCase();
+        const btKeywords = [
+            '巡逻', '任务分配', '行为树', '人机协同', '人机分配',
+            '分配任务', '巡逻方案', '任务规划', '编排任务',
+            'BT', '甘特图',
+            'patrol', 'behavior tree', 'task allocation', 'mission plan',
+        ];
+        return btKeywords.some(kw => lower.includes(kw));
+    }
+
+    protected async handleGanttPlanRequest(input: string): Promise<void> {
+        if (!this.nodePanelService) {
+            this.addAssistantMessage('无法生成行为树方案：NodePanelService 未连接');
+            this.isProcessing = false;
+            this.update();
+            return;
+        }
+
+        this.ganttObjective = input;
+        this.ganttPlanningState = 'context_loading';
+        this.ganttContextResult = null;
+        this.ganttContextOverrides = null;
+        this.agentState = 'thinking';
+
+        this.addAssistantMessage(
+            `正在收集规划上下文...\n\n` +
+            `目标: 「${input}」`
+        );
+        this.logToOutput(`[行为树] 收集上下文: "${input}"`);
+        this.update();
+
+        this.updateMetaStep('start_0', 'done');
+        this.updateMetaStep('llm_select', 'active');
+
+        this.nodePanelService.previewBTContext(input);
+    }
+
+    protected handleConfirmGanttPlan = (): void => {
+        if (!this.nodePanelService || !this.ganttObjective) return;
+
+        this.ganttPlanningState = 'generating';
+        this.agentState = 'executing';
+        this.addAssistantMessage(
+            `正在调用 AI 生成行为树方案...\n\n` +
+            `目标: 「${this.ganttObjective}」\n` +
+            `方案将在右侧「任务」Tab 中以行为树展示。`
+        );
+        this.logToOutput(`[行为树] 确认生成: "${this.ganttObjective}"`);
+        this.update();
+
+        this.updateMetaStep('llm_select', 'done');
+        this.updateMetaStep('execute', 'active');
+
+        this.nodePanelService.confirmBTPlan(this.ganttObjective, this.ganttContextOverrides);
+    };
+
+    protected handleLoadLastBT = (): void => {
+        if (!this.nodePanelService) {
+            this.addAssistantMessage('无法加载：NodePanelService 未连接');
+            return;
+        }
+        this.addAssistantMessage('正在加载上次生成的行为树方案...');
+        this.isProcessing = true;
+        this.agentState = 'thinking';
+        this.update();
+        this.nodePanelService.loadLastBT();
+    };
+
+    protected handleCancelGanttPlan = (): void => {
+        this.ganttPlanningState = 'idle';
+        this.ganttContextResult = null;
+        this.ganttObjective = '';
+        this.ganttContextOverrides = null;
+        this.agentState = 'idle';
+        this.isProcessing = false;
+        this.addSystemMessage('[行为树] 已取消规划');
+        this.resetMetaSteps();
+        this.update();
+    };
+
+    protected patrolPollingTimer?: ReturnType<typeof setInterval>;
+
+    protected handleStartPatrolPicking = (): void => {
+        if (!this.nodePanelService) return;
+        this.nodePanelService.startPatrolPointPicking();
+        this.addSystemMessage('[行为树] 请在地图中点击选择巡逻点，完成后点击「确认」');
+
+        if (this.patrolPollingTimer) clearInterval(this.patrolPollingTimer);
+        this.patrolPollingTimer = setInterval(() => {
+            if (!this.nodePanelService) return;
+            const points = this.nodePanelService.lastSelectedPatrolPoints;
+            if (points && points.length > 0 && this.ganttPlanningState === 'context_preview') {
+                this.applyPatrolPoints(points);
+                clearInterval(this.patrolPollingTimer!);
+                this.patrolPollingTimer = undefined;
+            }
+        }, 500);
+    };
+
+    protected applyPatrolPoints(points: { x: number; y: number; z: number }[]): void {
+        const patrolPoints = points.map((p, i) => ({
+            id: `patrol_${i}`,
+            name: `巡逻点-${i + 1}`,
+            position: { x: p.x, y: p.y, z: p.z },
+        }));
+        this.ganttContextOverrides = {
+            ...this.ganttContextOverrides,
+            patrolPoints,
+        };
+        if (this.ganttContextResult) {
+            if (this.ganttContextResult.context?.scene) {
+                this.ganttContextResult.context.scene.patrolPoints = patrolPoints;
+            }
+            this.ganttContextResult = {
+                ...this.ganttContextResult,
+                warnings: (this.ganttContextResult.warnings || []).filter(
+                    (w: string) => !w.includes('巡逻点') && !w.includes('patrol')
+                ),
+            };
+        }
+        console.log(`[TaskPanel] applyPatrolPoints: ${points.length} points applied via polling`);
+        this.addSystemMessage(`[行为树] 已选择 ${points.length} 个巡逻点，上下文已更新`);
+        this.update();
+    }
+
+    // ===== 行为树人工门控决策 =====
+
+    protected handleGanttApproveTask = (): void => {
+        if (!this.ganttHumanAction || !this.nodePanelService) return;
+        const action = this.ganttHumanAction;
+        const treeId = action.treeId || action.planId || '';
+        const nodeId = action.nodeId || action.taskId || '';
+        this.nodePanelService.sendBTHumanDecision(treeId, nodeId, 'APPROVE');
+        this.addSystemMessage(`[人机协同] 已批准: ${action.taskName || action.gateDescription || nodeId}`);
+        this.logToOutput(`[行为树] 人工门控批准: ${nodeId}`);
+        this.ganttHumanAction = null;
+        this.update();
+    };
+
+    protected handleGanttRejectTask = (): void => {
+        if (!this.ganttHumanAction || !this.nodePanelService) return;
+        const action = this.ganttHumanAction;
+        const treeId = action.treeId || action.planId || '';
+        const nodeId = action.nodeId || action.taskId || '';
+        this.nodePanelService.sendBTHumanDecision(treeId, nodeId, 'REJECT');
+        this.addSystemMessage(`[人机协同] 已拒绝: ${action.taskName || action.gateDescription || nodeId}`);
+        this.logToOutput(`[行为树] 人工门控拒绝: ${nodeId}`);
+        this.ganttHumanAction = null;
+        this.update();
     };
 
     // ===== Plan Mode 处理（通过 RPC） =====
@@ -498,6 +708,30 @@ export class TaskPanelWidget extends ReactWidget implements PlanServiceClient, E
                 this.update();
             })
         );
+        this.taskMonitorDisposables.push(
+            (this.nodePanelService as any).onSessionReset((event: any) => {
+                this.messages = [{
+                    id: 'session-reset',
+                    role: 'system',
+                    content: `场景会话已重置 (${event.reason})，新会话: ${event.newSession.sessionId.slice(0, 16)}...`,
+                    timestamp: Date.now(),
+                }];
+                this.tasks = [];
+                this.agentEvents = [];
+                this.agentState = 'idle';
+                this.pendingPlan = null;
+                this.pendingGoal = null;
+                this.viewMode = 'chat';
+                this.ganttPlanningState = 'idle';
+                this.ganttContextResult = null;
+                this.ganttHumanAction = null;
+                this.ganttPlanReceived = false;
+                this.pendingPathPlan = undefined;
+                this.resetMetaSteps();
+                console.log(`[TaskPanel] Session reset: ${event.reason}`);
+                this.update();
+            })
+        );
     }
 
     protected subscribeWorkflowCatalog(): void {
@@ -569,6 +803,134 @@ export class TaskPanelWidget extends ReactWidget implements PlanServiceClient, E
 
         this.availableWorkflows = this.nodePanelService.getWorkflowCatalog();
         this.nodePanelService.requestWorkflows();
+
+        this.subscribeGanttEvents();
+    }
+
+    protected subscribeGanttEvents(): void {
+        if (!this.nodePanelService) {
+            console.warn('[TaskPanel] subscribeBTEvents: nodePanelService is undefined, skipping');
+            return;
+        }
+        console.log('[TaskPanel] subscribeBTEvents: registering BT event listeners');
+
+        this.taskMonitorDisposables.push(
+            this.nodePanelService.onBTContextPreview((data: ContextCheckResult) => {
+                console.log(`[TaskPanel] onBTContextPreview: overrides=${JSON.stringify(this.ganttContextOverrides)}, patrolFromBackend=${data.context?.scene?.patrolPoints?.length ?? 0}`);
+                if (this.ganttContextOverrides?.patrolPoints && data.context?.scene) {
+                    data.context.scene.patrolPoints = this.ganttContextOverrides.patrolPoints;
+                    data.warnings = (data.warnings || []).filter(
+                        w => !w.includes('巡逻点') && !w.includes('patrol')
+                    );
+                }
+                this.ganttContextResult = data;
+                this.ganttPlanningState = 'context_preview';
+                this.agentState = 'waiting';
+
+                const ctx = data.context;
+                const machineCount = ctx?.executors?.machines?.length ?? 0;
+                const humanCount = ctx?.executors?.humans?.length ?? 0;
+                const patrolCount = ctx?.scene?.patrolPoints?.length ?? 0;
+
+                let summary = `[行为树] 上下文预检完成:\n`;
+                summary += `  执行者: ${machineCount} 台机器, ${humanCount} 名人员\n`;
+                summary += `  巡逻点: ${patrolCount} 个\n`;
+                if (data.errors.length > 0) {
+                    summary += `  错误: ${data.errors.join('; ')}\n`;
+                }
+                if (data.warnings.length > 0) {
+                    summary += `  警告: ${data.warnings.join('; ')}`;
+                }
+                this.addSystemMessage(summary);
+                this.logToOutput(summary);
+                this.update();
+            })
+        );
+
+        this.taskMonitorDisposables.push(
+            this.nodePanelService.onPatrolPointsSelected((points: { x: number; y: number; z: number }[]) => {
+                console.log(`[TaskPanel] onPatrolPointsSelected: ${points.length} points, state=${this.ganttPlanningState}, hasContext=${!!this.ganttContextResult}`);
+                if (this.ganttPlanningState === 'context_preview') {
+                    const patrolPoints = points.map((p, i) => ({
+                        id: `patrol_${i}`,
+                        name: `巡逻点-${i + 1}`,
+                        position: p,
+                    }));
+                    this.ganttContextOverrides = {
+                        ...this.ganttContextOverrides,
+                        patrolPoints,
+                    };
+                    if (this.ganttContextResult) {
+                        if (this.ganttContextResult.context?.scene) {
+                            this.ganttContextResult.context.scene.patrolPoints = patrolPoints;
+                        }
+                        this.ganttContextResult = {
+                            ...this.ganttContextResult,
+                            warnings: (this.ganttContextResult.warnings || []).filter(
+                                w => !w.includes('巡逻点') && !w.includes('patrol')
+                            ),
+                        };
+                    }
+                    this.addSystemMessage(`[行为树] 已选择 ${points.length} 个巡逻点，上下文已更新`);
+                    console.log(`[TaskPanel] patrolPoints updated: ${patrolPoints.length}, calling update()`);
+                    this.update();
+                }
+            })
+        );
+
+        this.taskMonitorDisposables.push(
+            this.nodePanelService.onBTPlanResult((data: any) => {
+                const plan = data.plan || data.tree;
+                if (data.success && plan) {
+                    this.ganttPlanReceived = true;
+                    this.ganttPlanningState = 'plan_received';
+                    const nodeCount = Object.keys(plan.nodes || {}).length;
+                    const source = data.fromCache ? '(从缓存加载)' : '';
+                    this.addSystemMessage(
+                        `[行为树] 方案已生成${source}: 「${plan.name || '任务分配方案'}」\n` +
+                        `  ${nodeCount} 个节点\n` +
+                        `  → 请在右侧「任务」Tab 查看和编辑`
+                    );
+                    this.logToOutput(`[行为树] 方案${source}: ${plan.name}, ${nodeCount} nodes`);
+                } else {
+                    this.ganttPlanningState = 'idle';
+                    this.addSystemMessage(`[行为树] 方案生成失败: ${data.error || '未知错误'}`);
+                }
+                this.isProcessing = false;
+                this.agentState = 'idle';
+                this.resetMetaSteps();
+                this.update();
+            })
+        );
+
+        this.taskMonitorDisposables.push(
+            this.nodePanelService.onBTHumanGateReached((data: GanttHumanAction) => {
+                this.ganttHumanAction = data;
+                this.addSystemMessage(
+                    `[人机协同] 节点「${data.taskName}」需要人工决策\n` +
+                    `  动作: ${data.action} · 执行者: ${data.executorId}`
+                );
+                this.logToOutput(`[行为树] 人工门控触发: ${data.taskName} (${data.action})`);
+                this.update();
+            })
+        );
+
+        this.taskMonitorDisposables.push(
+            this.nodePanelService.onBTNodeStatusUpdate((data: any) => {
+                if (data.status === 'completed') {
+                    this.logToOutput(`[行为树] 节点完成: ${data.nodeId}`);
+                } else if (data.status === 'failed') {
+                    this.logToOutput(`[行为树] 节点失败: ${data.nodeId}`);
+                }
+            })
+        );
+
+        this.taskMonitorDisposables.push(
+            this.nodePanelService.onBTApproved((data: any) => {
+                this.addSystemMessage(`[行为树] 方案已审批激活: ${data.planId}`);
+                this.logToOutput(`[行为树] 方案激活: ${data.planId}`);
+            })
+        );
     }
 
     protected updateMetaStep(stepId: string, status: 'idle' | 'active' | 'done'): void {
@@ -746,9 +1108,45 @@ export class TaskPanelWidget extends ReactWidget implements PlanServiceClient, E
                 this.addAssistantMessage(`Agent 已执行: ${result.message}`);
             } else if (result.type === 'generate_workflow') {
                 this.addAssistantMessage(`Agent 已生成并执行新工作流: ${result.message}`);
+            } else if (result.type === 'gantt_plan' || result.type === 'bt_plan') {
+                this.addAssistantMessage(result.message || '已触发行为树方案生成');
+                this.agentState = 'executing';
+                this.updateMetaStep('llm_select', 'done');
+                this.updateMetaStep('execute', 'active');
+            } else if (result.type === 'gantt_context_preview' || result.type === 'bt_context_preview') {
+                this.addAssistantMessage(result.message || '已收集规划上下文，请确认参数');
             }
-            this.isProcessing = false;
+            if (result.type !== 'gantt_plan' && result.type !== 'bt_plan') {
+                this.isProcessing = false;
+            }
             this.update();
+        } else if (msg.type === 'patrol_points_selected') {
+            const points: { x: number; y: number; z: number }[] = msg.data?.points || [];
+            console.log(`[TaskPanel] WS patrol_points_selected: ${points.length} points, state=${this.ganttPlanningState}`);
+            if (this.ganttPlanningState === 'context_preview' && points.length > 0) {
+                const patrolPoints = points.map((p: any, i: number) => ({
+                    id: `patrol_${i}`,
+                    name: `巡逻点-${i + 1}`,
+                    position: { x: p.x, y: p.y, z: p.z },
+                }));
+                this.ganttContextOverrides = {
+                    ...this.ganttContextOverrides,
+                    patrolPoints,
+                };
+                if (this.ganttContextResult) {
+                    if (this.ganttContextResult.context?.scene) {
+                        this.ganttContextResult.context.scene.patrolPoints = patrolPoints;
+                    }
+                    this.ganttContextResult = {
+                        ...this.ganttContextResult,
+                        warnings: (this.ganttContextResult.warnings || []).filter(
+                            (w: string) => !w.includes('巡逻点') && !w.includes('patrol')
+                        ),
+                    };
+                }
+                this.addSystemMessage(`[行为树] 已选择 ${points.length} 个巡逻点，上下文已更新`);
+                this.update();
+            }
         }
     }
 
@@ -872,6 +1270,21 @@ export class TaskPanelWidget extends ReactWidget implements PlanServiceClient, E
     }
 
     protected renderStateBar(): React.ReactNode {
+        if (this.ganttPlanningState !== 'idle' && this.ganttPlanningState !== 'plan_received') {
+            const ganttLabels: Record<string, string> = {
+                context_loading: '收集规划上下文...',
+                context_preview: '请确认规划上下文',
+                generating: 'AI 生成方案中...',
+            };
+            const isActive = this.ganttPlanningState === 'context_loading' || this.ganttPlanningState === 'generating';
+            return (
+                <div className={`state-bar ${isActive ? 'active' : ''} gantt-state-${this.ganttPlanningState}`}>
+                    {isActive && <span className="state-spinner" />}
+                    {ganttLabels[this.ganttPlanningState] || ''}
+                </div>
+            );
+        }
+
         if (this.agentState !== 'idle') {
             const agentLabels: Record<AgentState, string> = {
                 idle: '',
@@ -1143,11 +1556,221 @@ export class TaskPanelWidget extends ReactWidget implements PlanServiceClient, E
         );
     }
 
+    protected renderPlanningContextPreview(): React.ReactNode {
+        if (this.ganttPlanningState === 'context_loading') {
+            return (
+                <div className="gantt-context-panel">
+                    <div className="gantt-context-header">
+                        <span className="codicon codicon-loading codicon-modifier-spin" />
+                        <span>正在收集规划上下文...</span>
+                    </div>
+                </div>
+            );
+        }
+
+        if (this.ganttPlanningState === 'generating') {
+            return (
+                <div className="gantt-context-panel">
+                    <div className="gantt-context-header">
+                        <span className="codicon codicon-loading codicon-modifier-spin" />
+                        <span>AI 生成方案中，请稍候...</span>
+                    </div>
+                </div>
+            );
+        }
+
+        if (this.ganttPlanningState !== 'context_preview' || !this.ganttContextResult) {
+            return null;
+        }
+
+        const { context, warnings: rawWarnings, errors, ready } = this.ganttContextResult;
+        const machines = context?.executors?.machines ?? [];
+        const humans = context?.executors?.humans ?? [];
+        const scene = context?.scene;
+
+        const patrolCount = scene?.patrolPoints?.length ?? 0;
+        const warnings = rawWarnings.filter(w => {
+            if (patrolCount > 0 && (w.includes('巡逻点') || w.includes('patrol'))) {
+                return false;
+            }
+            return true;
+        });
+
+        const collapsed = this.ganttContextCollapsed;
+        const toggleCollapse = () => { this.ganttContextCollapsed = !this.ganttContextCollapsed; this.update(); };
+        const summaryText = `${machines.length} 机器 · ${humans.length} 人员 · ${scene?.obstacles?.length ?? 0} 障碍物`;
+
+        return (
+            <div className={`gantt-context-panel ${collapsed ? 'collapsed' : ''}`}>
+                <div className="gantt-context-header" onClick={toggleCollapse} style={{ cursor: 'pointer' }}>
+                    <span className={`codicon codicon-chevron-${collapsed ? 'right' : 'down'}`} />
+                    <span className="codicon codicon-preview" />
+                    <span>规划上下文预览</span>
+                    <span className={`gantt-context-status ${ready ? 'ready' : 'not-ready'}`}>
+                        {ready ? '就绪' : '存在问题'}
+                    </span>
+                    {collapsed && <span className="gantt-context-summary">{summaryText}</span>}
+                </div>
+
+                {!collapsed && (
+                    <>
+                        <div className="gantt-context-objective">
+                            <span className="gantt-context-label">任务目标:</span>
+                            <span>{this.ganttObjective}</span>
+                        </div>
+
+                        {errors.length > 0 && (
+                            <div className="gantt-context-errors">
+                                {errors.map((err, i) => (
+                                    <div key={i} className="gantt-context-error-item">
+                                        <span className="codicon codicon-error" />
+                                        <span>{err}</span>
+                                    </div>
+                                ))}
+                            </div>
+                        )}
+
+                        {warnings.length > 0 && (
+                            <div className="gantt-context-warnings">
+                                {warnings.map((warn, i) => (
+                                    <div key={i} className="gantt-context-warning-item">
+                                        <span className="codicon codicon-warning" />
+                                        <span>{warn}</span>
+                                    </div>
+                                ))}
+                            </div>
+                        )}
+
+                        <div className="gantt-context-section">
+                            <div className="gantt-context-section-title">
+                                <span className="codicon codicon-server" />
+                                <span>机器执行者 ({machines.length})</span>
+                            </div>
+                            {machines.length === 0 ? (
+                                <div className="gantt-context-empty">无在线机器</div>
+                            ) : (
+                                <div className="gantt-context-list">
+                                    {machines.map((m: any) => (
+                                        <div key={m.entityId} className="gantt-context-entity">
+                                            <span className="gantt-entity-name">{m.displayName || m.entityId}</span>
+                                            <span className="gantt-entity-type">{m.machineType}</span>
+                                            <span className="gantt-entity-state">{m.state}</span>
+                                            {m.capabilities?.length > 0 && (
+                                                <span className="gantt-entity-caps">
+                                                    {m.capabilities.map((c: any) => c.name || c.id).join(', ')}
+                                                </span>
+                                            )}
+                                        </div>
+                                    ))}
+                                </div>
+                            )}
+                        </div>
+
+                        <div className="gantt-context-section">
+                            <div className="gantt-context-section-title">
+                                <span className="codicon codicon-person" />
+                                <span>人员执行者 ({humans.length})</span>
+                            </div>
+                            <div className="gantt-context-list">
+                                {humans.map((h: any) => (
+                                    <div key={h.entityId} className="gantt-context-entity">
+                                        <span className="gantt-entity-name">{h.displayName || h.entityId}</span>
+                                        <span className="gantt-entity-type">{h.role}</span>
+                                        <span className="gantt-entity-caps">
+                                            {(h.abilities || []).join(', ')}
+                                        </span>
+                                    </div>
+                                ))}
+                            </div>
+                        </div>
+
+                        <div className="gantt-context-section">
+                            <div className="gantt-context-section-title">
+                                <span className="codicon codicon-map" />
+                                <span>场景信息</span>
+                            </div>
+                            <div className="gantt-context-scene">
+                                <div>范围: ({scene?.bounds?.minX}, {scene?.bounds?.minY}) ~ ({scene?.bounds?.maxX}, {scene?.bounds?.maxY})</div>
+                                <div>巡逻点: {scene?.patrolPoints?.length ?? 0} 个</div>
+                                <div>障碍物: {scene?.obstacles?.length ?? 0} 个</div>
+                                {scene?.hasNavMesh && (
+                                    <div style={{ color: 'var(--theia-terminal-ansiGreen)', marginTop: '4px' }}>
+                                        {scene.navMeshSummary || 'NavMesh 已加载'}
+                                    </div>
+                                )}
+                            </div>
+                            <button className="gantt-context-pick-btn" onClick={this.handleStartPatrolPicking}>
+                                <span className={`codicon codicon-${(scene?.patrolPoints?.length ?? 0) > 0 ? 'edit' : 'add'}`} />
+                                {(scene?.patrolPoints?.length ?? 0) > 0 ? ' 重新选择巡逻点' : ' 在地图中选择巡逻点'}
+                            </button>
+                        </div>
+                    </>
+                )}
+
+                <div className="gantt-context-actions">
+                    <button
+                        className={`gantt-context-confirm ${!ready ? 'force' : ''}`}
+                        onClick={this.handleConfirmGanttPlan}
+                        title={!ready ? '存在错误，但仍可强制生成' : '确认并生成方案'}
+                    >
+                        <span className="codicon codicon-check" />
+                        {!ready ? '强制生成' : '确认生成'}
+                    </button>
+                    <button className="gantt-context-cancel" onClick={this.handleCancelGanttPlan}>
+                        <span className="codicon codicon-close" /> 取消
+                    </button>
+                </div>
+            </div>
+        );
+    }
+
+    protected renderGanttHumanAction(): React.ReactNode {
+        const action = this.ganttHumanAction;
+        if (!action) return null;
+
+        return (
+            <div className="gantt-human-action-panel">
+                <div className="gantt-human-action-header">
+                    <span className="codicon codicon-person" />
+                    <span>人机协同 — 需要您的操作</span>
+                </div>
+                <div className="gantt-human-action-body">
+                    <div className="gantt-human-task-name">{action.taskName}</div>
+                    <div className="gantt-human-task-detail">
+                        <span>动作: {action.action}</span>
+                        <span>执行者: {action.executorId}</span>
+                    </div>
+                    {action.params && Object.keys(action.params).length > 0 && (
+                        <div className="gantt-human-task-params">
+                            {Object.entries(action.params).map(([k, v]) => (
+                                <div key={k} className="gantt-human-param">
+                                    <span className="gantt-param-key">{k}:</span>
+                                    <span className="gantt-param-val">{typeof v === 'object' ? JSON.stringify(v) : String(v)}</span>
+                                </div>
+                            ))}
+                        </div>
+                    )}
+                </div>
+                <div className="gantt-human-action-buttons">
+                    <button className="gantt-action-approve" onClick={this.handleGanttApproveTask}>
+                        <span className="codicon codicon-check" /> 完成
+                    </button>
+                    <button className="gantt-action-reject" onClick={this.handleGanttRejectTask}>
+                        <span className="codicon codicon-close" /> 拒绝
+                    </button>
+                </div>
+            </div>
+        );
+    }
+
     protected render(): React.ReactNode {
         return (
             <div className="task-panel">
                 {this.renderStateBar()}
                 {this.renderViewModeToggle()}
+
+                {this.renderPlanningContextPreview()}
+                {this.renderGanttHumanAction()}
 
                 {this.viewMode === 'chat' ? (
                     <div className="chat-section">
@@ -1176,10 +1799,28 @@ export class TaskPanelWidget extends ReactWidget implements PlanServiceClient, E
                                 {this.isProcessing ? '处理中...' : '发送'}
                             </button>
                         </div>
+                        {this.ganttPlanningState === 'idle' && !this.isProcessing && (
+                            <div className="quick-actions" style={{ display: 'flex', gap: '6px', padding: '4px 8px' } as any}>
+                                <button
+                                    className="quick-action-btn"
+                                    onClick={this.handleLoadLastBT}
+                                    style={{
+                                        fontSize: '11px', padding: '3px 8px', cursor: 'pointer',
+                                        border: '1px solid var(--theia-button-border, #555)',
+                                        borderRadius: '3px',
+                                        background: 'var(--theia-button-secondaryBackground, #3a3d41)',
+                                        color: 'var(--theia-button-secondaryForeground, #ccc)',
+                                    } as any}
+                                    title="加载上次生成的行为树方案（跳过 LLM 调用）"
+                                >
+                                    载入上次方案
+                                </button>
+                            </div>
+                        )}
                     </div>
-                ) : (
+                ) : this.viewMode === 'plan-review' ? (
                     this.renderPlanReview()
-                )}
+                ) : null}
 
                 {this.renderTaskList()}
             </div>

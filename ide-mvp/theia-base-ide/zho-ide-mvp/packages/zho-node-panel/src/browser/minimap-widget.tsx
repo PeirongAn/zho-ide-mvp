@@ -5,7 +5,7 @@ import { Message } from '@theia/core/lib/browser/widgets/widget';
 import { ExtractableWidget } from '@theia/core/lib/browser/widgets';
 import { MINIMAP_ID, MINIMAP_LABEL, NodeInfo, HistorySnapshot } from '../common/protocol';
 import { Minimap, PathWaypoint, EntityTrail } from './minimap';
-import { NodePanelService } from './node-panel-service';
+import { NodePanelService, GanttLaneWaypoints } from './node-panel-service';
 
 import './style.css';
 
@@ -29,6 +29,11 @@ export class MinimapWidget extends ReactWidget implements ExtractableWidget {
     protected rewindSnapshot?: HistorySnapshot;
     protected rewindNodes: NodeInfo[] = [];
     protected rewindTrails: EntityTrail[] = [];
+
+    protected patrolPickingMode = false;
+    protected patrolPoints: PathWaypoint[] = [];
+    protected confirmedPatrolPoints: PathWaypoint[] = [];
+    protected ganttWaypoints: GanttLaneWaypoints[] = [];
 
     @postConstruct()
     protected init(): void {
@@ -81,6 +86,19 @@ export class MinimapWidget extends ReactWidget implements ExtractableWidget {
                 this.rewindNodes = [];
                 this.rewindTrails = [];
             }
+            this.update();
+        });
+
+        this.nodePanelService.onPatrolPointPicking(event => {
+            this.patrolPickingMode = event.active;
+            if (!event.active) {
+                // picking ended externally
+            }
+            this.update();
+        });
+
+        this.nodePanelService.onGanttWaypointsChanged(lanes => {
+            this.ganttWaypoints = lanes;
             this.update();
         });
 
@@ -167,6 +185,32 @@ export class MinimapWidget extends ReactWidget implements ExtractableWidget {
         }
     };
 
+    protected handlePatrolPointPicked = (worldX: number, worldY: number): void => {
+        this.patrolPoints.push({ x: worldX, y: worldY, z: 0 });
+        this.update();
+    };
+
+    protected handleFinishPatrolPicking = (): void => {
+        this.nodePanelService.finishPatrolPointPicking(this.patrolPoints);
+        this.confirmedPatrolPoints = [...this.patrolPoints];
+        this.patrolPickingMode = false;
+        this.patrolPoints = [];
+        this.update();
+    };
+
+    protected handleCancelPatrolPicking = (): void => {
+        this.nodePanelService.cancelPatrolPointPicking();
+        this.patrolPickingMode = false;
+        this.patrolPoints = [];
+        // confirmedPatrolPoints 保持不变
+        this.update();
+    };
+
+    protected handleUndoPatrolPoint = (): void => {
+        this.patrolPoints.pop();
+        this.update();
+    };
+
     protected handleSyncToUE = (): void => {
         if (!this.rewindSnapshot) return;
         const entities: { entityId: string; pose: { x: number; y: number; z: number; yaw?: number } }[] = [];
@@ -200,11 +244,30 @@ export class MinimapWidget extends ReactWidget implements ExtractableWidget {
                     planningEntityId={isRewinding ? undefined : this.planningEntityId}
                     plannedPath={isRewinding ? undefined : this.plannedPath}
                     entityTrails={isRewinding ? this.rewindTrails : undefined}
+                    patrolPickingMode={this.patrolPickingMode}
+                    patrolPoints={this.patrolPickingMode ? this.patrolPoints : this.confirmedPatrolPoints}
+                    ganttWaypoints={this.ganttWaypoints}
                     onFocusEntity={this.handleMinimapFocus}
                     onDestinationPicked={isRewinding ? undefined : this.handleDestinationPicked}
+                    onPatrolPointPicked={this.patrolPickingMode ? this.handlePatrolPointPicked : undefined}
                 />
                 <div className="minimap-toolbar">
-                    {!isRewinding && this.planningEntityId ? (
+                    {this.patrolPickingMode ? (
+                        <div className="planning-bar patrol-picking-bar">
+                            <span className="planning-label">
+                                巡逻点选择 ({this.patrolPoints.length} 个)
+                            </span>
+                            <span className="planning-hint">点击地图添加巡逻点</span>
+                            {this.patrolPoints.length > 0 && (
+                                <button className="btn-cancel" onClick={this.handleUndoPatrolPoint}>撤销</button>
+                            )}
+                            <button className="btn-cancel" onClick={this.handleFinishPatrolPicking}
+                                disabled={this.patrolPoints.length === 0}
+                                style={{ opacity: this.patrolPoints.length === 0 ? 0.5 : 1 }}
+                            >确认</button>
+                            <button className="btn-cancel" onClick={this.handleCancelPatrolPicking}>取消</button>
+                        </div>
+                    ) : !isRewinding && this.planningEntityId ? (
                         <div className="planning-bar">
                             <span className="planning-label">
                                 规划: {this.planningEntityId}
@@ -214,6 +277,11 @@ export class MinimapWidget extends ReactWidget implements ExtractableWidget {
                         </div>
                     ) : !isRewinding ? (
                         <div className="minimap-action-bar">
+                            {this.confirmedPatrolPoints.length > 0 && (
+                                <span className="minimap-patrol-info">
+                                    巡逻点: {this.confirmedPatrolPoints.length} 个
+                                </span>
+                            )}
                             <select
                                 className="entity-select"
                                 value=""

@@ -1,0 +1,387 @@
+/* ===== Video Panel ===== */
+
+.video-panel-widget {
+    height: 100%;
+    overflow: hidden;
+}
+
+.vp-root {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    font-size: 12px;
+    color: var(--theia-foreground);
+    background: var(--theia-editor-background);
+}
+
+/* ── Toolbar ── */
+
+.vp-toolbar {
+    display: flex;
+    align-items: center;
+    padding: 4px 10px;
+    border-bottom: 1px solid var(--theia-panel-border);
+    background: var(--theia-sideBar-background);
+    min-height: 28px;
+    gap: 8px;
+}
+
+.vp-toolbar-title {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-weight: 600;
+    font-size: 12px;
+}
+
+.vp-toolbar-btn-text {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 8px;
+    border: 1px solid var(--theia-panel-border);
+    background: none;
+    color: var(--theia-foreground);
+    cursor: pointer;
+    border-radius: 3px;
+    font-size: 11px;
+    margin-left: auto;
+}
+
+.vp-toolbar-btn-text:hover {
+    background: var(--theia-list-hoverBackground);
+}
+
+.vp-toolbar-actions {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    margin-left: auto;
+}
+
+.vp-toolbar-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    border: none;
+    background: none;
+    color: var(--theia-foreground);
+    cursor: pointer;
+    border-radius: 3px;
+    opacity: 0.7;
+}
+
+.vp-toolbar-btn:hover {
+    background: var(--theia-list-hoverBackground);
+    opacity: 1;
+}
+
+.vp-toolbar-btn.active {
+    opacity: 1;
+    color: var(--theia-focusBorder);
+}
+
+/* ── Topic Config Bar ── */
+
+.vp-topic-bar {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    border-bottom: 1px solid var(--theia-panel-border);
+    background: var(--theia-sideBar-background);
+    font-size: 11px;
+}
+
+.vp-topic-label {
+    font-weight: 500;
+    white-space: nowrap;
+    color: var(--theia-descriptionForeground);
+}
+
+.vp-topic-input {
+    flex: 1;
+    max-width: 360px;
+    padding: 2px 6px;
+    border: 1px solid var(--theia-input-border);
+    background: var(--theia-input-background);
+    color: var(--theia-input-foreground);
+    border-radius: 2px;
+    font-size: 11px;
+    font-family: monospace;
+}
+
+.vp-topic-input:focus {
+    border-color: var(--theia-focusBorder);
+    outline: none;
+}
+
+.vp-topic-apply {
+    padding: 2px 10px;
+    border: 1px solid var(--theia-button-background);
+    background: var(--theia-button-background);
+    color: var(--theia-button-foreground);
+    border-radius: 2px;
+    cursor: pointer;
+    font-size: 11px;
+    white-space: nowrap;
+}
+
+.vp-topic-apply:hover {
+    background: var(--theia-button-hoverBackground);
+}
+
+.vp-topic-apply:disabled {
+    opacity: 0.5;
+    cursor: default;
+}
+
+.vp-topic-hint {
+    color: var(--theia-descriptionForeground);
+    font-family: monospace;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* ── Grid ── */
+
+.vp-grid {
+    flex: 1;
+    display: grid;
+    gap: 4px;
+    padding: 4px;
+    overflow-y: auto;
+    align-content: start;
+}
+
+.vp-grid.single {
+    grid-template-columns: 1fr !important;
+}
+
+/* ── Empty ── */
+
+.vp-empty {
+    grid-column: 1 / -1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 40px;
+    color: var(--theia-descriptionForeground);
+}
+
+.vp-empty code {
+    font-family: monospace;
+    padding: 1px 4px;
+    background: var(--theia-sideBar-background);
+    border-radius: 2px;
+    font-size: 11px;
+}
+
+.vp-empty-hint {
+    font-size: 11px;
+    opacity: 0.7;
+}
+
+/* ── Status Bar ── */
+
+.vp-statusbar {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 3px 12px;
+    font-size: 11px;
+    border-top: 1px solid var(--theia-panel-border);
+    background: var(--theia-statusBar-background);
+    color: var(--theia-statusBar-foreground);
+    white-space: nowrap;
+    overflow: hidden;
+}
+
+.vp-status-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    flex-shrink: 0;
+}
+
+.vp-status-dot.connected {
+    background: #4caf50;
+}
+
+.vp-status-dot.disconnected {
+    background: #f44336;
+}
+
+.vp-status-sep {
+    color: var(--theia-descriptionForeground);
+    margin: 0 2px;
+}
+
+/* ===== Video Stream Card ===== */
+
+.vsc-card {
+    display: flex;
+    flex-direction: column;
+    border: 1px solid var(--theia-panel-border);
+    border-radius: 4px;
+    overflow: hidden;
+    background: var(--theia-sideBar-background);
+    transition: border-color 0.15s;
+}
+
+.vsc-card:hover {
+    border-color: var(--theia-focusBorder);
+}
+
+.vsc-card.expanded {
+    height: 100%;
+    border-color: var(--theia-focusBorder);
+}
+
+/* ── Card Header ── */
+
+.vsc-header {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 8px;
+    border-bottom: 1px solid var(--theia-panel-border);
+    min-height: 26px;
+}
+
+.vsc-actor-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: #4caf50;
+    flex-shrink: 0;
+}
+
+.vsc-display-name {
+    font-weight: 600;
+    font-size: 12px;
+    white-space: nowrap;
+}
+
+.vsc-actor-id {
+    font-size: 10px;
+    color: var(--theia-descriptionForeground);
+    font-family: monospace;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 180px;
+}
+
+.vsc-badges {
+    display: flex;
+    gap: 4px;
+    margin-left: auto;
+}
+
+.vsc-badge {
+    font-size: 10px;
+    padding: 1px 5px;
+    border-radius: 8px;
+    background: var(--theia-badge-background);
+    color: var(--theia-badge-foreground);
+    white-space: nowrap;
+}
+
+.vsc-badge.fps {
+    background: #1565c0;
+    color: #fff;
+}
+
+.vsc-actions {
+    display: flex;
+    gap: 2px;
+    flex-shrink: 0;
+}
+
+.vsc-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 22px;
+    height: 22px;
+    border: none;
+    background: none;
+    color: var(--theia-foreground);
+    cursor: pointer;
+    border-radius: 3px;
+    opacity: 0.7;
+}
+
+.vsc-btn:hover {
+    background: var(--theia-list-hoverBackground);
+    opacity: 1;
+}
+
+/* ── Viewport ── */
+
+.vsc-viewport {
+    position: relative;
+    background: #111;
+    min-height: 180px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+}
+
+.vsc-card.expanded .vsc-viewport {
+    flex: 1;
+    min-height: 0;
+}
+
+.vsc-frame {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    display: block;
+}
+
+.vsc-no-frame {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    color: rgba(255, 255, 255, 0.4);
+    font-size: 12px;
+}
+
+.vsc-paused-overlay {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    background: rgba(0, 0, 0, 0.55);
+    color: rgba(255, 255, 255, 0.85);
+    font-size: 14px;
+    pointer-events: none;
+}
+
+/* ── Card Footer ── */
+
+.vsc-footer {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 3px 8px;
+    font-size: 10px;
+    color: var(--theia-descriptionForeground);
+    border-top: 1px solid var(--theia-panel-border);
+}
+
+.vsc-stat {
+    font-family: monospace;
+}

@@ -71,8 +71,8 @@
         }
       ]
     },
-    "createdAt": 1772808417176,
-    "updatedAt": 1772808417176
+    "createdAt": 1773194962967,
+    "updatedAt": 1773194962967
   },
   {
     "id": "coze_7610608537433014272",
@@ -101,8 +101,8 @@
           "id": "100001",
           "type": "start",
           "position": {
-            "x": 64,
-            "y": -12
+            "x": 37,
+            "y": -115
           },
           "data": {
             "label": "开始"
@@ -112,8 +112,8 @@
           "id": "900001",
           "type": "end",
           "position": {
-            "x": 1000,
-            "y": 0
+            "x": 969,
+            "y": -128
           },
           "data": {
             "label": "结束"
@@ -123,8 +123,8 @@
           "id": "198251",
           "type": "code",
           "position": {
-            "x": 480,
-            "y": 0
+            "x": 474,
+            "y": -129.2
           },
           "data": {
             "label": "代码",
@@ -146,8 +146,8 @@
         }
       ]
     },
-    "createdAt": 1772704568742,
-    "updatedAt": 1772704568742
+    "createdAt": 1773194963127,
+    "updatedAt": 1773194963127
   },
   {
     "id": "coze_7611081248131252224",
@@ -362,7 +362,35 @@
         }
       ]
     },
-    "createdAt": 1772704568742,
-    "updatedAt": 1772704568742
+    "createdAt": 1773194963127,
+    "updatedAt": 1773194963127
+  },
+  {
+    "id": "wf_gantt_planner",
+    "name": "人机任务分配规划",
+    "description": "基于场景信息和实体能力，LLM 推理生成人机协同任务分配方案（GanttPlan）",
+    "version": 1,
+    "source": "config",
+    "actions": [
+      "gantt_plan",
+      "task_allocation",
+      "patrol_plan"
+    ],
+    "keywords": [
+      "甘特图",
+      "任务分配",
+      "人机协同",
+      "巡逻",
+      "gantt",
+      "allocation",
+      "patrol"
+    ],
+    "applicableEntityTypes": [
+      "machine",
+      "human"
+    ],
+    "cozeWorkflowId": "",
+    "createdAt": 1772808417176,
+    "updatedAt": 1772808417176
   }
 ]

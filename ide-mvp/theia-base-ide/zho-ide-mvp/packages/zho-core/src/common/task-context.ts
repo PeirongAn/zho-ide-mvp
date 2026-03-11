@@ -166,6 +166,49 @@ export interface TaskContext {
     suggestions?: TaskSuggestion[];
 }
 
+// ===== 任务反馈报告 =====
+
+export interface AutoFeedbackMetrics {
+    outcome: 'success' | 'partial' | 'failed';
+    plannedDurationSec: number;
+    actualDurationSec: number;
+    timeEfficiency: number;
+    waypointsPlanned: number;
+    waypointsReached: number;
+    completionRate: number;
+    maxDeviation?: number;
+    avgDeviation?: number;
+}
+
+export interface HumanFeedback {
+    score: number;
+    tags: string[];
+    comment?: string;
+    ratedAt: number;
+    ratedBy: string;
+}
+
+export interface TaskFeedbackReport {
+    taskContextId: string;
+    entityId: string;
+    capabilityId: string;
+    timestamp: number;
+    auto: AutoFeedbackMetrics;
+    human?: HumanFeedback;
+    /** 执行期间人工干预次数（用于计算干预率） */
+    interventionCount?: number;
+}
+
+// ===== 能力调整记录 =====
+
+export interface CapabilityAdjustment {
+    field: string;
+    oldValue: string;
+    newValue: string;
+    reason: string;
+    timestamp: number;
+}
+
 // ===== TaskContext 变更事件 =====
 
 export type TaskContextEventType =

@@ -50,3 +50,26 @@ export interface WorkflowNodeState {
 }
 
 export type WorkflowPanelPhase = 'idle' | 'running' | 'interrupt' | 'completed' | 'failed';
+
+export interface GanttPlanResultEvent {
+    plan: any;
+    success: boolean;
+    error?: string;
+}
+
+export interface GanttTaskStatusUpdate {
+    planId: string;
+    taskId: string;
+    status: string;
+    progress: number;
+    actualStartTime?: number;
+    actualEndTime?: number;
+}
+
+export interface GanttHumanTaskTriggered {
+    planId: string;
+    taskId: string;
+    taskName: string;
+    action: string;
+    params: Record<string, any>;
+}

@@ -359,3 +359,535 @@
     font-weight: 600;
     color: var(--theia-foreground);
 }
+
+/* ===== FeedbackCard — 人类评分卡片 ===== */
+
+.fb-card {
+    border: 1px solid var(--theia-panel-border);
+    border-radius: 4px;
+    background-color: var(--theia-sideBar-background);
+    padding: 10px;
+    margin: 8px;
+    flex-shrink: 0;
+}
+
+.fb-card-header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 8px;
+}
+
+.fb-card-title {
+    font-weight: 600;
+    font-size: 12px;
+    flex: 1;
+}
+
+.fb-card-entity {
+    font-size: 11px;
+    color: var(--theia-descriptionForeground);
+}
+
+.fb-dismiss {
+    background: none;
+    border: none;
+    color: var(--theia-descriptionForeground);
+    font-size: 16px;
+    cursor: pointer;
+    padding: 0 4px;
+    line-height: 1;
+}
+
+.fb-dismiss:hover {
+    color: var(--theia-foreground);
+}
+
+.fb-auto-metrics {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 4px 12px;
+    margin-bottom: 8px;
+    padding: 6px 8px;
+    background-color: var(--theia-input-background);
+    border-radius: 3px;
+}
+
+.fb-metric-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.fb-metric-label {
+    font-size: 10px;
+    color: var(--theia-descriptionForeground);
+}
+
+.fb-metric-value {
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.fb-outcome-success { color: #00B05D; }
+.fb-outcome-partial { color: #ffb74d; }
+.fb-outcome-failed  { color: #ef5350; }
+
+.fb-rating {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 8px;
+}
+
+.fb-rating-label {
+    font-size: 11px;
+    color: var(--theia-descriptionForeground);
+}
+
+.fb-stars {
+    display: flex;
+    gap: 2px;
+}
+
+.fb-star {
+    font-size: 18px;
+    color: var(--theia-input-background);
+    cursor: pointer;
+    user-select: none;
+    transition: color 0.15s;
+}
+
+.fb-star:hover,
+.fb-star-active {
+    color: #FFD54F;
+}
+
+.fb-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin-bottom: 8px;
+}
+
+.fb-tag {
+    font-size: 10px;
+    padding: 2px 8px;
+    border: 1px solid var(--theia-panel-border);
+    border-radius: 10px;
+    background: none;
+    color: var(--theia-descriptionForeground);
+    cursor: pointer;
+    transition: all 0.15s;
+}
+
+.fb-tag:hover {
+    border-color: var(--theia-focusBorder);
+    color: var(--theia-foreground);
+}
+
+.fb-tag-active {
+    background-color: var(--theia-focusBorder);
+    border-color: var(--theia-focusBorder);
+    color: #fff;
+}
+
+.fb-comment {
+    margin-bottom: 8px;
+}
+
+.fb-comment-input {
+    width: 100%;
+    padding: 4px 8px;
+    font-size: 11px;
+    border: 1px solid var(--theia-panel-border);
+    border-radius: 3px;
+    background-color: var(--theia-input-background);
+    color: var(--theia-foreground);
+    outline: none;
+    box-sizing: border-box;
+}
+
+.fb-comment-input:focus {
+    border-color: var(--theia-focusBorder);
+}
+
+.fb-actions {
+    display: flex;
+    justify-content: flex-end;
+}
+
+.fb-submit {
+    padding: 4px 16px;
+    font-size: 11px;
+    font-weight: 600;
+    border: none;
+    border-radius: 3px;
+    background-color: #5D6FD4;
+    color: #fff;
+    cursor: pointer;
+    transition: opacity 0.15s;
+}
+
+.fb-submit:hover {
+    opacity: 0.9;
+}
+
+.fb-submit:disabled {
+    opacity: 0.4;
+    cursor: default;
+}
+
+/* ===== CapabilityGauge — 能力可靠性仪表 ===== */
+
+.cap-gauge {
+    border: 1px solid var(--theia-panel-border);
+    border-radius: 4px;
+    background-color: var(--theia-sideBar-background);
+    margin: 8px;
+    flex-shrink: 0;
+}
+
+.cap-gauge-header {
+    padding: 6px 10px;
+    border-bottom: 1px solid var(--theia-panel-border);
+}
+
+.cap-gauge-title {
+    font-weight: 600;
+    font-size: 12px;
+}
+
+.cap-gauge-list {
+    padding: 6px 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.cap-gauge-item {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.cap-gauge-item.cap-disabled {
+    opacity: 0.5;
+}
+
+.cap-gauge-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.cap-gauge-name {
+    font-size: 11px;
+}
+
+.cap-gauge-value {
+    font-size: 11px;
+    font-weight: 600;
+}
+
+.cap-gauge-bar-bg {
+    height: 4px;
+    background-color: var(--theia-input-background);
+    border-radius: 2px;
+    overflow: hidden;
+}
+
+.cap-gauge-bar-fill {
+    height: 100%;
+    border-radius: 2px;
+    transition: width 0.3s ease;
+}
+
+.cap-gauge-history {
+    font-size: 9px;
+    color: var(--theia-descriptionForeground);
+}
+
+/* ===== PlanExpectationView — 方案预期上帝视角 ===== */
+
+.pe-container {
+    padding: 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    flex-shrink: 0;
+}
+
+.pe-overview {
+    border: 1px solid var(--theia-panel-border);
+    border-radius: 4px;
+    background-color: var(--theia-sideBar-background);
+    padding: 10px;
+}
+
+.pe-overview-title {
+    font-weight: 600;
+    font-size: 13px;
+    margin-bottom: 6px;
+}
+
+.pe-overview-phase {
+    margin-bottom: 8px;
+}
+
+.pe-phase-badge {
+    display: inline-block;
+    padding: 2px 8px;
+    font-size: 10px;
+    font-weight: 600;
+    border-radius: 10px;
+    color: #fff;
+}
+
+.pe-phase-generated { background-color: #5D6FD4; }
+.pe-phase-approved  { background-color: #00B05D; }
+.pe-phase-executing { background-color: #ffb74d; color: #333; }
+.pe-phase-completed { background-color: #00B05D; }
+
+.pe-overview-stats {
+    display: flex;
+    gap: 16px;
+    flex-wrap: wrap;
+}
+
+.pe-stat-item {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.pe-stat-label {
+    font-size: 10px;
+    color: var(--theia-descriptionForeground);
+}
+
+.pe-stat-value {
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.pe-risk-low  { color: #00B05D; }
+.pe-risk-mid  { color: #ffb74d; }
+.pe-risk-high { color: #ef5350; }
+
+.pe-section-title {
+    font-weight: 600;
+    font-size: 12px;
+    margin-bottom: 4px;
+}
+
+.pe-entity-card {
+    border: 1px solid var(--theia-panel-border);
+    border-radius: 4px;
+    background-color: var(--theia-sideBar-background);
+    padding: 8px 10px;
+    margin-bottom: 4px;
+}
+
+.pe-entity-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 6px;
+}
+
+.pe-entity-name {
+    font-weight: 600;
+    font-size: 12px;
+}
+
+.pe-entity-risk {
+    font-size: 10px;
+    font-weight: 600;
+}
+
+.pe-entity-metrics {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 14px;
+    margin-bottom: 6px;
+}
+
+.pe-metric {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+}
+
+.pe-metric-label {
+    font-size: 9px;
+    color: var(--theia-descriptionForeground);
+}
+
+.pe-metric-value {
+    font-size: 11px;
+    font-weight: 600;
+}
+
+.pe-warn { color: #ef5350; }
+
+.pe-entity-caps {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+}
+
+.pe-cap-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 10px;
+    padding: 1px 6px;
+    border: 1px solid var(--theia-panel-border);
+    border-radius: 8px;
+    color: var(--theia-foreground);
+}
+
+.pe-cap-reliability {
+    font-weight: 600;
+}
+
+.pe-timeline {
+    border: 1px solid var(--theia-panel-border);
+    border-radius: 4px;
+    background-color: var(--theia-sideBar-background);
+    padding: 8px 10px;
+}
+
+.pe-timeline-title {
+    font-weight: 600;
+    font-size: 12px;
+    margin-bottom: 6px;
+}
+
+.pe-timeline-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 3px 0;
+    border-bottom: 1px solid var(--theia-panel-border);
+}
+
+.pe-timeline-row:last-child {
+    border-bottom: none;
+}
+
+.pe-timeline-label {
+    min-width: 100px;
+    max-width: 140px;
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+}
+
+.pe-timeline-name {
+    font-size: 11px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.pe-timeline-status {
+    font-size: 9px;
+    font-weight: 600;
+}
+
+.pe-task-pending   { color: var(--theia-descriptionForeground); }
+.pe-task-running   { color: #ffb74d; }
+.pe-task-completed { color: #00B05D; }
+.pe-task-failed    { color: #ef5350; }
+
+.pe-timeline-bar-container {
+    flex: 1;
+    height: 12px;
+    background-color: var(--theia-input-background);
+    border-radius: 3px;
+    position: relative;
+    overflow: hidden;
+}
+
+.pe-timeline-bar {
+    position: absolute;
+    top: 0;
+    left: 0;
+    height: 100%;
+    border-radius: 3px;
+    transition: width 0.3s ease;
+}
+
+.pe-bar-expected {
+    background-color: rgba(93, 111, 212, 0.3);
+    z-index: 1;
+}
+
+.pe-bar-actual {
+    background-color: #5D6FD4;
+    z-index: 2;
+    height: 6px;
+    top: 3px;
+}
+
+.pe-bar-over {
+    background-color: #ef5350;
+}
+
+.pe-timeline-duration {
+    min-width: 60px;
+    font-size: 10px;
+    text-align: right;
+    color: var(--theia-descriptionForeground);
+    white-space: nowrap;
+}
+
+/* === Feedback History === */
+
+.perf-feedback-history {
+    margin-top: 8px;
+    padding: 8px;
+    background-color: var(--theia-editor-background);
+    border-radius: 6px;
+    border: 1px solid var(--theia-panel-border);
+}
+
+.perf-feedback-history-title {
+    font-size: 12px;
+    font-weight: 600;
+    margin-bottom: 6px;
+    color: var(--theia-foreground);
+}
+
+.perf-feedback-history-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 3px 0;
+    font-size: 11px;
+    border-bottom: 1px solid var(--theia-panel-border);
+}
+
+.perf-feedback-history-item:last-child {
+    border-bottom: none;
+}
+
+.perf-feedback-history-entity {
+    flex: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--theia-foreground);
+}
+
+.perf-feedback-history-outcome {
+    font-weight: 600;
+    font-size: 10px;
+}
+
+.perf-feedback-history-time {
+    font-size: 10px;
+    color: var(--theia-descriptionForeground);
+}

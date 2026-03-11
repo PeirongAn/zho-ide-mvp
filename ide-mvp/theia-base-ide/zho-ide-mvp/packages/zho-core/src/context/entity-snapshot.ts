@@ -27,6 +27,27 @@ export interface EntityVelocity {
 }
 
 /**
+ * 结构化能力定义
+ * 与 proto EntityCapabilityDef 对应，用于描述实体"会什么"及参数
+ */
+export interface StructuredCapability {
+    id: string;          // "patrol", "navigation", "scan"
+    type: string;        // "locomotion", "sensor", "actuator", "generic"
+    name: string;
+    enabled: boolean;
+    params: Record<string, string>;
+    reliability?: number;
+    lastEvaluatedAt?: number;
+    adjustmentHistory?: Array<{
+        field: string;
+        oldValue: string;
+        newValue: string;
+        reason: string;
+        timestamp: number;
+    }>;
+}
+
+/**
  * 实体上下文快照
  */
 export interface EntitySnapshot {
@@ -38,7 +59,9 @@ export interface EntitySnapshot {
     state: EntityState;
     velocity?: EntityVelocity;
     capabilities: string[];
+    structuredCapabilities: StructuredCapability[];
     constraints: EntityConstraints;
+    metadata: Record<string, string>;
     sensorStatus: Map<string, 'OK' | 'WARN' | 'FAIL'>;
     lastUpdated: number;
 }
@@ -59,6 +82,18 @@ export const DEFAULT_ENTITY_CONSTRAINTS: Record<string, EntityConstraints> = {
         maxPayload: 20,       // 20 kg
         maxRange: 3000,       // 3 km (满电)
         maxClimb: 0.3,        // 0.3 m (越障)
+    },
+    machine: {
+        maxSpeed: 3,          // 3 m/s（机器狗典型巡逻速度）
+        maxPayload: 10,       // 10 kg
+        maxRange: 4000,       // 4 km (满电)
+        maxClimb: 0.5,        // 0.5 m (越障)
+    },
+    robot_dog: {
+        maxSpeed: 3,
+        maxPayload: 10,
+        maxRange: 4000,
+        maxClimb: 0.5,
     },
     default: {
         maxSpeed: 1,

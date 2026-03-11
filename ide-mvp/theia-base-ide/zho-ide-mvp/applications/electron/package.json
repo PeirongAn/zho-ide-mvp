@@ -138,7 +138,8 @@
     "zho-harmonyos": "0.1.0",
     "zho-performance-panel": "0.1.0",
     "right-workflow": "0.1.0",
-    "zho-zenoh-debugger": "0.1.0"
+    "zho-zenoh-debugger": "0.1.0",
+    "zho-video-panel": "0.1.0"
   },
   "devDependencies": {
     "@theia/cli": "1.67.0",
@@ -172,7 +173,7 @@
     "build:prod": "yarn -s rebuild && theia build --app-target=\"electron\"",
     "rebuild": "theia rebuild:electron --cacheRoot ../..",
     "watch": "concurrently -n compile,build \"theiaext watch --preserveWatchOutput\" \"theia build --watch --mode development\"",
-    "start": "electron scripts/theia-electron-main.js --plugins=local-dir:../../plugins",
+    "start": "chcp 65001 >nul 2>&1 & electron scripts/theia-electron-main.js --plugins=local-dir:../../plugins",
     "start:debug": "yarn start --log-level=debug",
     "package": "yarn clean:dist && yarn rebuild && electron-builder -c.mac.identity=null --publish never",
     "package:prod": "yarn deploy",

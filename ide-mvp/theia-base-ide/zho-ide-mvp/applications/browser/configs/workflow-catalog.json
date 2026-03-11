@@ -23,10 +23,158 @@
     "dag": {
       "nodes": [
         {
-          "id": "start_0",
+          "id": "100001",
           "type": "start",
           "position": {
-            "x": 250,
+            "x": 64,
+            "y": -12
+          },
+          "data": {
+            "label": "开始"
+          }
+        },
+        {
+          "id": "900001",
+          "type": "end",
+          "position": {
+            "x": 1000,
+            "y": 0
+          },
+          "data": {
+            "label": "结束"
+          }
+        },
+        {
+          "id": "198251",
+          "type": "code",
+          "position": {
+            "x": 480,
+            "y": 0
+          },
+          "data": {
+            "label": "代码",
+            "code": "import math\nimport json\n\nasync def main(args: Args) -> Output:\n    params = args.params\n    start = json.loads(params['start']) if isinstance(params['start'], str) else params['start']\n    end = json.loads(params['end']) if isinstance(params['end'], str) else params['end']\n    \n    dx = end['x'] - start['x']\n    dy = end['y'] - start['y']\n    dz = end.get('z', 0) - start.get('z', 0)\n    distance = math.sqrt(dx * dx + dy * dy + dz * dz)\n    \n    STEP_SIZE = 200\n    num_steps = max(2, math.ceil(distance / STEP_SIZE))\n    \n    waypoints = []\n    for i in range(num_steps + 1):\n        t = i / num_steps\n        waypoints.append({\n            \"x\": round(start['x'] + dx * t, 2),\n            \"y\": round(start['y'] + dy * t, 2),\n            \"z\": round(start.get('z', 0) + dz * t, 2)\n        })\n    \n    ret: Output = {\n        \"result\": json.dumps({\n            \"waypoints\": waypoints,\n            \"total_distance\": round(distance, 2),\n            \"estimated_time_seconds\": round(distance / 200, 2)\n        })\n    }\n    return ret",
+            "language": 3
+          }
+        }
+      ],
+      "edges": [
+        {
+          "id": "e_0",
+          "source": "100001",
+          "target": "198251"
+        },
+        {
+          "id": "e_1",
+          "source": "198251",
+          "target": "900001"
+        }
+      ]
+    },
+    "createdAt": 1773118977394,
+    "updatedAt": 1773118977394
+  },
+  {
+    "id": "coze_7610608537433014272",
+    "name": "path_planning_workflow_001",
+    "description": "路径规划工作流 - 接收起终点坐标，返回路径点序列",
+    "version": 1,
+    "source": "coze",
+    "keywords": [
+      "path_plan",
+      "path",
+      "planning",
+      "workflow",
+      "001"
+    ],
+    "actions": [
+      "path_plan",
+      "path",
+      "planning",
+      "workflow",
+      "001"
+    ],
+    "cozeWorkflowId": "7610608537433014272",
+    "dag": {
+      "nodes": [
+        {
+          "id": "100001",
+          "type": "start",
+          "position": {
+            "x": 64,
+            "y": -12
+          },
+          "data": {
+            "label": "开始"
+          }
+        },
+        {
+          "id": "900001",
+          "type": "end",
+          "position": {
+            "x": 1000,
+            "y": 0
+          },
+          "data": {
+            "label": "结束"
+          }
+        },
+        {
+          "id": "198251",
+          "type": "code",
+          "position": {
+            "x": 480,
+            "y": 0
+          },
+          "data": {
+            "label": "代码",
+            "code": "import math\nimport json\n\nasync def main(args: Args) -> Output:\n    params = args.params\n    start = json.loads(params['start']) if isinstance(params['start'], str) else params['start']\n    end = json.loads(params['end']) if isinstance(params['end'], str) else params['end']\n    \n    dx = end['x'] - start['x']\n    dy = end['y'] - start['y']\n    dz = end.get('z', 0) - start.get('z', 0)\n    distance = math.sqrt(dx * dx + dy * dy + dz * dz)\n    \n    STEP_SIZE = 200\n    num_steps = max(2, math.ceil(distance / STEP_SIZE))\n    \n    waypoints = []\n    for i in range(num_steps + 1):\n        t = i / num_steps\n        waypoints.append({\n            \"x\": round(start['x'] + dx * t, 2),\n            \"y\": round(start['y'] + dy * t, 2),\n            \"z\": round(start.get('z', 0) + dz * t, 2)\n        })\n    \n    ret: Output = {\n        \"result\": json.dumps({\n            \"waypoints\": waypoints,\n            \"total_distance\": round(distance, 2),\n            \"estimated_time_seconds\": round(distance / 200, 2)\n        })\n    }\n    return ret",
+            "language": 3
+          }
+        }
+      ],
+      "edges": [
+        {
+          "id": "e_0",
+          "source": "100001",
+          "target": "198251"
+        },
+        {
+          "id": "e_1",
+          "source": "198251",
+          "target": "900001"
+        }
+      ]
+    },
+    "createdAt": 1773119577453,
+    "updatedAt": 1773119577453
+  },
+  {
+    "id": "coze_7611081248131252224",
+    "name": "agent_llm_query_wf",
+    "description": "大模型简单调用",
+    "version": 1,
+    "source": "coze",
+    "keywords": [
+      "agent",
+      "llm",
+      "query",
+      "wf"
+    ],
+    "actions": [
+      "agent",
+      "llm",
+      "query",
+      "wf"
+    ],
+    "cozeWorkflowId": "7611081248131252224",
+    "dag": {
+      "nodes": [
+        {
+          "id": "100001",
+          "type": "start",
+          "position": {
+            "x": 0,
             "y": 0
           },
           "data": {
@@ -34,42 +182,187 @@
           }
         },
         {
-          "id": "code_1",
-          "type": "code",
-          "position": {
-            "x": 250,
-            "y": 150
-          },
-          "data": {
-            "label": "路径计算"
-          }
-        },
-        {
-          "id": "end_0",
+          "id": "900001",
           "type": "end",
           "position": {
-            "x": 250,
-            "y": 300
+            "x": 1000,
+            "y": 0
           },
           "data": {
             "label": "结束"
+          }
+        },
+        {
+          "id": "181806",
+          "type": "llm",
+          "position": {
+            "x": 480,
+            "y": 0
+          },
+          "data": {
+            "label": "大模型",
+            "llmParams": [
+              {
+                "name": "temperature",
+                "input": {
+                  "type": "float",
+                  "value": {
+                    "type": "literal",
+                    "content": "0.85",
+                    "rawMeta": {
+                      "type": 4
+                    }
+                  }
+                }
+              },
+              {
+                "name": "topP",
+                "input": {
+                  "type": "float",
+                  "value": {
+                    "type": "literal",
+                    "content": "0.8",
+                    "rawMeta": {
+                      "type": 4
+                    }
+                  }
+                }
+              },
+              {
+                "name": "maxTokens",
+                "input": {
+                  "type": "integer",
+                  "value": {
+                    "type": "literal",
+                    "content": "2000",
+                    "rawMeta": {
+                      "type": 2
+                    }
+                  }
+                }
+              },
+              {
+                "name": "responseFormat",
+                "input": {
+                  "type": "integer",
+                  "value": {
+                    "type": "literal",
+                    "content": "2",
+                    "rawMeta": {
+                      "type": 2
+                    }
+                  }
+                }
+              },
+              {
+                "name": "modleName",
+                "input": {
+                  "type": "string",
+                  "value": {
+                    "type": "literal",
+                    "content": "Qwen3-Max",
+                    "rawMeta": {
+                      "type": 1
+                    }
+                  }
+                }
+              },
+              {
+                "name": "modelType",
+                "input": {
+                  "type": "integer",
+                  "value": {
+                    "type": "literal",
+                    "content": "99010",
+                    "rawMeta": {
+                      "type": 2
+                    }
+                  }
+                }
+              },
+              {
+                "name": "generationDiversity",
+                "input": {
+                  "type": "string",
+                  "value": {
+                    "type": "literal",
+                    "content": "balance",
+                    "rawMeta": {
+                      "type": 1
+                    }
+                  }
+                }
+              },
+              {
+                "name": "prompt",
+                "input": {
+                  "type": "string",
+                  "value": {
+                    "type": "literal",
+                    "content": "{{input}}",
+                    "rawMeta": {
+                      "type": 1
+                    }
+                  }
+                }
+              },
+              {
+                "name": "enableChatHistory",
+                "input": {
+                  "type": "boolean",
+                  "value": {
+                    "type": "literal",
+                    "content": false,
+                    "rawMeta": {
+                      "type": 3
+                    }
+                  }
+                }
+              },
+              {
+                "name": "chatHistoryRound",
+                "input": {
+                  "type": "integer",
+                  "value": {
+                    "type": "literal",
+                    "content": "3",
+                    "rawMeta": {
+                      "type": 2
+                    }
+                  }
+                }
+              },
+              {
+                "name": "systemPrompt",
+                "input": {
+                  "type": "string",
+                  "value": {
+                    "type": "literal",
+                    "content": "{{system_prompt}}",
+                    "rawMeta": {
+                      "type": 1
+                    }
+                  }
+                }
+              }
+            ]
           }
         }
       ],
       "edges": [
         {
-          "id": "e_s_c",
-          "source": "start_0",
-          "target": "code_1"
+          "id": "e_0",
+          "source": "100001",
+          "target": "181806"
         },
         {
-          "id": "e_c_e",
-          "source": "code_1",
-          "target": "end_0"
+          "id": "e_1",
+          "source": "181806",
+          "target": "900001"
         }
       ]
     },
-    "createdAt": 1772807330236,
-    "updatedAt": 1772807330236
+    "createdAt": 1773119577453,
+    "updatedAt": 1773119577453
   }
 ]

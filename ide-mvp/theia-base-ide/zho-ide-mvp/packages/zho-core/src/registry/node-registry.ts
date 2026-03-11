@@ -29,6 +29,7 @@ export class NodeRegistry {
     private nodes: Map<string, NodeInfo> = new Map();
     private heartbeatTimeout = 10000; // 10秒超时
     private checkInterval: NodeJS.Timeout | null = null;
+    private evictedIds = new Set<string>();
 
     // 事件发射器
     private readonly onNodeRegisteredEmitter = new Emitter<NodeEvent>();
@@ -77,7 +78,9 @@ export class NodeRegistry {
      * 注册节点
      * @param node 节点信息
      */
-    register(node: Omit<NodeInfo, 'online' | 'lastHeartbeat'>): NodeInfo {
+    register(node: Omit<NodeInfo, 'online' | 'lastHeartbeat'>): NodeInfo | undefined {
+        if (this.evictedIds.has(node.nodeId)) return undefined;
+
         const existingNode = this.nodes.get(node.nodeId);
         const now = Date.now();
 
@@ -123,6 +126,8 @@ export class NodeRegistry {
      * @param nodeId 节点ID
      */
     updateHeartbeat(nodeId: string): boolean {
+        if (this.evictedIds.has(nodeId)) return false;
+
         const node = this.nodes.get(nodeId);
         if (!node) {
             console.warn(`[NodeRegistry] Heartbeat from unknown node: ${nodeId}`);
@@ -217,11 +222,48 @@ export class NodeRegistry {
         return this.nodes.size;
     }
 
+    private currentSessionId?: string;
+
+    /**
+     * 重置会话：清空所有节点并关联新 sessionId
+     */
+    resetSession(sessionId: string): void {
+        const prevCount = this.nodes.size;
+        this.nodes.clear();
+        this.evictedIds.clear();
+        this.currentSessionId = sessionId;
+        console.log(`[NodeRegistry] Session reset → ${sessionId} (cleared ${prevCount} nodes)`);
+    }
+
+    getSessionId(): string | undefined {
+        return this.currentSessionId;
+    }
+
+    /**
+     * 将 nodeId 加入黑名单，后续 register/updateHeartbeat 静默丢弃
+     */
+    evict(nodeId: string): void {
+        this.evictedIds.add(nodeId);
+        this.nodes.delete(nodeId);
+    }
+
+    /**
+     * 将 nodeId 从黑名单移除（新实体注册前调用）
+     */
+    allow(nodeId: string): void {
+        this.evictedIds.delete(nodeId);
+    }
+
+    isEvicted(nodeId: string): boolean {
+        return this.evictedIds.has(nodeId);
+    }
+
     /**
      * 清空所有节点
      */
     clear() {
         this.nodes.clear();
+        this.evictedIds.clear();
         console.log('[NodeRegistry] Cleared all nodes');
     }
 

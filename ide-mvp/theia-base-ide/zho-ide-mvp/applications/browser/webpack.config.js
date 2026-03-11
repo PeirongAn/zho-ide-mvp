@@ -31,6 +31,19 @@ configs[0].plugins.push(
     })
 );
 
+// Prevent webpack from resolving symlinks/junctions to real paths.
+// In a yarn workspace monorepo, local packages are junctions in node_modules.
+// Without this, webpack may create duplicate module instances for the same file
+// when reached via different resolution paths, breaking singletons like
+// FrontendApplicationConfigProvider.
+configs.forEach(c => {
+    c.resolve = c.resolve || {};
+    c.resolve.symlinks = false;
+});
+
+nodeConfig.config.resolve = nodeConfig.config.resolve || {};
+nodeConfig.config.resolve.symlinks = false;
+
 module.exports = [
     ...configs,
     nodeConfig.config

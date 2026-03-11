@@ -1,0 +1,34 @@
+{
+  "name": "zho-video-panel",
+  "version": "0.1.0",
+  "description": "Zenoh video stream panel for Zho IDE — displays multi-actor JPEG video feeds",
+  "keywords": ["theia-extension"],
+  "license": "MIT",
+  "main": "lib/index.js",
+  "typings": "lib/index.d.ts",
+  "files": ["lib", "src"],
+  "dependencies": {
+    "@theia/core": "1.67.0",
+    "zho-core": "0.1.0",
+    "react": "^18.2.0"
+  },
+  "devDependencies": {
+    "@types/react": "^18.2.0",
+    "rimraf": "^2.7.1",
+    "typescript": "^4.5.5"
+  },
+  "scripts": {
+    "clean": "rimraf lib *.tsbuildinfo",
+    "build": "tsc -b && yarn copy:css",
+    "copy:css": "xcopy /Y /I src\\browser\\style.css lib\\browser\\ 2>nul || copy /Y src\\browser\\style.css lib\\browser\\ 2>nul || echo no css to copy",
+    "watch": "tsc -w",
+    "lint": "eslint --ext js,jsx,ts,tsx src",
+    "lint:fix": "eslint --ext js,jsx,ts,tsx src --fix"
+  },
+  "theiaExtensions": [
+    {
+      "frontend": "lib/browser/zho-video-panel-frontend-module",
+      "backend": "lib/node/zho-video-panel-backend-module"
+    }
+  ]
+}

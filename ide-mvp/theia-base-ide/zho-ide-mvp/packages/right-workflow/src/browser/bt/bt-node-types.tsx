@@ -1,0 +1,223 @@
+/**
+ * bt-node-types.tsx — 自定义 ReactFlow 节点组件
+ *
+ * 根据 BTNode.type 渲染不同样式:
+ *   Composite (sequence/selector/parallel) — 圆角矩形
+ *   Decorator (condition/repeat/timeout/inverter) — 菱形轮廓
+ *   Leaf (action/wait/humanGate) — 实心矩形
+ *
+ * 执行状态视觉反馈:
+ *   idle    — 灰色边框，静态
+ *   running — 蓝色脉冲呼吸动画 + 进度条（action 节点）
+ *   success — 绿色背景渐变 + 勾号
+ *   failure — 红色闪烁 + 叉号
+ */
+
+import * as React from 'react';
+import { Handle, Position, type NodeProps, type NodeTypes } from '@xyflow/react';
+import {
+    NODE_TYPE_META,
+    STATUS_META,
+    EXECUTOR_TYPE_META,
+    getNodeCategory,
+    type BTNodeType,
+    type BTNodeStatus,
+    type ExecutorType,
+} from './bt-schema';
+
+interface BTNodeData {
+    id: string;
+    type: BTNodeType;
+    name: string;
+    description?: string;
+    status: BTNodeStatus;
+    executorType?: ExecutorType;
+    executorId?: string;
+    action?: string;
+    gateDescription?: string;
+    condition?: any;
+    abortMode?: string;
+    children?: string[];
+    failureReason?: string;
+    startedAt?: number;
+    estimatedDurationSec?: number;
+    [key: string]: any;
+}
+
+const STATUS_ICON: Record<BTNodeStatus, string> = {
+    idle: '',
+    running: '',
+    success: '\u2714',
+    failure: '\u2718',
+};
+
+function ProgressBar({ startedAt, estimatedDurationSec }: { startedAt: number; estimatedDurationSec: number }): React.ReactElement | null {
+    const [progress, setProgress] = React.useState(0);
+
+    React.useEffect(() => {
+        const interval = setInterval(() => {
+            const elapsed = (Date.now() - startedAt) / 1000;
+            setProgress(Math.min(1, elapsed / Math.max(1, estimatedDurationSec)));
+        }, 500);
+        return () => clearInterval(interval);
+    }, [startedAt, estimatedDurationSec]);
+
+    const pct = Math.round(progress * 100);
+    const barColor = progress >= 1 ? '#ffa726' : '#42a5f5';
+
+    return (
+        <div style={{ marginTop: 4 } as any}>
+            <div style={{
+                height: 3, borderRadius: 2, background: '#333',
+                overflow: 'hidden', position: 'relative',
+            } as any}>
+                <div style={{
+                    height: '100%', width: `${pct}%`,
+                    background: barColor,
+                    borderRadius: 2,
+                    transition: 'width 0.5s linear',
+                } as any} />
+            </div>
+            <div style={{ fontSize: '9px', color: '#aaa', textAlign: 'right', marginTop: 1 } as any}>
+                {pct}%{progress >= 1 ? ' (超时)' : ''}
+            </div>
+        </div>
+    );
+}
+
+function BTNodeComponent({ data, selected }: NodeProps): React.ReactElement {
+    const nodeData = data as unknown as BTNodeData;
+    const typeMeta = NODE_TYPE_META[nodeData.type] || { label: nodeData.type, icon: 'codicon-question', category: 'leaf', color: '#9e9e9e' };
+    const statusMeta = STATUS_META[nodeData.status] || STATUS_META.idle;
+    const category = getNodeCategory(nodeData.type);
+    const isRunning = nodeData.status === 'running';
+    const isSuccess = nodeData.status === 'success';
+    const isFailure = nodeData.status === 'failure';
+
+    const borderColor = statusMeta.color;
+    const baseBg = category === 'composite' ? '#2a2d3e' : category === 'decorator' ? '#2d2a3e' : '#1e2a3e';
+    const bgColor = isSuccess ? '#1b3a1b' : isFailure ? '#3a1b1b' : baseBg;
+
+    const containerStyle: any = {
+        border: `2px solid ${borderColor}`,
+        borderRadius: category === 'decorator' ? '2px' : '8px',
+        background: bgColor,
+        padding: '8px 12px',
+        minWidth: 160,
+        maxWidth: 220,
+        color: '#e0e0e0',
+        fontSize: '12px',
+        fontFamily: 'var(--theia-ui-font-family, sans-serif)',
+        boxShadow: isRunning
+            ? `0 0 12px ${borderColor}, 0 0 4px ${borderColor}`
+            : selected ? `0 0 8px ${borderColor}` : 'none',
+        transform: category === 'decorator' ? 'rotate(0deg)' : undefined,
+        position: 'relative',
+        animation: isRunning ? 'bt-pulse 1.8s ease-in-out infinite' : isFailure ? 'bt-shake 0.4s ease-in-out' : undefined,
+        transition: 'background 0.4s ease, border-color 0.3s ease, box-shadow 0.3s ease',
+    };
+
+    const headerStyle: any = {
+        display: 'flex',
+        alignItems: 'center',
+        gap: '6px',
+        marginBottom: '4px',
+    };
+
+    const typeTagStyle: any = {
+        background: typeMeta.color,
+        color: '#fff',
+        borderRadius: '3px',
+        padding: '1px 5px',
+        fontSize: '10px',
+        fontWeight: 600,
+    };
+
+    const statusDotStyle: any = {
+        width: 8,
+        height: 8,
+        borderRadius: '50%',
+        background: statusMeta.color,
+        flexShrink: 0,
+        animation: isRunning ? 'bt-dot-blink 1s ease-in-out infinite' : undefined,
+    };
+
+    const statusIcon = STATUS_ICON[nodeData.status];
+
+    const showProgress = isRunning && nodeData.type === 'action' && nodeData.startedAt && nodeData.estimatedDurationSec;
+
+    return (
+        <div style={containerStyle}>
+            <Handle type="target" position={Position.Top} style={{ background: '#555' } as any} />
+
+            <div style={headerStyle}>
+                <span style={statusDotStyle} title={statusMeta.label} />
+                <span style={typeTagStyle}>{typeMeta.label}</span>
+                <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontWeight: 600 } as any}>
+                    {nodeData.name}
+                </span>
+                {statusIcon && (
+                    <span style={{
+                        fontSize: '14px', fontWeight: 700, flexShrink: 0,
+                        color: isSuccess ? '#66bb6a' : '#ef5350',
+                    } as any}>{statusIcon}</span>
+                )}
+            </div>
+
+            {nodeData.executorType && (
+                <div style={{ fontSize: '10px', color: EXECUTOR_TYPE_META[nodeData.executorType]?.color || '#aaa', marginBottom: 2 } as any}>
+                    {EXECUTOR_TYPE_META[nodeData.executorType]?.label} · {nodeData.executorId || ''}
+                </div>
+            )}
+
+            {nodeData.action && (
+                <div style={{ fontSize: '10px', color: '#90caf9' } as any}>
+                    {nodeData.action}
+                </div>
+            )}
+
+            {nodeData.type === 'condition' && nodeData.condition && (
+                <div style={{ fontSize: '10px', color: '#ffcc80' } as any}>
+                    {formatCondition(nodeData.condition)}
+                    {nodeData.abortMode && nodeData.abortMode !== 'none' && (
+                        <span style={{ color: '#ef5350', marginLeft: 4 } as any}>{'\u26A1'}{nodeData.abortMode}</span>
+                    )}
+                </div>
+            )}
+
+            {nodeData.type === 'humanGate' && (
+                <div style={{ fontSize: '10px', color: isRunning ? '#ffab40' : '#ff7043' } as any}>
+                    {isRunning ? '\u{1F6A8} ' : '\u{1F9D1} '}{nodeData.gateDescription || '\u7B49\u5F85\u4EBA\u5DE5\u5BA1\u6279'}
+                </div>
+            )}
+
+            {showProgress && (
+                <ProgressBar startedAt={nodeData.startedAt!} estimatedDurationSec={nodeData.estimatedDurationSec!} />
+            )}
+
+            {nodeData.failureReason && isFailure && (
+                <div style={{ fontSize: '9px', color: '#ef5350', marginTop: 2 } as any} title={nodeData.failureReason}>
+                    {'\u2716'} {nodeData.failureReason.substring(0, 40)}
+                </div>
+            )}
+
+            {(nodeData.children?.length ?? 0) > 0 && (
+                <Handle type="source" position={Position.Bottom} style={{ background: '#555' } as any} />
+            )}
+        </div>
+    );
+}
+
+function formatCondition(cond: any): string {
+    if (!cond) return '';
+    if (cond.expression) return cond.expression;
+    const entity = cond.entityId || '?';
+    const op = cond.operator || 'eq';
+    const val = cond.value ?? '?';
+    const opSymbol: Record<string, string> = { eq: '==', neq: '!=', gt: '>', lt: '<', in_range: '∈range' };
+    return `${entity}.${cond.type === 'entity_position' ? 'pos' : 'state'} ${opSymbol[op] || op} ${val}`;
+}
+
+export const btNodeTypes: NodeTypes = {
+    btNode: BTNodeComponent,
+} as unknown as NodeTypes;

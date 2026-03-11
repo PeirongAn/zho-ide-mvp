@@ -51,6 +51,15 @@ export class ContextIndexer {
     // 静态元数据 (模拟，实际应从 CentralRegistry 获取)
     protected staticConstraints: Map<string, EntityConstraints> = new Map();
 
+    protected stateOverrides: Map<string, { state: EntityState; until: number }> = new Map();
+    protected entityLogThrottle?: Map<string, number>;
+    protected zepFieldsLogged = false;
+    protected lastBroadcast: Map<string, number> = new Map();
+    protected readonly HEARTBEAT_INTERVAL = 5000;
+
+    /** UAID（topic 路径中的 ID）→ 稳定 entityId（JSON body 中的 ID）映射 */
+    protected uaidMap: Map<string, string> = new Map();
+
     // 事件
     protected readonly onContextUpdateEmitter = new Emitter<ContextUpdateEvent>();
     readonly onContextUpdate: Event<ContextUpdateEvent> = this.onContextUpdateEmitter.event;
@@ -141,7 +150,14 @@ export class ContextIndexer {
      * 手动更新实体快照（供外部模块调用）
      */
     updateSnapshot(entityId: string, partial: Partial<EntitySnapshot>): void {
+        if (this.evictedIds.has(entityId)) return;
+
         const existing = this.snapshots.get(entityId);
+
+        if (partial.constraints) {
+            this.setStaticConstraints(entityId, partial.constraints);
+        }
+
         const snapshot: EntitySnapshot = {
             entityId,
             entityType: partial.entityType || existing?.entityType || 'unknown',
@@ -151,21 +167,47 @@ export class ContextIndexer {
             state: partial.state || existing?.state || 'IDLE',
             velocity: partial.velocity || existing?.velocity,
             capabilities: partial.capabilities || existing?.capabilities || [],
+            structuredCapabilities: partial.structuredCapabilities || existing?.structuredCapabilities || [],
             constraints: this.computeConstraints(
                 entityId,
                 partial.entityType || existing?.entityType || 'unknown',
                 partial.battery ?? existing?.battery ?? 1.0
             ),
+            metadata: partial.metadata
+                ? { ...(existing?.metadata || {}), ...partial.metadata }
+                : (existing?.metadata || {}),
             sensorStatus: partial.sensorStatus || existing?.sensorStatus || new Map(),
             lastUpdated: Date.now(),
         };
 
+        const dataChanged = !existing
+            || existing.state !== snapshot.state
+            || existing.displayName !== snapshot.displayName
+            || existing.entityType !== snapshot.entityType
+            || (existing.battery !== undefined && Math.abs(existing.battery - snapshot.battery) > 0.01)
+            || this.poseChanged(existing.pose, snapshot.pose);
+
         this.snapshots.set(entityId, snapshot);
-        this.onContextUpdateEmitter.fire({
-            entityId,
-            snapshot,
-            changeType: 'full',
-        });
+
+        const now = Date.now();
+        const lastBroadcastTime = this.lastBroadcast.get(entityId) || 0;
+        const heartbeatDue = (now - lastBroadcastTime) >= this.HEARTBEAT_INTERVAL;
+
+        if (dataChanged || heartbeatDue) {
+            this.lastBroadcast.set(entityId, now);
+            this.onContextUpdateEmitter.fire({
+                entityId,
+                snapshot,
+                changeType: dataChanged ? 'full' : 'pose',
+            });
+        }
+    }
+
+    protected poseChanged(a: EntityPose, b: EntityPose): boolean {
+        const threshold = 1;
+        return Math.abs(a.x - b.x) > threshold
+            || Math.abs(a.y - b.y) > threshold
+            || Math.abs(a.z - b.z) > threshold;
     }
 
     /**
@@ -173,6 +215,22 @@ export class ContextIndexer {
      */
     setStaticConstraints(entityId: string, constraints: EntityConstraints): void {
         this.staticConstraints.set(entityId, constraints);
+    }
+
+    /**
+     * 锁定实体状态，防止外部消息覆盖（如 UE 持续报告 IDLE 时）
+     * @param durationMs 锁定持续时间，默认 5 分钟
+     */
+    lockState(entityId: string, state: EntityState, durationMs: number = 300000): void {
+        this.stateOverrides.set(entityId, { state, until: Date.now() + durationMs });
+        this.updateSnapshot(entityId, { state });
+    }
+
+    /**
+     * 解锁实体状态，恢复使用外部消息的状态
+     */
+    unlockState(entityId: string): void {
+        this.stateOverrides.delete(entityId);
     }
 
     // ===== 私有方法 =====
@@ -184,18 +242,67 @@ export class ContextIndexer {
         try {
             const json = new TextDecoder().decode(data);
             const state = JSON.parse(json);
-            const entityId = this.extractZepEntityId(keyexpr);
-            if (!entityId) return;
+            const topicId = this.extractZepEntityId(keyexpr);
+            if (!topicId) return;
 
-            console.log(`[ContextIndexer] ZEP entity state: ${entityId} category=${state.category} state=${state.state}`);
+            // 优先使用 JSON body 中的 entityId（稳定），topic 路径的 ID 可能每次 UE5 重启变化
+            const entityId = state.entityId || topicId;
 
-            this.updateSnapshot(entityId, {
+            if (topicId !== entityId) {
+                this.uaidMap.set(topicId, entityId);
+            }
+
+            if (!this.zepFieldsLogged) {
+                this.zepFieldsLogged = true;
+                console.log(`[ContextIndexer] ZEP first msg keys: ${Object.keys(state).join(', ')}`);
+                console.log(`[ContextIndexer] ZEP first msg sample: ${json.substring(0, 500)}`);
+            }
+
+            const pose = state.pose as EntityPose | undefined;
+            let mappedState = this.mapState(state.state);
+
+            const override = this.stateOverrides.get(entityId);
+            if (override) {
+                if (Date.now() < override.until) {
+                    mappedState = override.state;
+                } else {
+                    this.stateOverrides.delete(entityId);
+                }
+            }
+
+            const existing = this.snapshots.get(entityId);
+            const stateChanged = existing?.state !== mappedState;
+            const poseMoved = pose && existing?.pose && this.poseChanged(existing.pose, pose);
+
+            if (!this.entityLogThrottle) {
+                this.entityLogThrottle = new Map();
+            }
+            if (stateChanged || poseMoved || !this.entityLogThrottle.has(entityId)) {
+                const poseStr = pose ? `(${pose.x?.toFixed?.(0) ?? '?'},${pose.y?.toFixed?.(0) ?? '?'},${pose.z?.toFixed?.(0) ?? '?'})` : 'no-pose';
+                const nameStr = state.name ? ` name="${state.name}"` : '';
+                console.log(`[ContextIndexer] ZEP: ${entityId}${nameStr} state=${mappedState} pose=${poseStr}`);
+                this.entityLogThrottle.set(entityId, Date.now());
+                setTimeout(() => this.entityLogThrottle?.delete(entityId), 30000);
+            }
+
+            const partialUpdate: Partial<EntitySnapshot> = {
                 entityType: state.category || state.entityType || 'unknown',
-                displayName: state.displayName || state.display_name || undefined,
-                pose: state.pose as EntityPose,
-                state: this.mapState(state.state),
+                displayName: state.name || state.displayName || state.display_name || undefined,
+                pose,
+                state: mappedState,
                 capabilities: state.capabilities,
-            });
+            };
+
+            if (state.constraints) {
+                partialUpdate.constraints = {
+                    maxSpeed: state.constraints.max_speed ?? state.constraints.maxSpeed ?? 0,
+                    maxPayload: state.constraints.max_payload ?? state.constraints.maxPayload ?? 0,
+                    maxRange: state.constraints.max_range ?? state.constraints.maxRange ?? 0,
+                    maxClimb: state.constraints.max_climb ?? state.constraints.maxClimb ?? 0,
+                };
+            }
+
+            this.updateSnapshot(entityId, partialUpdate);
         } catch (error) {
             console.warn('[ContextIndexer] Failed to parse ZEP entity state:', error);
         }
@@ -315,6 +422,54 @@ export class ContextIndexer {
         return 'IDLE';
     }
 
+    protected evictedIds = new Set<string>();
+
+    /**
+     * 移除指定实体的快照及关联状态，并将其 ID 加入黑名单，
+     * 后续 Zenoh 消息中再出现该 ID 时静默丢弃。
+     */
+    removeEntity(entityId: string): void {
+        this.snapshots.delete(entityId);
+        this.stateOverrides.delete(entityId);
+        this.staticConstraints.delete(entityId);
+        this.lastBroadcast.delete(entityId);
+        this.entityLogThrottle?.delete(entityId);
+        this.evictedIds.add(entityId);
+    }
+
+    /**
+     * 将 ID 从黑名单中移除（新注册时调用）
+     */
+    allowEntity(entityId: string): void {
+        this.evictedIds.delete(entityId);
+    }
+
+    isEvicted(entityId: string): boolean {
+        return this.evictedIds.has(entityId);
+    }
+
+    /**
+     * 将 UAID 格式的 rawId 解析为稳定 entityId。
+     * 如果没有匹配的映射，原样返回。
+     */
+    resolveUaid(rawId: string): string {
+        return this.uaidMap.get(rawId) ?? rawId;
+    }
+
+    /**
+     * 重置会话：清空所有快照和状态锁定
+     */
+    resetSession(): void {
+        const prevCount = this.snapshots.size;
+        this.snapshots.clear();
+        this.stateOverrides.clear();
+        this.staticConstraints.clear();
+        this.lastBroadcast.clear();
+        this.entityLogThrottle?.clear();
+        this.uaidMap.clear();
+        console.log(`[ContextIndexer] Session reset (cleared ${prevCount} snapshots)`);
+    }
+
     /**
      * 清理过期快照
      */
@@ -322,9 +477,18 @@ export class ContextIndexer {
         const now = Date.now();
         const terminalStates: EntityState[] = ['DEAD', 'DESTROYED', 'DISCONNECTED'];
         const staticTypes = new Set(['object', 'obstacle', 'building', 'wall', 'rock', 'prop']);
+        const hardDeleteThreshold = this.config.snapshotTTL * 3;
         for (const [id, snapshot] of this.snapshots) {
             if (staticTypes.has(snapshot.entityType)) continue;
-            if (now - snapshot.lastUpdated > this.config.snapshotTTL) {
+            const age = now - snapshot.lastUpdated;
+            if (age > hardDeleteThreshold && terminalStates.includes(snapshot.state)) {
+                this.snapshots.delete(id);
+                this.stateOverrides.delete(id);
+                this.lastBroadcast.delete(id);
+                console.log(`[ContextIndexer] Hard-deleted stale entity: ${id} (age ${Math.round(age / 1000)}s, state=${snapshot.state})`);
+                continue;
+            }
+            if (age > this.config.snapshotTTL) {
                 if (!terminalStates.includes(snapshot.state)) {
                     snapshot.state = 'DISCONNECTED';
                     this.onContextUpdateEmitter.fire({

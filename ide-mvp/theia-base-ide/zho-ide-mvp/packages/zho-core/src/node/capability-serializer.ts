@@ -1,0 +1,431 @@
+/**
+ * CapabilitySerializer — 将运行时实体能力、场景信息序列化为 LLM 可理解的 JSON
+ *
+ * 从 ContextIndexer 收集当前所有在线实体的 snapshot，
+ * 结合 NavMesh 缓存和实体注册元数据，输出 PlanningContext。
+ * 人和机器的能力均从 metadata 动态读取，新增能力无需改代码。
+ */
+
+import { injectable, inject, optional } from '@theia/core/shared/inversify';
+import { ContextIndexer } from '../context/context-indexer';
+import type { EntitySnapshot } from '../context/entity-snapshot';
+import type { FeedbackStore } from './feedback-store';
+import type { CapabilityAdjuster } from './capability-adjuster';
+import type { BayesianCompetence } from './bayesian-competence';
+import { UtilityCalculator, type CostFactors } from './utility-calculator';
+
+export interface ScenePoint {
+    id: string;
+    name: string;
+    position: { x: number; y: number; z: number };
+    description?: string;
+}
+
+export interface SceneObstacle {
+    id: string;
+    type: string;
+    position: { x: number; y: number; z: number };
+    traversable: boolean;
+    extent?: { x: number; y: number; z: number };
+}
+
+export interface SceneInfo {
+    bounds: { minX: number; minY: number; maxX: number; maxY: number };
+    patrolPoints: ScenePoint[];
+    obstacles: SceneObstacle[];
+    hasNavMesh: boolean;
+    navMeshSummary?: string;
+}
+
+export interface BayesianInfo {
+    alpha: number;
+    beta: number;
+    expectation: number;
+    variance: number;
+    confidence: number;
+    sampleCount: number;
+    interventionRate: number;
+    riskLevel: string;
+    suggestHumanGate: boolean;
+}
+
+export interface UtilityInfo {
+    utility: number;
+    components: {
+        successTerm: number;
+        costTerm: number;
+        riskTerm: number;
+        interventionTerm: number;
+    };
+    recommendation: string;
+    explanation: string;
+}
+
+export interface MachineCapabilityInfo {
+    id: string;
+    type: string;
+    name: string;
+    params: Record<string, string>;
+    reliability?: number;
+    recentHistory?: string;
+    bayesian?: BayesianInfo;
+    utility?: UtilityInfo;
+}
+
+export interface MachineExecutorInfo {
+    entityId: string;
+    displayName: string;
+    machineType: string;
+    currentPosition: { x: number; y: number; z: number };
+    battery: number;
+    state: string;
+    capabilities: MachineCapabilityInfo[];
+    constraints: { maxSpeed: number; maxPayload: number; maxRange: number; maxClimb: number };
+}
+
+export interface HumanExecutorInfo {
+    entityId: string;
+    displayName: string;
+    role: string;
+    skillLevel: string;
+    cognitiveLoad: number;
+    abilities: string[];
+}
+
+export interface PlanningContext {
+    scene: SceneInfo;
+    executors: {
+        machines: MachineExecutorInfo[];
+        humans: HumanExecutorInfo[];
+    };
+    taskObjective: string;
+}
+
+export interface ContextCheckResult {
+    ready: boolean;
+    context: PlanningContext;
+    warnings: string[];
+    errors: string[];
+}
+
+const MACHINE_TYPES = new Set(['machine', 'robot', 'uav', 'ugv', 'vehicle', 'mech', 'MT_ROBOT', 'MT_UAV', 'MT_VEHICLE', 'MT_MECH']);
+const HUMAN_TYPES = new Set(['human', 'operator', 'commander', 'observer', 'ENTITY_HUMAN']);
+const STATIC_TYPES = new Set(['object', 'obstacle', 'building', 'wall', 'rock', 'prop', 'sensor', 'supply_point']);
+
+@injectable()
+export class CapabilitySerializer {
+
+    @inject(ContextIndexer) @optional()
+    protected contextIndexer?: ContextIndexer;
+
+    protected navMeshCache?: any;
+    protected patrolPoints: ScenePoint[] = [];
+    protected humanMetadata: Map<string, { role: string; skillLevel: string; cognitiveLoad: number; abilities: string[] }> = new Map();
+    protected machineCapabilities: Map<string, { id: string; type: string; name: string; params: Record<string, string> }[]> = new Map();
+    protected feedbackStore?: FeedbackStore;
+    protected capabilityAdjuster?: CapabilityAdjuster;
+    protected utilityCalculator = new UtilityCalculator();
+
+    setFeedbackStore(store: FeedbackStore): void {
+        this.feedbackStore = store;
+    }
+
+    setCapabilityAdjuster(adjuster: CapabilityAdjuster): void {
+        this.capabilityAdjuster = adjuster;
+    }
+
+    setNavMeshData(navMesh: any): void {
+        this.navMeshCache = navMesh;
+    }
+
+    setPatrolPoints(points: ScenePoint[]): void {
+        this.patrolPoints = points;
+    }
+
+    registerHumanMeta(entityId: string, meta: { role: string; skillLevel: string; cognitiveLoad: number; abilities: string[] }): void {
+        this.humanMetadata.set(entityId, meta);
+    }
+
+    registerMachineCapabilities(entityId: string, caps: { id: string; type: string; name: string; params: Record<string, string> }[]): void {
+        this.machineCapabilities.set(entityId, caps);
+    }
+
+    serialize(taskObjective: string): PlanningContext {
+        const allSnapshots = this.contextIndexer?.getAllContexts() ?? [];
+
+        const machines = this.extractMachines(allSnapshots);
+        const humans = this.extractHumans(allSnapshots);
+        const scene = this.extractScene(allSnapshots);
+
+        return {
+            scene,
+            executors: { machines, humans },
+            taskObjective,
+        };
+    }
+
+    /**
+     * 序列化用于 LLM 的精简版上下文，限制障碍物数量避免超出 token 限制。
+     * 保留距离执行者最近的 maxObstacles 个障碍物，其余用摘要替代。
+     */
+    serializeForLLM(taskObjective: string, maxObstacles: number = 10): PlanningContext {
+        const ctx = this.serialize(taskObjective);
+
+        if (ctx.scene.obstacles.length > maxObstacles) {
+            const executorPositions = ctx.executors.machines.map(m => m.currentPosition);
+            if (executorPositions.length === 0) {
+                executorPositions.push({ x: 0, y: 0, z: 0 });
+            }
+
+            const centroid = {
+                x: executorPositions.reduce((s, p) => s + p.x, 0) / executorPositions.length,
+                y: executorPositions.reduce((s, p) => s + p.y, 0) / executorPositions.length,
+            };
+
+            const sorted = [...ctx.scene.obstacles].sort((a, b) => {
+                const da = (a.position.x - centroid.x) ** 2 + (a.position.y - centroid.y) ** 2;
+                const db = (b.position.x - centroid.x) ** 2 + (b.position.y - centroid.y) ** 2;
+                return da - db;
+            });
+
+            const totalCount = sorted.length;
+            const kept = sorted.slice(0, maxObstacles);
+            ctx.scene.obstacles = kept;
+
+            const existing = ctx.scene.navMeshSummary || '';
+            ctx.scene.navMeshSummary = `${existing}（障碍物已精简: 总计 ${totalCount} 个, 保留距执行者最近的 ${maxObstacles} 个）`;
+        }
+
+        for (const obs of ctx.scene.obstacles) {
+            obs.position.x = Math.round(obs.position.x);
+            obs.position.y = Math.round(obs.position.y);
+            obs.position.z = Math.round(obs.position.z);
+            if (obs.extent) {
+                obs.extent.x = Math.round(obs.extent.x);
+                obs.extent.y = Math.round(obs.extent.y);
+                obs.extent.z = Math.round(obs.extent.z);
+            }
+        }
+
+        return ctx;
+    }
+
+    checkContext(taskObjective: string, zenohConnected: boolean): ContextCheckResult {
+        const context = this.serialize(taskObjective);
+        const warnings: string[] = [];
+        const errors: string[] = [];
+        const lower = taskObjective.toLowerCase();
+
+        if (!zenohConnected) {
+            errors.push('Zenoh 未连接，实体数据不可用');
+        }
+
+        const hasMachineKeywords = ['巡逻', '机器', '狗', 'robot', 'patrol', 'uav', 'ugv', 'vehicle'].some(k => lower.includes(k));
+        if (context.executors.machines.length === 0 && hasMachineKeywords) {
+            errors.push('无在线机器实体（Zenoh 未连接或无设备上报）');
+        }
+
+        const hasPatrolKeywords = ['巡逻', 'patrol', '路径', '路线', 'waypoint'].some(k => lower.includes(k));
+        if (context.scene.patrolPoints.length === 0 && hasPatrolKeywords) {
+            warnings.push('未配置巡逻点，LLM 将自行推断');
+        }
+
+        if (context.scene.obstacles.length === 0 && !context.scene.hasNavMesh) {
+            warnings.push('无障碍物数据且无 NavMesh');
+        }
+
+        const { humans } = context.executors;
+        if (humans.length === 1 && humans[0].entityId === 'operator_1') {
+            warnings.push('使用默认操作员配置');
+        }
+
+        const ready = errors.length === 0;
+        return { ready, context, warnings, errors };
+    }
+
+    protected extractMachines(snapshots: EntitySnapshot[]): MachineExecutorInfo[] {
+        return snapshots
+            .filter(s => MACHINE_TYPES.has(s.entityType) && s.state !== 'DEAD' && s.state !== 'DESTROYED')
+            .map(s => {
+                const registeredCaps = this.machineCapabilities.get(s.entityId) ?? [];
+
+                let rawCaps: { id: string; type: string; name: string; params: Record<string, string> }[];
+
+                if (registeredCaps.length > 0) {
+                    rawCaps = registeredCaps;
+                } else if (s.structuredCapabilities && s.structuredCapabilities.length > 0) {
+                    rawCaps = s.structuredCapabilities
+                        .filter(c => c.enabled !== false)
+                        .map(c => ({ id: c.id, type: c.type, name: c.name, params: c.params }));
+                } else {
+                    rawCaps = s.capabilities.map(c => ({ id: c, type: 'generic', name: c, params: {} }));
+                }
+
+                const capabilities: MachineCapabilityInfo[] = rawCaps.map(cap => {
+                    const enriched: MachineCapabilityInfo = { ...cap };
+                    this.enrichCapabilityWithFeedback(enriched, s.entityId, s);
+                    return enriched;
+                });
+
+                return {
+                    entityId: s.entityId,
+                    displayName: s.displayName || s.entityId,
+                    machineType: s.entityType,
+                    currentPosition: { x: s.pose.x, y: s.pose.y, z: s.pose.z },
+                    battery: s.battery,
+                    state: s.state,
+                    capabilities,
+                    constraints: { ...s.constraints },
+                };
+            });
+    }
+
+    private enrichCapabilityWithFeedback(cap: MachineCapabilityInfo, entityId: string, snapshot: EntitySnapshot): void {
+        const structCap = snapshot.structuredCapabilities?.find(sc => sc.id === cap.id);
+        if (structCap?.reliability !== undefined) {
+            cap.reliability = structCap.reliability;
+        }
+
+        if (this.feedbackStore && this.capabilityAdjuster) {
+            const feedbacks = this.feedbackStore.getRecent(entityId, cap.id, 10);
+            if (feedbacks.length > 0) {
+                const bayesianEst = this.capabilityAdjuster.getBayesianEstimate(entityId, cap.id, feedbacks);
+                cap.reliability = bayesianEst.expectation;
+                cap.recentHistory = this.capabilityAdjuster.generateHistorySummary(feedbacks);
+
+                const bayesianComp: BayesianCompetence | undefined =
+                    (this.capabilityAdjuster as any).getBayesianCompetence?.();
+                const interventionRate = bayesianComp?.getInterventionRate(entityId, cap.id) ?? 0;
+                const profile = bayesianComp?.getProfile(entityId, cap.id);
+
+                cap.bayesian = {
+                    alpha: bayesianEst.alpha,
+                    beta: bayesianEst.beta,
+                    expectation: bayesianEst.expectation,
+                    variance: bayesianEst.variance,
+                    confidence: bayesianEst.confidence,
+                    sampleCount: bayesianEst.sampleCount,
+                    interventionRate,
+                    riskLevel: profile?.riskLevel ?? 'medium',
+                    suggestHumanGate: profile?.suggestHumanGate ?? false,
+                };
+
+                const cost = this.estimateCost(entityId, snapshot);
+                const utilScore = this.utilityCalculator.computeUtility(
+                    entityId, cap.id, bayesianEst, cost, interventionRate,
+                );
+                cap.utility = {
+                    utility: utilScore.utility,
+                    components: utilScore.components,
+                    recommendation: utilScore.recommendation,
+                    explanation: utilScore.explanation,
+                };
+            }
+        }
+
+        if (cap.reliability === undefined) {
+            cap.reliability = 1.0;
+        }
+    }
+
+    private estimateCost(entityId: string, snapshot: EntitySnapshot): CostFactors {
+        const battery = snapshot.battery ?? 100;
+        const energyCost = 1 - battery / 100;
+        const speedRatio = (snapshot.constraints?.maxSpeed ?? 5) / 10;
+        const timeCost = 1 - Math.min(1, speedRatio);
+        return {
+            timeCostNormalized: timeCost,
+            energyCostNormalized: energyCost,
+            cognitiveLoadNormalized: 0.1,
+        };
+    }
+
+    protected extractHumans(snapshots: EntitySnapshot[]): HumanExecutorInfo[] {
+        const humansFromSnapshots = snapshots
+            .filter(s => HUMAN_TYPES.has(s.entityType));
+
+        const humanInfos: HumanExecutorInfo[] = humansFromSnapshots.map(s => {
+            const meta = this.humanMetadata.get(s.entityId);
+            return {
+                entityId: s.entityId,
+                displayName: s.displayName || s.entityId,
+                role: meta?.role || 'ROLE_OPERATOR',
+                skillLevel: meta?.skillLevel || 'SKILL_INTERMEDIATE',
+                cognitiveLoad: meta?.cognitiveLoad ?? 0.5,
+                abilities: meta?.abilities || ['approve_plan', 'plan_path', 'edit_plan', 'remote_control'],
+            };
+        });
+
+        if (humanInfos.length === 0) {
+            const defaultHuman: HumanExecutorInfo = {
+                entityId: 'operator_1',
+                displayName: '操作员-1',
+                role: 'ROLE_COMMANDER',
+                skillLevel: 'SKILL_EXPERT',
+                cognitiveLoad: 0.3,
+                abilities: ['approve_plan', 'plan_path', 'edit_plan', 'remote_control', 'mark_danger_zone'],
+            };
+            humanInfos.push(defaultHuman);
+        }
+
+        for (const [entityId, meta] of this.humanMetadata.entries()) {
+            if (!humanInfos.find(h => h.entityId === entityId)) {
+                humanInfos.push({
+                    entityId,
+                    displayName: entityId,
+                    role: meta.role,
+                    skillLevel: meta.skillLevel,
+                    cognitiveLoad: meta.cognitiveLoad,
+                    abilities: meta.abilities,
+                });
+            }
+        }
+
+        return humanInfos;
+    }
+
+    protected extractScene(snapshots: EntitySnapshot[]): SceneInfo {
+        const obstacles: SceneObstacle[] = snapshots
+            .filter(s => STATIC_TYPES.has(s.entityType))
+            .map(s => ({
+                id: s.entityId,
+                type: s.entityType,
+                position: { x: s.pose.x, y: s.pose.y, z: s.pose.z },
+                traversable: false,
+            }));
+
+        if (this.navMeshCache?.obstacles) {
+            for (const obs of this.navMeshCache.obstacles) {
+                if (!obstacles.find(o => o.id === obs.id)) {
+                    obstacles.push({
+                        id: obs.id || obs.name,
+                        type: obs.type || 'obstacle',
+                        position: obs.position ? { x: obs.position.x, y: obs.position.y, z: obs.position.z || 0 } : { x: 0, y: 0, z: 0 },
+                        traversable: obs.traversable ?? false,
+                        extent: obs.extent ? { x: obs.extent.x, y: obs.extent.y, z: obs.extent.z || 0 } : undefined,
+                    });
+                }
+            }
+        }
+
+        const bounds = this.navMeshCache?.bounds ?? { minX: -5000, minY: -5000, maxX: 5000, maxY: 5000 };
+
+        const hasNavMesh = !!(this.navMeshCache &&
+            (this.navMeshCache.vertices?.length > 0 || this.navMeshCache.triangles?.length > 0));
+
+        let navMeshSummary: string | undefined;
+        if (hasNavMesh) {
+            const vCount = this.navMeshCache.vertices?.length ?? 0;
+            const tCount = this.navMeshCache.triangles?.length ?? 0;
+            navMeshSummary = `NavMesh 可用: ${vCount} 顶点, ${tCount} 三角面, 定义了可通行区域`;
+        }
+
+        return {
+            bounds: { minX: bounds.min_x ?? bounds.minX ?? -5000, minY: bounds.min_y ?? bounds.minY ?? -5000, maxX: bounds.max_x ?? bounds.maxX ?? 5000, maxY: bounds.max_y ?? bounds.maxY ?? 5000 },
+            patrolPoints: this.patrolPoints,
+            obstacles,
+            hasNavMesh,
+            navMeshSummary,
+        };
+    }
+}
