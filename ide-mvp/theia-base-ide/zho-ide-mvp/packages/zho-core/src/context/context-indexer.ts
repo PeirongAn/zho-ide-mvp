@@ -16,6 +16,10 @@ import {
     DEFAULT_ENTITY_CONSTRAINTS,
     computeDynamicConstraints,
 } from './entity-snapshot';
+import type { SchemaRegistry } from '../registry/schema-registry';
+import type { CapabilityRegistry } from '../registry/capability-registry';
+import type { EventBus } from '../infra/event-bus';
+import { ProtoAdapter } from '../registry/proto-adapter';
 
 /**
  * 上下文更新事件
@@ -60,12 +64,36 @@ export class ContextIndexer {
     /** UAID（topic 路径中的 ID）→ 稳定 entityId（JSON body 中的 ID）映射 */
     protected uaidMap: Map<string, string> = new Map();
 
+    /** Proto 适配器：将 Protobuf 数据转换为 Base + Extensions 格式 */
+    protected protoAdapter = new ProtoAdapter();
+
     // 事件
     protected readonly onContextUpdateEmitter = new Emitter<ContextUpdateEvent>();
     readonly onContextUpdate: Event<ContextUpdateEvent> = this.onContextUpdateEmitter.event;
 
     @inject(ZenohClient) @optional()
     protected zenohClient?: ZenohClient;
+
+    /** Schema Registry（外部注入） */
+    protected schemaRegistry?: SchemaRegistry;
+    /** Capability Registry（外部注入） */
+    protected capabilityRegistry?: CapabilityRegistry;
+    /** Event Bus（外部注入） */
+    protected eventBus?: EventBus;
+
+    /**
+     * 绑定 Registry 和 EventBus 实例。
+     * 在 start() 之前调用，ContextIndexer 注册实体时自动同步到 Registry。
+     */
+    setRegistries(opts: {
+        schemaRegistry?: SchemaRegistry;
+        capabilityRegistry?: CapabilityRegistry;
+        eventBus?: EventBus;
+    }): void {
+        this.schemaRegistry = opts.schemaRegistry;
+        this.capabilityRegistry = opts.capabilityRegistry;
+        this.eventBus = opts.eventBus;
+    }
 
     /**
      * 启动索引器 - 订阅 Zenoh 数据
@@ -161,6 +189,7 @@ export class ContextIndexer {
         const snapshot: EntitySnapshot = {
             entityId,
             entityType: partial.entityType || existing?.entityType || 'unknown',
+            entitySubtype: partial.entitySubtype || existing?.entitySubtype,
             displayName: partial.displayName || existing?.displayName,
             pose: partial.pose || existing?.pose || { x: 0, y: 0, z: 0, yaw: 0 },
             battery: partial.battery ?? existing?.battery ?? 1.0,
@@ -178,7 +207,14 @@ export class ContextIndexer {
                 : (existing?.metadata || {}),
             sensorStatus: partial.sensorStatus || existing?.sensorStatus || new Map(),
             lastUpdated: Date.now(),
+            extensions: partial.extensions
+                ? { ...(existing?.extensions || {}), ...partial.extensions }
+                : (existing?.extensions || {}),
+            commStatus: partial.commStatus || existing?.commStatus,
+            role: partial.role || existing?.role,
         };
+
+        this.syncToRegistries(snapshot);
 
         const dataChanged = !existing
             || existing.state !== snapshot.state
@@ -200,6 +236,28 @@ export class ContextIndexer {
                 snapshot,
                 changeType: dataChanged ? 'full' : 'pose',
             });
+        }
+    }
+
+    /**
+     * 将快照数据同步到 Schema Registry 和 Capability Registry
+     */
+    protected syncToRegistries(snapshot: EntitySnapshot): void {
+        if (this.schemaRegistry) {
+            const entityBase = this.protoAdapter.snapshotToEntityBase(snapshot);
+            this.schemaRegistry.register(snapshot.entityId, entityBase);
+        }
+
+        if (this.capabilityRegistry && snapshot.capabilities.length > 0) {
+            this.capabilityRegistry.setEntityCapabilities(snapshot.entityId, snapshot.capabilities);
+        }
+
+        if (this.eventBus) {
+            this.eventBus.publish('entity_updated', {
+                entityId: snapshot.entityId,
+                entityType: snapshot.entityType,
+                state: snapshot.state,
+            }, 'context-indexer');
         }
     }
 
@@ -286,12 +344,19 @@ export class ContextIndexer {
             }
 
             const partialUpdate: Partial<EntitySnapshot> = {
-                entityType: state.category || state.entityType || 'unknown',
+                entityType: state.category || state.entityType || state.entity_type || 'unknown',
+                entitySubtype: state.entitySubtype || state.entity_subtype || undefined,
                 displayName: state.name || state.displayName || state.display_name || undefined,
                 pose,
                 state: mappedState,
                 capabilities: state.capabilities,
+                role: state.role || undefined,
+                commStatus: state.comm_status || state.commStatus || undefined,
             };
+
+            if (state.extensions) {
+                partialUpdate.extensions = state.extensions;
+            }
 
             if (state.constraints) {
                 partialUpdate.constraints = {
@@ -435,6 +500,11 @@ export class ContextIndexer {
         this.lastBroadcast.delete(entityId);
         this.entityLogThrottle?.delete(entityId);
         this.evictedIds.add(entityId);
+
+        this.schemaRegistry?.remove(entityId);
+        this.capabilityRegistry?.removeEntity(entityId);
+
+        this.eventBus?.publish('entity_removed', { entityId }, 'context-indexer');
     }
 
     /**

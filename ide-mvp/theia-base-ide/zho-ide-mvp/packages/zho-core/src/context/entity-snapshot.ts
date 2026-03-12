@@ -53,6 +53,8 @@ export interface StructuredCapability {
 export interface EntitySnapshot {
     entityId: string;
     entityType: string;
+    /** 实体子类型：robot_dog / uav / operator / commander 等 */
+    entitySubtype?: string;
     displayName?: string;
     pose: EntityPose;
     battery: number;              // 0.0 ~ 1.0
@@ -64,6 +66,12 @@ export interface EntitySnapshot {
     metadata: Record<string, string>;
     sensorStatus: Map<string, 'OK' | 'WARN' | 'FAIL'>;
     lastUpdated: number;
+    /** 子类扩展字段容器（Base + Extensions 模型） */
+    extensions: Record<string, any>;
+    /** 通信状态 */
+    commStatus?: 'online' | 'degraded' | 'offline';
+    /** 任务角色 */
+    role?: string;
 }
 
 /**

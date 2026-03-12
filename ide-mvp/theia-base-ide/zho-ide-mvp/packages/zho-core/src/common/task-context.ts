@@ -142,6 +142,16 @@ export interface AllocationRecord {
     machineSteps: StepRecord[];
 }
 
+/**
+ * 作战/任务原则（来自设计文档 1.3.3）
+ */
+export interface TaskDoctrine {
+    formation?: string;
+    human_exposure_policy?: string;
+    approval_required_before?: string[];
+    fallback_on_detection?: string;
+}
+
 export interface TaskContext {
     id: string;
     templateId: string;
@@ -164,6 +174,15 @@ export interface TaskContext {
 
     dashboardConfig?: DashboardConfig;
     suggestions?: TaskSuggestion[];
+
+    /** 作战原则（新增，来自设计文档 1.3.3） */
+    doctrine?: TaskDoctrine;
+    /** 成功条件列表 */
+    success_criteria?: string[];
+    /** 自然语言补充意图（帮助 LLM 消歧） */
+    natural_language_intent?: string;
+    /** 硬约束列表（不可违反） */
+    hard_constraints?: string[];
 }
 
 // ===== 任务反馈报告 =====
