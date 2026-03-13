@@ -1,0 +1,34 @@
+{
+  "entity_id": "obj-001",
+  "display_name": "古树",
+  "action": "REG_REGISTER",
+  "meta": {
+    "object_type": "tree",
+    "extent": {
+      "x": 2.5,
+      "y": 2.5,
+      "z": 10.0
+    },
+    "vertices": [
+      { "x": -2.0, "y": -2.0 },
+      { "x": 2.0, "y": -2.0 },
+      { "x": 2.0, "y": 2.0 },
+      { "x": -2.0, "y": 2.0 }
+    ],
+    "is_static": true,
+    "traversable": false,
+    "material": "wood",
+    "ue_class": "BP_Tree_Ancient",
+    "properties": {
+      "age": "300",
+      "species": "oak",
+      "category": "ENTITY_OBJECT",
+      "lifecycle_state": "ELS_IDLE"
+    }
+  },
+  "position": {
+    "x": 120.5,
+    "y": 340.2,
+    "z": 0.0
+  }
+}

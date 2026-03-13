@@ -1,0 +1,77 @@
+{
+  "id": "task-2025-001",
+  "template_id": "patrol-mission-template-v2",
+  "task_type": "surveillance",
+  "task_name": "Perimeter Patrol",
+  "phase": "PHASE_EXECUTING",
+  "created_at": 1712345000,
+  "updated_at": 1712345200,
+  "entities": [
+    {
+      "entityId": "uav-007",
+      "role": "ROLE_PRIMARY",
+      "category": "ENTITY_MACHINE",
+      "displayName": "Quadcopter-7"
+    },
+    {
+      "entityId": "human-003",
+      "role": "ROLE_OBSERVER",
+      "category": "ENTITY_HUMAN",
+      "displayName": "Operator Smith"
+    }
+  ],
+  "input": {
+    "area": "north_zone",
+    "altitude": "50"
+  },
+  "plan_result": {
+    "path": "[[10,20],[30,40],[50,60]]",
+    "waypoints": "3"
+  },
+  "decision": {
+    "decision": "TD_APPROVE",
+    "decidedBy": "DM_HUMAN",
+    "decidedAt": 1712345100,
+    "latencyMs": 3500,
+    "reason": "All constraints satisfied"
+  },
+  "execution": {
+    "startedAt": 1712345200,
+    "completedAt": 0,
+    "estimatedDurationSec": 600,
+    "actualDurationSec": 0,
+    "progress": 0.35,
+    "outcome": "EXEC_PARTIAL"
+  },
+  "allocation": {
+    "overallAllocation": "ALLOC_COLLABORATIVE",
+    "humanInterventions": [
+      {
+        "action": "modify_param",
+        "timestamp": 1712345300,
+        "latencyMs": 4200
+      }
+    ],
+    "machineSteps": [
+      {
+        "stepId": "step-001",
+        "stepName": "Takeoff",
+        "startedAt": 1712345210,
+        "completedAt": 1712345250,
+        "success": true
+      },
+      {
+        "stepId": "step-002",
+        "stepName": "Fly to waypoint 1",
+        "startedAt": 1712345255,
+        "completedAt": 1712345350,
+        "success": true
+      }
+    ]
+  },
+  "context_features": {
+    "weather": "clear",
+    "priority": "high",
+    "visibility": "good"
+  }
+}

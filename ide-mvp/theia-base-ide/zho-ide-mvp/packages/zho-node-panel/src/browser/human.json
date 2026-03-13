@@ -1,0 +1,59 @@
+{
+  "humanProfile": {
+    "entity_id": "human-001",
+    "display_name": "1号士兵",
+    "role": "ROLE_OPERATOR",
+    "skill_level": "SKILL_EXPERT",
+    "cognitive_load": 0.45,
+    "supervised_entities": ["uav-101", "ugv-202"],
+    "properties": {
+      "rank": "sergeant",
+      "shift": "day"
+    }
+  },
+  "humanRegistration": {
+    "entityId": "human-001",
+    "displayName": "Alice Smith",
+    "role": "ROLE_OPERATOR",
+    "action": "REG_REGISTER",
+    "metadata": {
+      "source": "admin",
+      "timestamp": "2023-10-01T10:00:00Z"
+    }
+  },
+  "humanStateUpdate": {
+    "entity_id": "human-001",
+    "pose": {
+      "x": 10.5,
+      "y": 20.3,
+      "z": 1.2
+    },
+    "yaw": 45.0,
+    "state": "ELS_MOVING",
+    "cognitive_load": 0.55,
+    "timestamp": 1696152000
+  },
+  "planDecision": {
+    "planId": "plan-789",
+    "decision": "DECISION_APPROVE",
+    "operator": "human-001",
+    "modifiedParams": {
+      "speed": "2.5",
+      "altitude": "100"
+    },
+    "reason": "Approved with minor adjustments",
+    "timestamp": 1696152000
+  },
+  "taskDecisionRecord": {
+    "decision": "TD_APPROVE",
+    "decidedBy": "DM_HUMAN",
+    "decidedAt": 1696152000,
+    "latencyMs": 3500,
+    "reason": "Operator approved task"
+  },
+  "interventionRecord": {
+    "action": "pause",
+    "timestamp": 1696152000,
+    "latencyMs": 1200
+  }
+}

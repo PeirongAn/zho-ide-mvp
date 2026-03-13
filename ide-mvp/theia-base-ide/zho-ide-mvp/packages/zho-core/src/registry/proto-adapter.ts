@@ -43,14 +43,14 @@ const HUMAN_ROLE_MAP: Record<number | string, string> = {
 };
 
 /** Proto 中 HumanProfile.SkillLevel 枚举值 */
-const SKILL_LEVEL_MAP: Record<number | string, string> = {
-    0: 'novice',
-    1: 'intermediate',
-    2: 'expert',
-    'SKILL_NOVICE': 'novice',
-    'SKILL_INTERMEDIATE': 'intermediate',
-    'SKILL_EXPERT': 'expert',
-};
+// const SKILL_LEVEL_MAP: Record<number | string, string> = {
+//     0: 'novice',
+//     1: 'intermediate',
+//     2: 'expert',
+//     'SKILL_NOVICE': 'novice',
+//     'SKILL_INTERMEDIATE': 'intermediate',
+//     'SKILL_EXPERT': 'expert',
+// };
 
 /** Proto 中 EntityLifecycleState 枚举值 → status */
 const LIFECYCLE_STATE_MAP: Record<number | string, string> = {
@@ -148,7 +148,7 @@ export class ProtoAdapter {
      */
     fromHumanProto(data: Record<string, any>): EntityBase {
         const role = HUMAN_ROLE_MAP[data.role] ?? 'operator';
-        const skillLevel = SKILL_LEVEL_MAP[data.skill_level ?? data.skillLevel] ?? 'intermediate';
+        //const skillLevel = SKILL_LEVEL_MAP[data.skill_level ?? data.skillLevel] ?? 'intermediate';
 
         const extensions: Partial<HumanExtensions> = {
             risk_tolerance: 'medium',
