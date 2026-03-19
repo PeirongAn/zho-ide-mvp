@@ -108,8 +108,20 @@ export interface ContextCheckResult {
     errors: string[];
 }
 
-const MACHINE_TYPES = new Set(['machine', 'robot', 'uav', 'ugv', 'vehicle', 'mech', 'MT_ROBOT', 'MT_UAV', 'MT_VEHICLE', 'MT_MECH']);
-const HUMAN_TYPES = new Set(['human', 'operator', 'commander', 'observer', 'ENTITY_HUMAN']);
+const MACHINE_TYPES = new Set([
+    // 标准归一化值（经 ProtoEntityAdaptor 处理后）
+    'machine', 'robot', 'uav', 'ugv', 'vehicle', 'mech',
+    // UE5 Protobuf 枚举字符串（归一化前的原始值，兼容旧快照）
+    'MT_ROBOT', 'MT_UAV', 'MT_VEHICLE', 'MT_MECH', 'ENTITY_MACHINE',
+    // UE5 特定 Actor 类型
+    'robot_dog', 'dog', 'warhound', 'drone',
+]);
+const HUMAN_TYPES = new Set([
+    // 标准归一化值
+    'human', 'character', 'player', 'npc', 'operator', 'commander', 'observer',
+    // UE5 Protobuf 枚举字符串
+    'ENTITY_HUMAN',
+]);
 const STATIC_TYPES = new Set(['object', 'obstacle', 'building', 'wall', 'rock', 'prop', 'sensor', 'supply_point']);
 
 @injectable()
@@ -243,9 +255,47 @@ export class CapabilitySerializer {
         return { ready, context, warnings, errors };
     }
 
+    protected isMachineEntity(snapshot: EntitySnapshot): boolean {
+        if (MACHINE_TYPES.has(snapshot.entityType)) return true;
+        return this.matchesMachineKeywords(snapshot.entityId)
+            || this.matchesMachineKeywords(snapshot.displayName || '');
+    }
+
+    protected isHumanEntity(snapshot: EntitySnapshot): boolean {
+        if (HUMAN_TYPES.has(snapshot.entityType)) return true;
+        return this.matchesHumanKeywords(snapshot.entityId)
+            || this.matchesHumanKeywords(snapshot.displayName || '');
+    }
+
+    private matchesMachineKeywords(name: string): boolean {
+        if (!name) return false;
+        // 中文
+        if (name.includes('机器狗') || name.includes('机器人') || name.includes('无人机') ||
+            name.includes('无人车') || name.includes('车辆') || name.includes('机甲') ||
+            name.includes('战犬') || name.includes('飞行器')) return true;
+        // 英文
+        const lower = name.toLowerCase();
+        return lower.includes('dog') || lower.includes('warhound') || lower.includes('drone') ||
+               lower.includes('uav') || lower.includes('robot') || lower.includes('vehicle') ||
+               lower.includes('mech') || lower.includes('ugv');
+    }
+
+    private matchesHumanKeywords(name: string): boolean {
+        if (!name) return false;
+        // 中文（注意"人"要精确匹配避免误判"机器人"）
+        if ((name === '人' || name.startsWith('人-') || name.endsWith('-人')) ||
+            name.includes('操作员') || name.includes('指挥') ||
+            name.includes('观察') || name.includes('士兵') || name.includes('玩家')) return true;
+        // 英文
+        const lower = name.toLowerCase();
+        return lower.includes('mannequin') || lower.includes('hero') || lower.includes('shooter') ||
+               lower.includes('character') || lower.includes('human') || lower.includes('player') ||
+               lower.includes('npc');
+    }
+
     protected extractMachines(snapshots: EntitySnapshot[]): MachineExecutorInfo[] {
         return snapshots
-            .filter(s => MACHINE_TYPES.has(s.entityType) && s.state !== 'DEAD' && s.state !== 'DESTROYED')
+            .filter(s => this.isMachineEntity(s) && s.state !== 'DEAD' && s.state !== 'DESTROYED')
             .map(s => {
                 const registeredCaps = this.machineCapabilities.get(s.entityId) ?? [];
 
@@ -342,7 +392,7 @@ export class CapabilitySerializer {
 
     protected extractHumans(snapshots: EntitySnapshot[]): HumanExecutorInfo[] {
         const humansFromSnapshots = snapshots
-            .filter(s => HUMAN_TYPES.has(s.entityType));
+            .filter(s => this.isHumanEntity(s));
 
         const humanInfos: HumanExecutorInfo[] = humansFromSnapshots.map(s => {
             const meta = this.humanMetadata.get(s.entityId);

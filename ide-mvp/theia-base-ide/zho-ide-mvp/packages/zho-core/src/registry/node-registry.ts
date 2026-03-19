@@ -11,6 +11,10 @@ export interface NodeInfo {
     capabilities?: string[];
     displayName?: string;
     metadata?: Record<string, any>;
+    /** 所属实体 ID（UE 注册设备时 metadata.owner 提取） */
+    owner?: string;
+    /** 设备类型（UE 注册设备时 metadata.device_type 提取） */
+    deviceType?: string;
 }
 
 /**

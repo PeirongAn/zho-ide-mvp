@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { VideoFrame, ActorStreamInfo } from '../common/protocol';
+import { VideoFrame, ActorStreamInfo, DetectionResult, DetectedObject } from '../common/protocol';
 
 interface ActorFeed {
     actorId: string;
@@ -7,6 +7,7 @@ interface ActorFeed {
     lastFrame: VideoFrame | null;
     info: ActorStreamInfo | null;
     paused: boolean;
+    detections: DetectionResult | null;
 }
 
 interface VideoStreamCardProps {
@@ -16,10 +17,53 @@ interface VideoStreamCardProps {
     onExpand: () => void;
 }
 
+const BBOX_COLORS: Record<string, string> = {
+    person: '#ff4444',
+    weapon: '#ff0000',
+    gun: '#ff0000',
+    knife: '#ff6600',
+    bomb: '#ff0000',
+    'explosive device': '#ff0000',
+    grenade: '#ff3300',
+    'suspicious package': '#ff9900',
+    car: '#44aaff',
+    truck: '#44aaff',
+};
+
+function getBBoxColor(className: string): string {
+    return BBOX_COLORS[className.toLowerCase()] ?? '#00ff88';
+}
+
+const BBoxOverlay: React.FC<{ detections: DetectedObject[] }> = ({ detections }) => (
+    <>
+        {detections.map((det, i) => {
+            const [x1, y1, x2, y2] = det.bbox_norm;
+            const color = getBBoxColor(det.class);
+            return (
+                <div
+                    key={i}
+                    className='vsc-bbox'
+                    style={{
+                        left: `${x1 * 100}%`,
+                        top: `${y1 * 100}%`,
+                        width: `${(x2 - x1) * 100}%`,
+                        height: `${(y2 - y1) * 100}%`,
+                        borderColor: color,
+                    }}
+                >
+                    <span className='vsc-bbox-label' style={{ background: color }}>
+                        {det.class} {(det.confidence * 100).toFixed(0)}%
+                    </span>
+                </div>
+            );
+        })}
+    </>
+);
+
 export const VideoStreamCard: React.FC<VideoStreamCardProps> = ({
     feed, isExpanded, onTogglePause, onExpand,
 }) => {
-    const { actorId, displayName, lastFrame, info, paused } = feed;
+    const { actorId, displayName, lastFrame, info, paused, detections } = feed;
     const imgRef = React.useRef<HTMLImageElement>(null);
 
     React.useEffect(() => {
@@ -33,6 +77,7 @@ export const VideoStreamCard: React.FC<VideoStreamCardProps> = ({
         ? `${lastFrame.width}x${lastFrame.height}`
         : info?.resolution ?? '--';
     const sizeKB = lastFrame ? (lastFrame.jpegSize / 1024).toFixed(1) : '--';
+    const detCount = detections?.detections.length ?? 0;
 
     return (
         <div className={`vsc-card ${isExpanded ? 'expanded' : ''}`}>
@@ -47,6 +92,7 @@ export const VideoStreamCard: React.FC<VideoStreamCardProps> = ({
                 <div className='vsc-badges'>
                     {fps > 0 && <span className='vsc-badge fps'>{fps} fps</span>}
                     <span className='vsc-badge'>{resolution}</span>
+                    {detCount > 0 && <span className='vsc-badge det'>{detCount} det</span>}
                 </div>
 
                 <div className='vsc-actions'>
@@ -82,6 +128,11 @@ export const VideoStreamCard: React.FC<VideoStreamCardProps> = ({
                         <span>等待 {displayName} 的帧数据...</span>
                     </div>
                 )}
+                {detections && detections.detections.length > 0 && (
+                    <div className='vsc-bbox-overlay'>
+                        <BBoxOverlay detections={detections.detections} />
+                    </div>
+                )}
                 {paused && (
                     <div className='vsc-paused-overlay'>
                         <span className='codicon codicon-debug-pause' />
@@ -95,6 +146,9 @@ export const VideoStreamCard: React.FC<VideoStreamCardProps> = ({
                 <span className='vsc-stat'>帧 #{lastFrame?.frameId ?? '--'}</span>
                 <span className='vsc-stat'>{sizeKB} KB</span>
                 {fps > 0 && <span className='vsc-stat'>{fps} fps</span>}
+                {detections && (
+                    <span className='vsc-stat'>{detections.inference_ms.toFixed(0)}ms det</span>
+                )}
             </div>
         </div>
     );

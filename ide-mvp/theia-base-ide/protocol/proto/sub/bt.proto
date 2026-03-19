@@ -1,0 +1,119 @@
+syntax = "proto3";
+package zho;
+
+// =============================================
+// 行为树领域 — BT 定义与验证
+// 对应 hmta-service/app/schemas/bt_schema.py
+// =============================================
+
+// BT 节点类型枚举
+enum BTNodeType {
+    BT_SEQUENCE = 0;        // 顺序节点
+    BT_SELECTOR = 1;        // 选择节点
+    BT_PARALLEL = 2;        // 并行节点
+    BT_ACTION = 3;          // 动作叶节点
+    BT_CONDITION = 4;       // 条件叶节点
+    BT_DECORATOR = 5;       // 装饰节点
+    BT_HUMAN_GATE = 6;      // 人工决策门（HumanGate）
+    BT_FALLBACK = 7;        // 回退节点
+}
+
+// BT 节点状态（运行态）
+enum BTNodeStatus {
+    BT_STATUS_IDLE = 0;
+    BT_STATUS_RUNNING = 1;
+    BT_STATUS_SUCCESS = 2;
+    BT_STATUS_FAILURE = 3;
+    BT_STATUS_PAUSED = 4;   // 人工介入暂停
+}
+
+// 单个 BT 节点定义
+// 对应 bt_schema.py: BTNode
+message BTNode {
+    string node_id = 1;
+    BTNodeType node_type = 2;
+    string name = 3;
+    string parent_id = 4;           // 空字符串表示根节点
+    repeated string children_ids = 5;
+
+    // 动作节点特有
+    string assigned_entity_id = 6;  // 分配的执行实体
+    string capability_id = 7;       // 所需能力 ID
+    string action = 8;              // 动作类型（对应 L1 AbstractCommand.action）
+    map<string, string> params = 9;
+
+    // HumanGate 特有
+    repeated string options = 10;   // 人工选择项
+    int64 timeout_sec = 11;
+
+    // 运行态信息（可选，RUNTIME context 下填充）
+    BTNodeStatus runtime_status = 12;
+    float allocation_score = 13;    // 分配器打分（用于前端标注）
+    map<string, float> score_breakdown = 14;  // 评分分项
+}
+
+// 完整行为树
+// 对应 bt_schema.py: BehaviorTree
+message BehaviorTree {
+    string tree_id = 1;
+    string task_id = 2;
+    string root_node_id = 3;
+    repeated BTNode nodes = 4;
+    string version = 5;
+    int64 created_at = 6;
+    int64 updated_at = 7;
+    string context = 8;             // "design_time" | "runtime"
+}
+
+// 黑板初始化参数
+// 对应 bt_schema.py: BlackboardInit
+message BlackboardInit {
+    string tree_id = 1;
+    map<string, string> string_values = 2;
+    map<string, float> float_values = 3;
+    map<string, bool> bool_values = 4;
+    map<string, string> entity_bindings = 5;  // key -> entity_id
+}
+
+// BT 校验报告
+// 对应 bt_schema.py: ValidationReport
+message ValidationReport {
+    bool valid = 1;
+    repeated ValidationIssue issues = 2;
+    string tree_id = 3;
+    int64 timestamp = 4;
+}
+
+// 单条校验问题
+message ValidationIssue {
+    string node_id = 1;
+    string field = 2;
+    string message = 3;
+    enum Severity {
+        VI_INFO = 0;
+        VI_WARNING = 1;
+        VI_ERROR = 2;
+    }
+    Severity severity = 4;
+}
+
+// BT 生成结果（Zenoh: zho/bt/generate/result）
+message BTGenerateResult {
+    string request_id = 1;
+    bool success = 2;
+    BehaviorTree behavior_tree = 3;
+    BlackboardInit blackboard_init = 4;
+    ValidationReport validation_report = 5;
+    string error_msg = 6;
+    int64 timestamp = 7;
+}
+
+// BT 生成请求（Zenoh: zho/bt/generate/request）
+message BTGenerateRequest {
+    string request_id = 1;
+    string task_id = 2;
+    string natural_language = 3;        // 自然语言任务描述（可选）
+    repeated string entity_ids = 4;     // 可用实体列表
+    map<string, string> constraints = 5;
+    int64 timestamp = 6;
+}

@@ -15,6 +15,8 @@ import {
     VideoStreamClient,
     VideoStreamFrameEmitter,
     VideoStreamActorEmitter,
+    DetectionResultEmitter,
+    DetectionResult,
     VideoFrame,
     ActorStreamInfo,
 } from '../common/protocol';
@@ -24,9 +26,11 @@ import './style.css';
 export default new ContainerModule(bind => {
     const frameEmitter = new Emitter<VideoFrame>();
     const actorEmitter = new Emitter<ActorStreamInfo | string>();
+    const detectionEmitter = new Emitter<DetectionResult>();
 
     bind(VideoStreamFrameEmitter).toConstantValue(frameEmitter);
     bind(VideoStreamActorEmitter).toConstantValue(actorEmitter);
+    bind(DetectionResultEmitter).toConstantValue(detectionEmitter);
 
     bind(VideoPanelWidget).toSelf().inSingletonScope();
     bind(WidgetFactory)
@@ -50,6 +54,9 @@ export default new ContainerModule(bind => {
             },
             onActorLost: (actorId: string) => {
                 actorEmitter.fire(actorId);
+            },
+            onDetectionResult: (result: DetectionResult) => {
+                detectionEmitter.fire(result);
             },
         };
         return provider.createProxy<VideoStreamService>(VIDEO_PANEL_SERVICE_PATH, clientImpl);

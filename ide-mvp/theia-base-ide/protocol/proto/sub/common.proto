@@ -1,0 +1,131 @@
+syntax = "proto3";
+package zho;
+
+import "google/protobuf/struct.proto";
+import "google/protobuf/timestamp.proto";
+
+// =============================================
+// 共享基础类型
+// 被 human / machine / object / task 及所有子领域共同引用
+// =============================================
+
+// 协议上下文：区分设计态和运行态
+enum ProtocolContext {
+    DESIGN_TIME = 0;   // 场景编辑 / BT 构建阶段
+    RUNTIME = 1;       // 任务执行 / 实体在线阶段
+}
+
+// 三维坐标
+message GeoPoint {
+    double x = 1;
+    double y = 2;
+    double z = 3;
+}
+
+// 人·机·物三元分类
+enum EntityCategory {
+    ENTITY_HUMAN = 0;     // 操作员、指挥员、NPC
+    ENTITY_MACHINE = 1;   // 无人机(UAV)、无人车(UGV)、机器人
+    ENTITY_OBJECT = 2;    // 场景道具、障碍物、补给点
+}
+
+// 实体生命周期状态
+enum EntityLifecycleState {
+    ELS_IDLE = 0;
+    ELS_MOVING = 1;
+    ELS_WORKING = 2;
+    ELS_STUCK = 3;
+    ELS_ERROR = 4;
+    ELS_CHARGING = 5;
+    ELS_DEAD = 6;
+    ELS_DESTROYED = 7;
+    ELS_DISCONNECTED = 8;
+}
+
+// 实体引用（轻量指针，用于任务/计划中引用实体）
+message EntityRef {
+    string id = 1;      // "dog-A", "uav-001"
+    string type = 2;    // "robot", "uav", "human", "object"
+}
+
+// =============================================
+// EntityBase 统一模型（与 TS entity-schema.ts 对齐）
+// 同时兼容 human/machine/object 三种扩展
+// =============================================
+
+// 实体类型枚举（TypeScript EntityBase.type 的 Proto 对应）
+enum EntityType {
+    ET_ROBOT = 0;
+    ET_UAV = 1;
+    ET_VEHICLE = 2;
+    ET_HUMAN = 3;
+    ET_OBJECT = 4;
+    ET_UNKNOWN = 5;
+}
+
+// 统一实体快照（schema 版本化，extensions 按 category 区分）
+// 用于 Adaptor 层输出给 ContextIndexer
+message EntityBaseProto {
+    string entity_id = 1;
+    string display_name = 2;
+    EntityCategory category = 3;
+    EntityType entity_type = 4;
+    string schema_version = 5;              // e.g. "1.2.0"
+    EntityLifecycleState lifecycle_state = 6;
+    GeoPoint pose = 7;
+    float yaw = 8;
+    int64 last_updated_ms = 9;
+    ProtocolContext context = 10;           // 区分设计态/运行态
+    google.protobuf.Struct extensions = 11; // 扩展字段（按 category 映射）
+    map<string, string> metadata = 12;
+}
+
+// =============================================
+// 基础设施消息（心跳、节点、日志）
+// =============================================
+
+message Heartbeat {
+    string node_id = 1;
+    int64 timestamp = 2;
+}
+
+message NodeStatus {
+    string node_id = 1;
+    string node_type = 2;
+    bool online = 3;
+    int64 last_heartbeat = 4;
+    repeated string capabilities = 5;
+}
+
+message UINotify {
+    string msg = 1;
+    int32 level = 2;  // 0=info, 1=warning, 2=error
+    int64 timestamp = 3;
+}
+
+message RegisterRequest {
+    string node_id = 1;
+    string node_type = 2;
+    repeated string capabilities = 3;
+}
+
+message RegisterResponse {
+    bool success = 1;
+    string message = 2;
+}
+
+message NodeListRequest {
+    string filter = 1;
+}
+
+message NodeListResponse {
+    repeated NodeStatus nodes = 1;
+}
+
+message LogMessage {
+    string node_id = 1;
+    int32 level = 2;  // 0=debug, 1=info, 2=warn, 3=error
+    string message = 3;
+    int64 timestamp = 4;
+    string source = 5;
+}

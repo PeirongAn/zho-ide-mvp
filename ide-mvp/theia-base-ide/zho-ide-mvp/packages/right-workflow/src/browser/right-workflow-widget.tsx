@@ -13,10 +13,17 @@ import {
     WorkflowPanelPhase,
 } from '../common/protocol';
 import { NodePanelService } from 'zho-node-panel/lib/browser/node-panel-service';
+import { isSpatialDirective, isBTReviewDirective } from 'zho-node-panel/lib/browser/operator-directive-card';
 import type { TaskContext, TaskContextEvent } from 'zho-core/lib/common/task-context';
 import { WorkflowDesigner } from './designer/workflow-designer';
 import type { WorkflowDefinition } from './designer/workflow-schema';
-import type { BehaviorTree } from './bt/bt-schema';
+import { type BehaviorTree, normalizeBehaviorTree } from './bt/bt-schema';
+import type { BTTickSnapshot } from './bt/bt-view';
+import type { GanttData } from './profiler/gantt-chart';
+import type { BottleneckData } from './profiler/bottleneck-panel';
+
+const LazyGanttChart = React.lazy(() => import('./profiler/gantt-chart').then(m => ({ default: m.GanttChart })));
+const LazyBottleneckPanel = React.lazy(() => import('./profiler/bottleneck-panel').then(m => ({ default: m.BottleneckPanel })));
 
 const LazyBTView = React.lazy(() => import('./bt/bt-view').then(m => ({ default: m.BTView })));
 
@@ -47,13 +54,31 @@ export class RightWorkflowWidget extends ReactWidget implements ExtractableWidge
     protected taskContext?: TaskContext;
     protected taskContextId?: string;
 
-    protected activeTab: 'design' | 'task' = 'task';
+    protected activeTab: 'design' | 'task' | 'profiler' = 'task';
     protected currentWorkflow?: WorkflowDefinition;
     protected savedWorkflows: WorkflowDefinition[] = [];
     protected catalogCollapsed = false;
 
     protected behaviorTree?: BehaviorTree;
     protected btGenerating = false;
+
+    /** py_trees tick snapshot for node status highlighting */
+    protected btTickSnapshot: BTTickSnapshot | null = null;
+    /** Pending human_directives from HMTA Service (queue — first = active) */
+    protected pendingDirectives: any[] = [];
+    /** The directive currently shown in the UI (head of queue). */
+    protected get activeDirective(): any | null {
+        return this.pendingDirectives[0] ?? null;
+    }
+
+    /** Live count of patrol points being selected on minimap (updated via picking events) */
+    protected _livePatrolPointCount = 0;
+
+    /** Profiler data */
+    protected profilerGantt: GanttData | null = null;
+    protected profilerBottlenecks: BottleneckData | null = null;
+    /** Node highlighted by clicking a gantt bar or bottleneck row */
+    protected highlightedNodeId: string | null = null;
 
     protected catalogWorkflows: any[] = [];
     protected zenohConnected = false;
@@ -84,7 +109,90 @@ export class RightWorkflowWidget extends ReactWidget implements ExtractableWidge
             this.nodePanelService.onBTNodeStatusUpdate(data => this.handleBTNodeStatusUpdate(data)),
             this.nodePanelService.onBTHumanGateReached(data => this.handleBTHumanGateReached(data)),
             this.nodePanelService.onBTApproved(data => this.handleBTApprovedEvent(data)),
+            this.nodePanelService.onBTCompleted(data => this.handleBTCompleted(data)),
             this.nodePanelService.onSessionReset(() => this.handleSessionReset()),
+            // ── HMTA Service new events ────────────────────────────────────────
+            (this.nodePanelService as any).onBTTickSnapshot((snap: BTTickSnapshot) => {
+                this.btTickSnapshot = snap;
+                this.update();
+            }),
+            (this.nodePanelService as any).onHumanDirective((directive: any) => {
+                this.pendingDirectives.push(directive);
+                this.activeTab = 'task';
+                if (this.pendingDirectives.length === 1 && isSpatialDirective(directive?.directive_type)) {
+                    this.nodePanelService.startPatrolPointPicking();
+                    console.log(`[RightWorkflow] spatial directive (${directive.directive_type}) received — activated minimap picking for entity: ${directive.entity_id}`);
+                } else if (isBTReviewDirective(directive?.directive_type)) {
+                    console.log(`[RightWorkflow] BT plan review directive received — showing in task tab`);
+                }
+                this.update();
+            }),
+            this.nodePanelService.onPatrolPointsSelected(points => {
+                // If there's an active path_planning directive, submit waypoints as response
+                if (this.activeDirective && isSpatialDirective(this.activeDirective.directive_type) && points.length > 0) {
+                    const directiveId = this.activeDirective.directive_id;
+                    console.log(`[RightWorkflow] Patrol points selected (${points.length} pts) — submitting waypoints for directive: ${directiveId}`);
+                    this.handleHumanResponse({
+                        directive_id: directiveId,
+                        decision: 'submit_waypoints',
+                        waypoints: points,
+                    });
+                }
+            }),
+            this.nodePanelService.onPatrolPointCountChanged((count: number) => {
+                this._livePatrolPointCount = count;
+                this.update();
+            }),
+            (this.nodePanelService as any).onProfilerGantt((data: GanttData) => {
+                const isFirst = !this.profilerGantt;
+                this.profilerGantt = data;
+                if (isFirst) {
+                    this.activeTab = 'profiler';
+                }
+                this.update();
+            }),
+            (this.nodePanelService as any).onProfilerBottlenecks((data: BottleneckData) => {
+                this.profilerBottlenecks = data;
+                this.update();
+            }),
+            // ── Hypergraph/intervention/edit acks ─────────────────────────────
+            (this.nodePanelService as any).onInterventionAck?.((data: any) => {
+                if (data?.success === false) {
+                    console.warn('[RightWorkflow] Intervention rejected:', data.reason);
+                }
+                this.update();
+            }) ?? { dispose: () => {} },
+            (this.nodePanelService as any).onEditAck?.((data: any) => {
+                if (data?.success === false) {
+                    console.warn('[RightWorkflow] BT edit rejected:', data.reason);
+                }
+                // If edit resulted in a new BT, receive it
+                if (data?.new_tree) {
+                    const normalizedEdit = normalizeBehaviorTree(data.new_tree);
+                    if (normalizedEdit) {
+                        this.behaviorTree = normalizedEdit;
+                        this.pushBTWaypointsToMinimap(normalizedEdit);
+                    }
+                }
+                this.update();
+            }) ?? { dispose: () => {} },
+            (this.nodePanelService as any).onAllocationTrace?.((data: any) => {
+                if (!Array.isArray(data)) return;
+                // Annotate BT nodes with allocation scores
+                if (!this.behaviorTree) return;
+                for (const entry of data) {
+                    const topScore = entry.scores?.[0];
+                    if (!topScore) continue;
+                    for (const nodeId of Object.keys(this.behaviorTree.nodes)) {
+                        const node = this.behaviorTree.nodes[nodeId] as any;
+                        if (node.entity === entry.assigned?.[0] || entry.assigned?.includes(node.executorId)) {
+                            node.allocation_score = topScore.total;
+                            node.allocation_breakdown = topScore.breakdown;
+                        }
+                    }
+                }
+                this.update();
+            }) ?? { dispose: () => {} },
         );
 
         this.update();
@@ -205,9 +313,99 @@ export class RightWorkflowWidget extends ReactWidget implements ExtractableWidge
         this.btGenerating = false;
         this.currentWorkflow = undefined;
         this.agentSelectedWorkflow = undefined;
+        this.btTickSnapshot = null;
+        this.pendingDirectives = [];
+        this.profilerGantt = null;
+        this.profilerBottlenecks = null;
+        this.highlightedNodeId = null;
         console.log('[RightWorkflow] Session reset — all state cleared');
         this.update();
     }
+
+    protected handleHumanResponse = (response: {
+        directive_id: string;
+        decision: string;
+        additional_input?: string;
+        waypoints?: { x: number; y: number; z: number }[];
+        response_data?: Record<string, any>;
+    }): void => {
+        const directive = this.pendingDirectives.find(d => d.directive_id === response.directive_id)
+            ?? this.pendingDirectives[0];
+
+        if (directive && isBTReviewDirective(directive.directive_type)) {
+            this._routeBTReviewResponse(response, directive);
+        } else {
+            this.nodePanelService.sendMessage({ type: 'human_response', data: response });
+        }
+
+        const idx = this.pendingDirectives.findIndex(d => d.directive_id === response.directive_id);
+        if (idx >= 0) {
+            this.pendingDirectives.splice(idx, 1);
+        } else {
+            this.pendingDirectives.shift();
+        }
+        const next = this.activeDirective;
+        if (next && isSpatialDirective(next.directive_type)) {
+            this.nodePanelService.startPatrolPointPicking();
+            console.log(`[RightWorkflow] Next directive is spatial (${next.directive_type}) — re-activated minimap picking for entity: ${next.entity_id}`);
+        }
+        this._livePatrolPointCount = 0;
+        this.update();
+    };
+
+    protected _routeBTReviewResponse(response: {
+        directive_id: string; decision: string; response_data?: Record<string, any>;
+    }, directive: any): void {
+        const briefing = directive.situation_briefing || {};
+        const rawTree = (this.nodePanelService as any).pendingReviewTree;
+        const tree = rawTree ?? this.behaviorTree;
+
+        if (tree && !tree.rootId && tree.root_id) { tree.rootId = tree.root_id; }
+        if (tree && !tree.id && tree.tree_id) { tree.id = tree.tree_id; }
+
+        const treeId: string = briefing.tree_id || tree?.id || this.behaviorTree?.id || '';
+        const edits: any[] = response.response_data?.edits || [];
+
+        if (edits.length > 0 && tree?.nodes) {
+            for (const edit of edits) {
+                if (edit.edit_type === 'reassign' && edit.node_id && edit.new_entity) {
+                    const node = tree.nodes[edit.node_id];
+                    if (node) {
+                        node.executorId = edit.new_entity;
+                        node.executor_id = edit.new_entity;
+                    }
+                }
+            }
+        }
+
+        switch (response.decision) {
+            case 'approve': {
+                const approvedTree = tree
+                    ? { ...tree, status: 'approved', updatedAt: new Date().toISOString() }
+                    : undefined;
+                this.nodePanelService.sendMessage({
+                    type: 'bt_approve',
+                    data: { treeId, tree: approvedTree },
+                });
+                console.log(`[RightWorkflow] BT approved via directive card: ${treeId}`);
+                break;
+            }
+            case 'replan':
+                this.nodePanelService.sendMessage({
+                    type: 'bt_replan',
+                    data: { treeId, currentTree: tree },
+                });
+                break;
+            case 'reject':
+                break;
+            default:
+                this.nodePanelService.sendMessage({ type: 'human_response', data: response });
+        }
+    }
+
+    protected handleSubmitPatrolPoints = (): void => {
+        this.nodePanelService.requestPatrolSubmit();
+    };
 
     protected handleWorkflowDefinition(wf: WorkflowDefinition): void {
         this.currentWorkflow = wf;
@@ -289,7 +487,7 @@ export class RightWorkflowWidget extends ReactWidget implements ExtractableWidge
         this.update();
     };
 
-    protected handleTabChange = (tab: 'design' | 'task'): void => {
+    protected handleTabChange = (tab: 'design' | 'task' | 'profiler'): void => {
         this.activeTab = tab;
         this.update();
     };
@@ -321,6 +519,28 @@ export class RightWorkflowWidget extends ReactWidget implements ExtractableWidge
             type: 'bt_approve',
             data: { treeId: tree.id, tree: this.behaviorTree },
         });
+        this.update();
+    };
+
+    protected handleBTStop = (): void => {
+        if (!this.behaviorTree) return;
+        console.log(`[RightWorkflow] Requesting BT stop for: ${this.behaviorTree.id}`);
+        this.nodePanelService.sendMessage({
+            type: 'bt_stop',
+            data: { treeId: this.behaviorTree.id },
+        });
+        // Optimistically update local status while waiting for HMTA confirmation
+        this.behaviorTree = { ...this.behaviorTree, status: 'stopped' as any };
+        this.update();
+    };
+
+    protected handleBTCompleted = (data: any): void => {
+        const status = data?.status;
+        if (!this.behaviorTree) return;
+        const finalStatus = status === 'stopped' ? 'stopped' :
+                            status === 'failed'  ? 'failed'  : 'completed';
+        this.behaviorTree = { ...this.behaviorTree, status: finalStatus as any, updatedAt: new Date().toISOString() };
+        console.log(`[RightWorkflow] BT execution terminal: status=${finalStatus} treeId=${this.behaviorTree.id}`);
         this.update();
     };
 
@@ -357,13 +577,41 @@ export class RightWorkflowWidget extends ReactWidget implements ExtractableWidge
         this.update();
     };
 
+    protected handleBTEdit = (action: any): void => {
+        console.log('[RightWorkflow] BT edit action:', action);
+        this.nodePanelService.sendMessage({
+            type: 'bt_edit',
+            data: action,
+        });
+    };
+
+    protected getAvailableEntityIds(): string[] {
+        const entities: string[] = [];
+        if (this.behaviorTree) {
+            const seen = new Set<string>();
+            for (const node of Object.values(this.behaviorTree.nodes)) {
+                const entity = (node as any).entity || (node as any).executorId;
+                if (entity && !seen.has(entity)) {
+                    seen.add(entity);
+                    entities.push(entity);
+                }
+            }
+        }
+        return entities;
+    }
+
     protected handleBTPlanResult(data: any): void {
         this.btGenerating = false;
         if (data.success && data.tree) {
-            this.behaviorTree = data.tree;
-            this.activeTab = 'task';
-            this.pushBTWaypointsToMinimap(data.tree);
-            console.log('[RightWorkflow] BehaviorTree received, switched to task tab');
+            const normalized = normalizeBehaviorTree(data.tree);
+            if (normalized) {
+                this.behaviorTree = normalized;
+                this.activeTab = 'task';
+                this.pushBTWaypointsToMinimap(normalized);
+                console.log(`[RightWorkflow] BehaviorTree received (${Object.keys(normalized.nodes).length} nodes), switched to task tab`);
+            } else {
+                console.warn('[RightWorkflow] BT normalization failed — raw tree:', JSON.stringify(data.tree).substring(0, 200));
+            }
         } else {
             console.warn('[RightWorkflow] BT plan generation failed:', data.error);
         }
@@ -457,10 +705,29 @@ export class RightWorkflowWidget extends ReactWidget implements ExtractableWidge
                         onClick={() => this.handleTabChange('task')}
                     >
                         <span className='codicon codicon-graph' /> 任务
+                        {this.pendingDirectives.length > 0 && (
+                            <span style={{ marginLeft: 4, color: '#ff9800', fontSize: 10 }}>
+                                {this.pendingDirectives.length > 1 ? `(${this.pendingDirectives.length})` : '●'}
+                            </span>
+                        )}
+                    </button>
+                    <button
+                        className={`wf-tab${this.activeTab === 'profiler' ? ' active' : ''}`}
+                        onClick={() => this.handleTabChange('profiler')}
+                        title='任务性能分析'
+                    >
+                        <span className='codicon codicon-graph-line' /> 分析
+                        {this.profilerGantt && (
+                            <span style={{ marginLeft: 4, color: '#66bb6a', fontSize: 10 }}>●</span>
+                        )}
                     </button>
                 </div>
                 <div className='wf-tab-content'>
-                    {this.activeTab === 'design' ? this.renderDesignTab() : this.renderTaskTab()}
+                    {this.activeTab === 'design'
+                        ? this.renderDesignTab()
+                        : this.activeTab === 'profiler'
+                            ? this.renderProfilerTab()
+                            : this.renderTaskTab()}
                 </div>
             </div>
         );
@@ -548,16 +815,58 @@ export class RightWorkflowWidget extends ReactWidget implements ExtractableWidge
 
     protected renderTaskTab(): React.ReactNode {
         return (
-            <div className='wf-body' style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
+            <div className='wf-body' style={{ display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0, overflow: 'hidden' }}>
                 <React.Suspense fallback={<div style={{ padding: 20, color: '#aaa' }}>Loading BT View...</div>}>
                     <LazyBTView
                         tree={this.behaviorTree || null}
                         generating={this.btGenerating}
+                        tickSnapshot={this.btTickSnapshot}
+                        activeDirective={this.activeDirective}
+                        patrolPointCount={this.nodePanelService.lastSelectedPatrolPoints?.length ?? this._livePatrolPointCount}
+                        onSubmitPatrolPoints={this.handleSubmitPatrolPoints}
+                        availableEntities={this.getAvailableEntityIds()}
                         onApprove={this.handleBTApprove}
                         onReplan={this.handleBTReplan}
+                        onStop={this.handleBTStop}
                         onHumanDecision={this.handleBTHumanDecision}
+                        onHumanResponse={this.handleHumanResponse}
                         onTreeChange={this.handleBTTreeChange}
+                        onBTEdit={this.handleBTEdit}
                     />
+                </React.Suspense>
+            </div>
+        );
+    }
+
+    protected renderProfilerTab(): React.ReactNode {
+        return (
+            <div className='wf-body' style={{ display: 'flex', flexDirection: 'column', height: '100%', overflowY: 'auto' }}>
+                <React.Suspense fallback={<div style={{ padding: 16, color: '#aaa' }}>Loading...</div>}>
+                    {/* Gantt chart section */}
+                    <div style={{ padding: '8px 0 4px', fontSize: 12, color: '#888', paddingLeft: 12 }}>
+                        执行甘特图
+                    </div>
+                    <div style={{ flex: '0 0 auto', minHeight: 160, borderBottom: '1px solid #2a2a3a', paddingBottom: 8 }}>
+                        <LazyGanttChart
+                            data={this.profilerGantt}
+                            highlightedNodeId={this.highlightedNodeId}
+                            onTaskSelect={nodeId => { this.highlightedNodeId = nodeId; this.update(); }}
+                        />
+                    </div>
+                    {/* Bottleneck section */}
+                    <div style={{ padding: '8px 0 4px', fontSize: 12, color: '#888', paddingLeft: 12 }}>
+                        瓶颈分析
+                    </div>
+                    <div style={{ flex: 1 }}>
+                        <LazyBottleneckPanel
+                            data={this.profilerBottlenecks}
+                            highlightedNodeId={this.highlightedNodeId}
+                            onNodeSelect={nodeId => {
+                                this.highlightedNodeId = nodeId;
+                                this.update();
+                            }}
+                        />
+                    </div>
                 </React.Suspense>
             </div>
         );
@@ -702,7 +1011,7 @@ export class RightWorkflowWidget extends ReactWidget implements ExtractableWidge
 
         const taskType = this.taskContext?.taskType;
 
-        if (taskType === 'path_planning' || data.waypoints) {
+        if ((taskType && isSpatialDirective(taskType)) || data.waypoints) {
             return this.renderPathPlanningData(data);
         }
 

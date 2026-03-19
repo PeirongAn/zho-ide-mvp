@@ -60,6 +60,8 @@ interface MinimapProps {
     patrolPickingMode?: boolean;
     patrolPoints?: PathWaypoint[];
     ganttWaypoints?: GanttLaneWaypoints[];
+    /** 能力筛选器匹配的实体 ID 集合（不在集合中的实体以半透明显示） */
+    highlightEntityIds?: Set<string> | null;
     onFocusEntity?: (entityId: string) => void;
     onDestinationPicked?: (worldX: number, worldY: number) => void;
     onPatrolPointPicked?: (worldX: number, worldY: number) => void;
@@ -95,7 +97,7 @@ function computeTransform(bounds: { minX: number; minY: number; maxX: number; ma
 
 const TRAIL_COLORS = ['#42a5f5', '#ff9800', '#66bb6a', '#ab47bc', '#ef5350'];
 
-export const Minimap: React.FC<MinimapProps> = ({ navMesh, nodes, planningEntityId, plannedPath, entityTrails, patrolPickingMode, patrolPoints, ganttWaypoints, onFocusEntity, onDestinationPicked, onPatrolPointPicked }) => {
+export const Minimap: React.FC<MinimapProps> = ({ navMesh, nodes, planningEntityId, plannedPath, entityTrails, patrolPickingMode, patrolPoints, ganttWaypoints, highlightEntityIds, onFocusEntity, onDestinationPicked, onPatrolPointPicked }) => {
     const canvasRef = React.useRef<HTMLCanvasElement>(null);
     const containerRef = React.useRef<HTMLDivElement>(null);
     const [size, setSize] = React.useState({ w: 300, h: 180 });
@@ -416,6 +418,9 @@ export const Minimap: React.FC<MinimapProps> = ({ navMesh, nodes, planningEntity
             const cat = (node as any).category;
             const color = (cat && ENTITY_COLORS[cat]) || ENTITY_COLORS[node.nodeType] || ENTITY_COLORS.object;
             const isSelected = node.nodeId === planningEntityId;
+            const isHighlighted = !highlightEntityIds || highlightEntityIds.has(node.nodeId);
+
+            ctx.globalAlpha = isHighlighted ? 1.0 : 0.2;
 
             ctx.beginPath();
             ctx.arc(cx, cy, isSelected ? DOT_RADIUS + 2 : DOT_RADIUS, 0, Math.PI * 2);
@@ -424,6 +429,14 @@ export const Minimap: React.FC<MinimapProps> = ({ navMesh, nodes, planningEntity
             ctx.strokeStyle = isSelected ? '#fff' : 'rgba(255,255,255,0.6)';
             ctx.lineWidth = isSelected ? 2.5 : 1.5;
             ctx.stroke();
+
+            if (isHighlighted && highlightEntityIds) {
+                ctx.beginPath();
+                ctx.arc(cx, cy, DOT_RADIUS + 4, 0, Math.PI * 2);
+                ctx.strokeStyle = '#ffd740';
+                ctx.lineWidth = 1.5;
+                ctx.stroke();
+            }
 
             if (node.pose!.yaw != null) {
                 const rad = (node.pose!.yaw * Math.PI) / 180;
@@ -441,6 +454,8 @@ export const Minimap: React.FC<MinimapProps> = ({ navMesh, nodes, planningEntity
             ctx.font = '10px sans-serif';
             ctx.textAlign = 'center';
             ctx.fillText(shortId, cx, cy - (isSelected ? DOT_RADIUS + 4 : DOT_RADIUS) - 3);
+
+            ctx.globalAlpha = 1.0;
         }
 
         // Planning mode hint
@@ -450,7 +465,7 @@ export const Minimap: React.FC<MinimapProps> = ({ navMesh, nodes, planningEntity
             ctx.textAlign = 'center';
             ctx.fillText('点击选择目标位置', size.w / 2, size.h - 6);
         }
-    }, [navMesh, nodes, size, mousePos, destination, planningEntityId, plannedPath, planningNode, isPlanning, entityTrails, patrolPickingMode, patrolPoints, ganttWaypoints]);
+    }, [navMesh, nodes, size, mousePos, destination, planningEntityId, plannedPath, planningNode, isPlanning, entityTrails, patrolPickingMode, patrolPoints, ganttWaypoints, highlightEntityIds]);
 
     const handleClick = (e: React.MouseEvent<HTMLCanvasElement>) => {
         const canvas = canvasRef.current;

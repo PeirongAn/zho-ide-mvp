@@ -1,0 +1,603 @@
+/**
+ * operator-directive-card.tsx — Standalone directive card for operator interaction.
+ *
+ * Renders human directives (approval, path planning, observation, override, etc.)
+ * independently of the BT view. Can be mounted on any UI surface: minimap overlay,
+ * BT detail panel, XR HUD, tablet, etc.
+ *
+ * Supports a `compact` mode for space-constrained surfaces like the minimap.
+ */
+
+import * as React from 'react';
+
+// ── Shared types (also re-exported for consumers) ───────────────────────────
+
+export interface DecisionOption {
+    option_id: string;
+    label: string;
+    description?: string;
+    risk_level?: string;
+    id?: string;
+    consequence?: string;
+    requires_input?: boolean;
+    is_default?: boolean;
+}
+
+export interface HumanDirective {
+    directive_id: string;
+    directive_type: string;
+    entity_id: string;
+    urgency?: string;
+    priority?: string;
+    task_description?: string;
+    message?: string;
+    situation_briefing?: Record<string, any>;
+    recommended_action?: string;
+    decision_options?: DecisionOption[];
+    constraints_reminder?: string[];
+    constraints?: string[];
+    expected_response?: Record<string, any>;
+    timeout_sec?: number;
+    issued_at?: number;
+}
+
+export type HumanResponsePayload = {
+    directive_id: string;
+    decision: string;
+    additional_input?: string;
+    waypoints?: { x: number; y: number; z: number }[];
+    response_data?: Record<string, any>;
+};
+
+export interface OperatorDirectiveCardProps {
+    directive: HumanDirective;
+    compact?: boolean;
+    patrolPointCount?: number;
+    queueLength?: number;
+    availableEntities?: string[];
+    onResponse: (resp: HumanResponsePayload) => void;
+    onSubmitPatrolPoints?: () => void;
+    onDismiss?: () => void;
+}
+
+// ── BT plan review types (show plan summary + approve/edit) ─────────────────
+
+const BT_REVIEW_TYPES = new Set([
+    'bt_plan_review', 'bt_approval', 'plan_review',
+]);
+
+export function isBTReviewDirective(directiveType: string): boolean {
+    return BT_REVIEW_TYPES.has(directiveType);
+}
+
+// ── Spatial directive types (need map interaction / patrol points) ───────────
+
+const SPATIAL_DIRECTIVE_TYPES = new Set([
+    'path_planning', 'plan_path', 'plan_patrol', 'plan_route',
+    'follow_by_path', 'navigation', 'navigate',
+    'observation', 'observe', 'reconnaissance', 'survey',
+]);
+
+export function isSpatialDirective(directiveType: string): boolean {
+    return SPATIAL_DIRECTIVE_TYPES.has(directiveType);
+}
+
+// ── Operator-friendly task labels ───────────────────────────────────────────
+
+const DIRECTIVE_LABELS: Record<string, string> = {
+    path_planning: '路径规划',
+    plan_path: '路径规划',
+    plan_patrol: '巡逻规划',
+    plan_route: '路线规划',
+    follow_by_path: '路径跟随',
+    navigation: '导航',
+    navigate: '导航',
+    approval: '任务审批',
+    approve: '任务审批',
+    bt_plan_review: '方案审批',
+    bt_approval: '方案审批',
+    plan_review: '方案审批',
+    observation: '观察报告',
+    observe: '观察报告',
+    reconnaissance: '侦察任务',
+    survey: '区域勘测',
+    override: '手动控制',
+    remote_operate: '远程操控',
+    report: '信息接收',
+};
+
+const DIRECTIVE_ICONS: Record<string, string> = {
+    path_planning: '\uD83D\uDDFA',
+    plan_path: '\uD83D\uDDFA',
+    plan_patrol: '\uD83D\uDDFA',
+    plan_route: '\uD83D\uDDFA',
+    follow_by_path: '\uD83D\uDDFA',
+    navigation: '\uD83D\uDDFA',
+    navigate: '\uD83D\uDDFA',
+    approval: '\u2705',
+    approve: '\u2705',
+    bt_plan_review: '\uD83D\uDCCB',
+    bt_approval: '\uD83D\uDCCB',
+    plan_review: '\uD83D\uDCCB',
+    observation: '\uD83D\uDD0D',
+    observe: '\uD83D\uDD0D',
+    reconnaissance: '\uD83D\uDD0D',
+    survey: '\uD83D\uDD0D',
+    override: '\uD83C\uDFAE',
+    remote_operate: '\uD83C\uDFAE',
+    report: '\uD83D\uDCCB',
+};
+
+function directiveLabel(type: string): string {
+    return DIRECTIVE_LABELS[type] || type.replace(/_/g, ' ');
+}
+
+function directiveIcon(type: string): string {
+    return DIRECTIVE_ICONS[type] || '\u26A0';
+}
+
+function operatorDescription(directive: HumanDirective): string {
+    if (BT_REVIEW_TYPES.has(directive.directive_type)) {
+        const briefing = directive.situation_briefing || {};
+        const name = briefing.tree_name || '';
+        const count = briefing.node_count || 0;
+        return name
+            ? `${name} (${count} 节点) — 请审阅方案后批准执行`
+            : `行为树方案已生成 (${count} 节点) — 请审阅后批准执行`;
+    }
+    if (directive.task_description || directive.message) {
+        return directive.task_description || directive.message || '';
+    }
+    const entity = directive.entity_id;
+    const type = directive.directive_type;
+
+    if (SPATIAL_DIRECTIVE_TYPES.has(type)) {
+        return `为 ${entity} 规划行进路径`;
+    }
+    switch (type) {
+        case 'approval':
+        case 'approve': return `审批 ${entity} 的执行请求`;
+        case 'override':
+        case 'remote_operate': return `切换 ${entity} 为手动控制`;
+        case 'report': return `接收 ${entity} 的状态报告`;
+        default: return `${entity} 需要人工响应`;
+    }
+}
+
+// ── Urgency helpers ─────────────────────────────────────────────────────────
+
+const URGENCY_COLORS: Record<string, string> = {
+    critical: '#ef5350', CRITICAL: '#ef5350',
+    urgent: '#ff9800', HIGH: '#ff9800',
+    normal: '#42a5f5', NORMAL: '#42a5f5',
+    low: '#9e9e9e', LOW: '#9e9e9e',
+};
+
+// ── Countdown ───────────────────────────────────────────────────────────────
+
+function Countdown({ timeoutSec, issuedAt, onExpire }: {
+    timeoutSec: number; issuedAt: number; onExpire: () => void;
+}): React.ReactElement {
+    const calc = () => {
+        const elapsed = (Date.now() - issuedAt) / 1000;
+        return Math.max(0, Math.ceil(timeoutSec - elapsed));
+    };
+    const [remaining, setRemaining] = React.useState(calc);
+
+    React.useEffect(() => {
+        const iv = setInterval(() => {
+            const r = calc();
+            setRemaining(r);
+            if (r <= 0) { clearInterval(iv); onExpire(); }
+        }, 500);
+        return () => clearInterval(iv);
+    }, [timeoutSec, issuedAt]);
+
+    const mins = Math.floor(remaining / 60);
+    const secs = remaining % 60;
+    const urgent = remaining <= 30;
+    return (
+        <span style={{ fontSize: 11, fontWeight: 700, color: urgent ? '#ef5350' : '#ffcc80' } as any}>
+            {'\u23F1'} {mins > 0 ? `${mins}:${String(secs).padStart(2, '0')}` : `${secs}s`}
+        </span>
+    );
+}
+
+// ── Path Planning Sub-card ──────────────────────────────────────────────────
+
+function PathPlanningSection({ directive, compact, patrolPointCount, onResponse, onSubmitPatrolPoints }: {
+    directive: HumanDirective;
+    compact?: boolean;
+    patrolPointCount?: number;
+    onResponse: (resp: HumanResponsePayload) => void;
+    onSubmitPatrolPoints?: () => void;
+}): React.ReactElement {
+    const hasPoints = (patrolPointCount ?? 0) > 0;
+    const fs = compact ? 10 : 12;
+
+    return (
+        <>
+            <div style={{
+                background: hasPoints ? '#1a2e33' : '#1a3320',
+                border: `1px solid ${hasPoints ? '#00838f' : '#2e7d32'}`,
+                borderRadius: 4, padding: compact ? '4px 6px' : '8px 10px', marginBottom: compact ? 4 : 8,
+            } as any}>
+                <div style={{ color: hasPoints ? '#4dd0e1' : '#a5d6a7', fontWeight: 600, fontSize: fs, marginBottom: 2 } as any}>
+                    {hasPoints ? `\u2726 已选择 ${patrolPointCount} 个路径点` : '\u2726 点击地图选择路径点'}
+                </div>
+                {!compact && (
+                    <div style={{ color: '#ccc', fontSize: 11 } as any}>
+                        {hasPoints ? '点击地图添加更多点，或提交路径。' : '在地图上依次点击路径点。'}
+                    </div>
+                )}
+            </div>
+            <div style={{ display: 'flex', gap: 4, justifyContent: 'flex-end' } as any}>
+                <button
+                    onClick={() => onResponse({ directive_id: directive.directive_id, decision: 'reject' })}
+                    style={{
+                        padding: compact ? '2px 8px' : '4px 12px', fontSize: fs, borderRadius: 4, cursor: 'pointer',
+                        background: '#2a2d3e', border: '1px solid #555', color: '#ccc',
+                    } as any}
+                >取消</button>
+                {onSubmitPatrolPoints && (
+                    <button
+                        onClick={onSubmitPatrolPoints}
+                        disabled={!hasPoints}
+                        style={{
+                            padding: compact ? '2px 10px' : '4px 16px', fontSize: fs, borderRadius: 4,
+                            cursor: hasPoints ? 'pointer' : 'not-allowed',
+                            background: hasPoints ? '#1565c0' : '#333', border: '1px solid #1976d2',
+                            color: hasPoints ? '#fff' : '#888', fontWeight: 600,
+                            opacity: hasPoints ? 1 : 0.5,
+                        } as any}
+                    >提交路径{hasPoints ? ` (${patrolPointCount})` : ''}</button>
+                )}
+            </div>
+        </>
+    );
+}
+
+// ── Generic Decision Sub-card ───────────────────────────────────────────────
+
+function DecisionSection({ directive, compact, onResponse }: {
+    directive: HumanDirective;
+    compact?: boolean;
+    onResponse: (resp: HumanResponsePayload) => void;
+}): React.ReactElement {
+    const [selectedOption, setSelectedOption] = React.useState<string>('');
+    const [additionalInput, setAdditionalInput] = React.useState('');
+    const [expired, setExpired] = React.useState(false);
+
+    const rawOptions = directive.decision_options ?? [];
+    const options: DecisionOption[] = rawOptions.length
+        ? rawOptions
+        : [
+            { option_id: 'approve', label: '\u2713 批准', is_default: true },
+            { option_id: 'reject', label: '\u2716 拒绝' },
+        ];
+
+    const getOptionId = (opt: DecisionOption) => opt.option_id || opt.id || '';
+    const currentOption = options.find(o => getOptionId(o) === selectedOption);
+    const fs = compact ? 10 : 12;
+
+    const handleSubmit = () => {
+        if (!selectedOption) return;
+        onResponse({
+            directive_id: directive.directive_id,
+            decision: selectedOption,
+            additional_input: additionalInput || undefined,
+        });
+    };
+
+    const handleExpire = () => {
+        setExpired(true);
+        onResponse({ directive_id: directive.directive_id, decision: 'timeout' });
+    };
+
+    if (expired) {
+        return <div style={{ color: '#ef5350', fontStyle: 'italic', fontSize: 11 } as any}>{'\u23F0'} 已超时</div>;
+    }
+
+    return (
+        <>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, marginBottom: compact ? 4 : 6 } as any}>
+                {options.map(opt => {
+                    const optId = getOptionId(opt);
+                    return (
+                        <button
+                            key={optId}
+                            onClick={() => setSelectedOption(optId)}
+                            style={{
+                                padding: compact ? '2px 8px' : '4px 10px', fontSize: fs, borderRadius: 4, cursor: 'pointer',
+                                border: selectedOption === optId ? '2px solid #42a5f5' : '1px solid #555',
+                                background: selectedOption === optId ? '#1a3a5a' : '#2a2d3e',
+                                color: '#e0e0e0',
+                            } as any}
+                            title={opt.description || opt.consequence}
+                        >{opt.label}</button>
+                    );
+                })}
+            </div>
+
+            {!compact && (currentOption?.requires_input || selectedOption === 'approve_with_conditions') && (
+                <input
+                    value={additionalInput}
+                    onChange={e => setAdditionalInput(e.target.value)}
+                    placeholder="附加条件或备注..."
+                    style={{
+                        width: '100%', padding: '4px 6px', background: '#2a2a3a',
+                        border: '1px solid #555', borderRadius: 3, color: '#e0e0e0',
+                        fontSize: 11, boxSizing: 'border-box', marginBottom: 4,
+                    } as any}
+                />
+            )}
+
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' } as any}>
+                {directive.timeout_sec && directive.issued_at ? (
+                    <Countdown timeoutSec={directive.timeout_sec} issuedAt={directive.issued_at} onExpire={handleExpire} />
+                ) : <span />}
+                <button
+                    onClick={handleSubmit}
+                    disabled={!selectedOption}
+                    style={{
+                        padding: compact ? '2px 10px' : '5px 14px', fontSize: fs, borderRadius: 4,
+                        cursor: selectedOption ? 'pointer' : 'not-allowed',
+                        background: selectedOption ? '#1565c0' : '#333', border: 'none', color: '#e0e0e0',
+                    } as any}
+                >确认</button>
+            </div>
+        </>
+    );
+}
+
+// ── BT Plan Review Section ──────────────────────────────────────────────────
+
+export interface BTAssignment {
+    entity_id: string;
+    task: string;
+    action: string;
+    executor_type: 'human' | 'machine';
+    node_id?: string;
+    params?: Record<string, any>;
+}
+
+function BTPlanReviewSection({ directive, compact, availableEntities, onResponse }: {
+    directive: HumanDirective;
+    compact?: boolean;
+    availableEntities?: string[];
+    onResponse: (resp: HumanResponsePayload) => void;
+}): React.ReactElement {
+    const briefing = directive.situation_briefing || {};
+    const assignments: BTAssignment[] = briefing.assignments || [];
+    const treeId: string = briefing.tree_id || '';
+    const [edits, setEdits] = React.useState<Record<string, string>>({});
+    const [expandedEdit, setExpandedEdit] = React.useState<string | null>(null);
+    const fs = compact ? 10 : 12;
+
+    const EXECUTOR_COLORS = { human: '#ff9800', machine: '#42a5f5' };
+    const EXECUTOR_ICONS = { human: '\uD83D\uDC64', machine: '\uD83E\uDD16' };
+
+    const handleApprove = () => {
+        const editList = Object.entries(edits).map(([nodeId, newEntity]) => ({
+            edit_type: 'reassign' as const, node_id: nodeId, new_entity: newEntity,
+        }));
+        onResponse({
+            directive_id: directive.directive_id,
+            decision: 'approve',
+            response_data: {
+                tree_id: treeId,
+                edits: editList.length > 0 ? editList : undefined,
+            },
+        });
+    };
+
+    const handleReplan = () => {
+        onResponse({ directive_id: directive.directive_id, decision: 'replan' });
+    };
+
+    const handleReject = () => {
+        onResponse({ directive_id: directive.directive_id, decision: 'reject' });
+    };
+
+    const hasEdits = Object.keys(edits).length > 0;
+
+    return (
+        <>
+            {/* Assignment list */}
+            <div style={{
+                background: '#1a1e2e', borderRadius: 4, padding: compact ? '4px 6px' : '6px 8px',
+                marginBottom: compact ? 4 : 8, maxHeight: compact ? 120 : 200, overflowY: 'auto',
+            } as any}>
+                {assignments.length === 0 ? (
+                    <div style={{ color: '#888', fontSize: fs, fontStyle: 'italic' } as any}>
+                        无实体分配信息
+                    </div>
+                ) : assignments.map((a, i) => (
+                    <div key={a.node_id || i} style={{
+                        display: 'flex', alignItems: 'center', gap: 4,
+                        padding: '3px 0', borderBottom: i < assignments.length - 1 ? '1px solid #2a2d3e' : 'none',
+                    } as any}>
+                        <span style={{ fontSize: fs } as any}>
+                            {EXECUTOR_ICONS[a.executor_type] || '\u2022'}
+                        </span>
+                        <span style={{
+                            color: EXECUTOR_COLORS[a.executor_type] || '#ccc',
+                            fontWeight: 600, fontSize: fs, minWidth: compact ? 50 : 70,
+                        } as any}>
+                            {edits[a.node_id || ''] || a.entity_id}
+                        </span>
+                        <span style={{ color: '#b0b0b0', fontSize: fs, flex: 1 } as any}>
+                            {a.task}
+                        </span>
+                        <span style={{
+                            fontSize: compact ? 9 : 10, color: '#666',
+                            background: '#252830', borderRadius: 3, padding: '1px 4px',
+                        } as any}>
+                            {a.action}
+                        </span>
+                        {/* Reassign button */}
+                        {availableEntities && availableEntities.length > 0 && a.node_id && (
+                            expandedEdit === a.node_id ? (
+                                <select
+                                    autoFocus
+                                    value={edits[a.node_id] || a.entity_id}
+                                    onChange={e => {
+                                        const val = e.target.value;
+                                        setEdits(prev => val === a.entity_id
+                                            ? ((() => { const n = { ...prev }; delete n[a.node_id!]; return n; })())
+                                            : { ...prev, [a.node_id!]: val }
+                                        );
+                                        setExpandedEdit(null);
+                                    }}
+                                    onBlur={() => setExpandedEdit(null)}
+                                    style={{
+                                        fontSize: compact ? 9 : 10, background: '#2a2d3e', color: '#e0e0e0',
+                                        border: '1px solid #555', borderRadius: 3, padding: '1px 2px',
+                                        maxWidth: 80,
+                                    } as any}
+                                >
+                                    {availableEntities.map(eid => (
+                                        <option key={eid} value={eid}>{eid}</option>
+                                    ))}
+                                </select>
+                            ) : (
+                                <button
+                                    onClick={() => setExpandedEdit(a.node_id!)}
+                                    style={{
+                                        fontSize: compact ? 8 : 9, background: 'none', border: '1px solid #444',
+                                        borderRadius: 3, color: '#888', cursor: 'pointer', padding: '1px 4px',
+                                    } as any}
+                                    title="重新分配实体"
+                                >{'\u21C4'}</button>
+                            )
+                        )}
+                    </div>
+                ))}
+            </div>
+
+            {/* Edit indicator */}
+            {hasEdits && (
+                <div style={{
+                    fontSize: compact ? 9 : 10, color: '#ffcc80', marginBottom: 4,
+                    fontStyle: 'italic',
+                } as any}>
+                    {'\u270E'} 已修改 {Object.keys(edits).length} 项分配
+                </div>
+            )}
+
+            {/* Action buttons */}
+            <div style={{ display: 'flex', gap: 4, justifyContent: 'flex-end', flexWrap: 'wrap' } as any}>
+                <button
+                    onClick={handleReject}
+                    style={{
+                        padding: compact ? '2px 8px' : '4px 12px', fontSize: fs, borderRadius: 4, cursor: 'pointer',
+                        background: '#2a2d3e', border: '1px solid #555', color: '#ccc',
+                    } as any}
+                >拒绝</button>
+                <button
+                    onClick={handleReplan}
+                    style={{
+                        padding: compact ? '2px 8px' : '4px 12px', fontSize: fs, borderRadius: 4, cursor: 'pointer',
+                        background: '#2a2d3e', border: '1px solid #7e57c2', color: '#b39ddb',
+                    } as any}
+                >重新规划</button>
+                <button
+                    onClick={handleApprove}
+                    style={{
+                        padding: compact ? '2px 10px' : '4px 16px', fontSize: fs, borderRadius: 4,
+                        cursor: 'pointer', fontWeight: 600,
+                        background: '#1565c0', border: '1px solid #1976d2', color: '#fff',
+                    } as any}
+                >{hasEdits ? '提交修改并执行' : '批准执行'}</button>
+            </div>
+        </>
+    );
+}
+
+// ── Main Component ──────────────────────────────────────────────────────────
+
+export function OperatorDirectiveCard({
+    directive, compact, patrolPointCount, queueLength, availableEntities,
+    onResponse, onSubmitPatrolPoints, onDismiss,
+}: OperatorDirectiveCardProps): React.ReactElement {
+    const urgency = directive.urgency || directive.priority || 'normal';
+    const urgencyColor = URGENCY_COLORS[urgency] || '#9e9e9e';
+    const icon = directiveIcon(directive.directive_type);
+    const label = directiveLabel(directive.directive_type);
+    const description = operatorDescription(directive);
+    const fs = compact ? 10 : 12;
+
+    return (
+        <div style={{ fontSize: fs, color: '#e0e0e0' } as any}>
+            {/* Header */}
+            <div style={{ display: 'flex', alignItems: 'center', gap: 4, marginBottom: compact ? 4 : 6 } as any}>
+                <span style={{ fontSize: compact ? 13 : 16 } as any}>{icon}</span>
+                <span style={{ fontWeight: 700, color: urgencyColor, fontSize: compact ? 11 : 13 } as any}>{label}</span>
+                {(queueLength ?? 0) > 1 && (
+                    <span style={{ fontSize: 9, color: '#ff9800', marginLeft: 2 } as any}>
+                        +{(queueLength ?? 1) - 1}
+                    </span>
+                )}
+                <span style={{ fontSize: 9, color: '#888', marginLeft: 'auto' } as any}>
+                    {directive.entity_id}
+                </span>
+                {onDismiss && (
+                    <button
+                        onClick={onDismiss}
+                        style={{
+                            background: 'none', border: 'none', color: '#888', cursor: 'pointer',
+                            fontSize: 14, padding: 0, lineHeight: 1, marginLeft: 2,
+                        } as any}
+                        title="最小化"
+                    >{'\u2715'}</button>
+                )}
+            </div>
+
+            {/* Description */}
+            <div style={{
+                background: '#1e2a3e', borderRadius: 4,
+                padding: compact ? '3px 6px' : '6px 8px', marginBottom: compact ? 4 : 8,
+                lineHeight: 1.5, fontSize: compact ? 10 : 12,
+            } as any}>
+                {description}
+            </div>
+
+            {/* Recommended action (non-compact only) */}
+            {!compact && directive.recommended_action && (
+                <div style={{ marginBottom: 6, fontSize: 11 } as any}>
+                    <span style={{ color: '#888' } as any}>建议: </span>
+                    <span style={{ color: '#a5d6a7', fontStyle: 'italic' } as any}>{directive.recommended_action}</span>
+                </div>
+            )}
+
+            {/* Constraints (non-compact only) */}
+            {!compact && (directive.constraints_reminder?.length || directive.constraints?.length) ? (
+                <div style={{ marginBottom: 6 } as any}>
+                    {(directive.constraints_reminder || directive.constraints || []).map((c, i) => (
+                        <div key={i} style={{ color: '#ffcc80', fontSize: 11 } as any}>{'\u2022'} {c}</div>
+                    ))}
+                </div>
+            ) : null}
+
+            {/* Type-specific interaction */}
+            {isBTReviewDirective(directive.directive_type) ? (
+                <BTPlanReviewSection
+                    directive={directive}
+                    compact={compact}
+                    availableEntities={availableEntities}
+                    onResponse={onResponse}
+                />
+            ) : isSpatialDirective(directive.directive_type) ? (
+                <PathPlanningSection
+                    directive={directive}
+                    compact={compact}
+                    patrolPointCount={patrolPointCount}
+                    onResponse={onResponse}
+                    onSubmitPatrolPoints={onSubmitPatrolPoints}
+                />
+            ) : (
+                <DecisionSection directive={directive} compact={compact} onResponse={onResponse} />
+            )}
+        </div>
+    );
+}

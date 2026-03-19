@@ -1,0 +1,21 @@
+syntax = "proto3";
+package zho;
+
+// =============================================
+// ZHO Protocol — 统一协议入口
+// 聚合所有子领域 proto 定义
+// =============================================
+
+import "sub/common.proto";
+import "sub/human.proto";
+import "sub/machine.proto";
+import "sub/object.proto";
+import "sub/task.proto";
+import "sub/capability.proto";
+import "sub/command.proto";
+import "sub/bt.proto";
+import "sub/fsm.proto";
+import "sub/allocation.proto";
+import "sub/build.proto";
+import "sub/runtime.proto";
+import "sub/intervention.proto";

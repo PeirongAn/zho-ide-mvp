@@ -891,3 +891,10 @@
     font-size: 10px;
     color: var(--theia-descriptionForeground);
 }
+
+/* ── Gantt Chart animations ──────────────────────────────────────────────── */
+
+@keyframes bt-dot-blink {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50%      { opacity: 0.4; transform: scale(0.7); }
+}

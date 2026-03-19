@@ -1,0 +1,88 @@
+syntax = "proto3";
+package zho;
+
+// =============================================
+// Build 领域 — 场景编译与打包
+// 设计态：IDE → Build Pipeline → 场景包输出
+// =============================================
+
+// Build 触发请求（前端 → zho-core → Build Pipeline）
+// Zenoh: zho/build/request
+message BuildRequest {
+    string build_id = 1;
+    string task_id = 2;
+    string scenario_name = 3;
+    string requester = 4;               // 触发用户 ID
+    repeated string bt_tree_ids = 5;    // 要打包的 BT 列表
+    repeated string fsm_ids = 6;        // 要打包的 FSM 列表
+    map<string, string> build_params = 7;   // 构建参数（优化级别、目标平台等）
+    int64 timestamp = 8;
+}
+
+// Build 进度上报（Build Pipeline → IDE）
+// Zenoh: zho/build/progress
+message BuildProgress {
+    string build_id = 1;
+    float progress = 2;             // 0.0 ~ 1.0
+    string current_stage = 3;       // "validating", "compiling_bt", "packing_fsm", "linking", "packaging"
+    string message = 4;
+    int32 total_stages = 5;
+    int32 current_stage_index = 6;
+    int64 elapsed_ms = 7;
+    int64 timestamp = 8;
+}
+
+// Build 产物清单条目
+message ManifestEntry {
+    string file_name = 1;
+    string file_type = 2;           // "bt_json", "fsm_yaml", "blackboard_init", "capability_snapshot"
+    string checksum = 3;            // SHA256
+    int64 size_bytes = 4;
+    string entity_id = 5;           // 若为实体专属包，填写实体 ID
+}
+
+// 场景包清单
+message ScenarioManifest {
+    string build_id = 1;
+    string scenario_name = 2;
+    string version = 3;
+    repeated ManifestEntry entries = 4;
+    map<string, string> metadata = 5;
+    int64 created_at = 6;
+}
+
+// Build 结果（Build Pipeline → IDE）
+// Zenoh: zho/build/result
+message BuildResult {
+    string build_id = 1;
+    bool success = 2;
+    string scenario_name = 3;
+    string output_path = 4;         // 产物路径（本地或远端存储）
+    ScenarioManifest manifest = 5;
+    repeated string warnings = 6;
+    string error_msg = 7;
+    int64 started_at = 8;
+    int64 completed_at = 9;
+    int64 duration_ms = 10;
+}
+
+// Deploy 请求（将已构建场景包下发到实体运行时）
+// Zenoh: zho/deploy/request
+message DeployRequest {
+    string deploy_id = 1;
+    string build_id = 2;
+    string scenario_name = 3;
+    repeated string target_entity_ids = 4;  // 空列表=广播给所有实体
+    bool auto_start = 5;                    // 下发后是否自动启动任务
+    int64 timestamp = 6;
+}
+
+// Deploy 结果（Zenoh: zho/deploy/result）
+message DeployResult {
+    string deploy_id = 1;
+    bool success = 2;
+    repeated string succeeded_entities = 3;
+    repeated string failed_entities = 4;
+    string error_msg = 5;
+    int64 timestamp = 6;
+}

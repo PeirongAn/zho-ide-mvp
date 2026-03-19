@@ -49,10 +49,30 @@ export interface VideoStreamClient {
     onVideoFrame(frame: VideoFrame): void;
     onActorDiscovered(info: ActorStreamInfo): void;
     onActorLost(actorId: string): void;
+    onDetectionResult(result: DetectionResult): void;
+}
+
+export interface DetectedObject {
+    class: string;
+    class_id: number;
+    confidence: number;
+    bbox: [number, number, number, number];
+    bbox_norm: [number, number, number, number];
+}
+
+export interface DetectionResult {
+    frame_id: number;
+    timestamp: number;
+    actor_id: string;
+    detections: DetectedObject[];
+    image_size: [number, number];
+    model: string;
+    inference_ms: number;
 }
 
 export const VideoStreamFrameEmitter = Symbol('VideoStreamFrameEmitter');
 export const VideoStreamActorEmitter = Symbol('VideoStreamActorEmitter');
+export const DetectionResultEmitter = Symbol('DetectionResultEmitter');
 
 export const VideoPanelCommands = {
     TOGGLE: {

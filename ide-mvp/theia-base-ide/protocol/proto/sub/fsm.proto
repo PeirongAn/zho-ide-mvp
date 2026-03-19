@@ -1,0 +1,73 @@
+syntax = "proto3";
+package zho;
+
+// =============================================
+// FSM 领域 — 有限状态机定义
+// 对应 hmta-service/app/schemas/fsm_schema.py
+// 用于描述任务执行过程中的状态转移逻辑
+// =============================================
+
+// FSM 状态定义
+message FSMState {
+    string state_id = 1;
+    string name = 2;
+    bool is_initial = 3;
+    bool is_terminal = 4;
+    string action = 5;              // 进入此状态时执行的动作（可选）
+    string assigned_entity_id = 6;  // 负责此状态的实体（可选）
+    map<string, string> properties = 7;
+}
+
+// FSM 转移条件
+message FSMTransition {
+    string transition_id = 1;
+    string from_state_id = 2;
+    string to_state_id = 3;
+    string trigger = 4;             // 触发事件: "success", "failure", "timeout", "human_approve"
+    string condition = 5;           // 额外条件表达式（可选）
+    map<string, string> params = 6;
+}
+
+// FSM 完整定义
+// 对应 fsm_schema.py: FSMDefinition
+message FSMDefinition {
+    string fsm_id = 1;
+    string task_id = 2;
+    string name = 3;
+    repeated FSMState states = 4;
+    repeated FSMTransition transitions = 5;
+    string initial_state_id = 6;
+    string version = 7;
+    int64 created_at = 8;
+}
+
+// FSM 运行态快照（运行时状态上报）
+message FSMRuntimeSnapshot {
+    string fsm_id = 1;
+    string task_id = 2;
+    string current_state_id = 3;
+    string previous_state_id = 4;
+    string last_trigger = 5;
+    int64 state_entered_at = 6;
+    int64 timestamp = 7;
+    map<string, string> blackboard = 8; // 运行时黑板变量（key=value 字符串）
+}
+
+// FSM 黑板初始化（对应 BT 黑板初始化，用于 FSM+BB 联合模式）
+message FSMBlackboardInit {
+    string fsm_id = 1;
+    map<string, string> string_values = 2;
+    map<string, float> float_values = 3;
+    map<string, bool> bool_values = 4;
+}
+
+// FSM 与 BT 联合定义（fsm_bb_init Agent 输出）
+// Zenoh: zho/fsm/init/result
+message FSMBBInitResult {
+    string request_id = 1;
+    bool success = 2;
+    FSMDefinition fsm_definition = 3;
+    FSMBlackboardInit blackboard_init = 4;
+    string error_msg = 5;
+    int64 timestamp = 6;
+}

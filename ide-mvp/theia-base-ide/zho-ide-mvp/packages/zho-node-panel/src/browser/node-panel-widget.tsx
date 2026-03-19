@@ -34,6 +34,20 @@ export class NodePanelWidget extends ReactWidget implements ExtractableWidget {
 
     protected focusedEntityCategory?: EntityCategory;
 
+    /** 能力筛选器：选中的能力 ID */
+    protected capabilityFilter: string | null = null;
+    /** 所有在线实体的能力 ID 列表（用于下拉框选项） */
+    protected allCapabilityIds: string[] = [];
+
+    /** 超图快照数据（entity-capability-task 关系） */
+    protected capabilityGraphData: any = null;
+    protected hypergraphExpanded: boolean = false;
+
+    /** FSM states from HMTA py_trees tick snapshots: entityId → fsmState */
+    protected fsmStates = new Map<string, string>();
+    /** Latest BT tick count for display */
+    protected lastBTTick: number = 0;
+
     @postConstruct()
     protected init(): void {
         this.id = NodePanelWidget.ID;
@@ -42,20 +56,27 @@ export class NodePanelWidget extends ReactWidget implements ExtractableWidget {
         this.title.closable = true;
         this.title.iconClass = 'codicon codicon-layout';
 
+        // ── 实体状态追踪（与任务解耦，纯人机物元数据） ────
         this.nodePanelService.onNodesChanged(nodes => {
             this.nodes = nodes;
+            this.allCapabilityIds = this.nodePanelService.getAllCapabilityIds();
             this.detectStateChanges(nodes);
             this.update();
-        });
-
-        this.nodePanelService.onPathPlanResult(result => {
-            this.handlePathPlanResult(result);
         });
 
         this.nodePanelService.onEntityEvent(event => {
             this.handleEntityEvent(event);
         });
 
+        this.nodePanelService.onPathPlanResult(result => {
+            this.handlePathPlanResult(result);
+        });
+
+        this.nodePanelService.onPendingPathPlanChanged(() => {
+            this.update();
+        });
+
+        // ── 任务无关的 UI 订阅 ────
         this.nodePanelService.onWorkflowStatus(status => {
             this.handleWorkflowStatus(status);
         });
@@ -68,8 +89,24 @@ export class NodePanelWidget extends ReactWidget implements ExtractableWidget {
             this.handleHumanAction(action);
         });
 
-        this.nodePanelService.onPendingPathPlanChanged(() => {
+        // ── 超图快照订阅 ────
+        (this.nodePanelService as any).onCapabilityGraphSnapshot?.((data: any) => {
+            this.capabilityGraphData = data;
             this.update();
+        });
+
+        // ── HMTA: track per-entity FSM state from py_trees tick snapshots ────
+        (this.nodePanelService as any).onBTTickSnapshot((snap: any) => {
+            if (!snap?.fsm_states) return;
+            let changed = false;
+            for (const [entityId, state] of Object.entries(snap.fsm_states as Record<string, string>)) {
+                if (this.fsmStates.get(entityId) !== state) {
+                    this.fsmStates.set(entityId, state);
+                    changed = true;
+                }
+            }
+            if (snap.tick !== undefined) this.lastBTTick = snap.tick;
+            if (changed) this.update();
         });
 
         this.refreshNodes();
@@ -82,32 +119,115 @@ export class NodePanelWidget extends ReactWidget implements ExtractableWidget {
 
     protected async refreshNodes(): Promise<void> {
         this.nodes = await this.nodePanelService.getAllNodes();
+        this.detectStateChanges(this.nodes);
         this.update();
+    }
+
+    private static readonly STATE_LABELS: Record<string, string> = {
+        'ELS_IDLE': '待命',
+        'IDLE': '待命',
+        'ELS_MOVING': '移动中',
+        'ELS_PATROLLING': '巡逻中',
+        'ELS_EXECUTING': '执行中',
+        'ELS_ALERT': '警戒',
+        'ELS_ERROR': '异常',
+        'ELS_CHARGING': '充电中',
+        'ELS_OFFLINE': '离线',
+        'ONLINE': '在线',
+    };
+
+    private static normalizeState(raw: string): string {
+        return raw.toUpperCase().replace(/\s+/g, '_');
+    }
+
+    private static stateLabel(raw: string): string {
+        return NodePanelWidget.STATE_LABELS[raw] || raw;
+    }
+
+    private static readonly SWIMLANE_CATEGORIES = new Set<EntityCategory>(['human', 'machine']);
+
+    /** 上次记录位置的 pose 快照 (entityId → {x,y,z}) */
+    protected previousPoses: Map<string, { x: number; y: number; z: number }> = new Map();
+    /** 位置变化最小距离阈值（UE 单位） */
+    private static readonly POSE_MOVE_THRESHOLD = 50;
+
+    private static formatPos(pose: { x: number; y: number; z: number }): string {
+        return `(${pose.x.toFixed(0)}, ${pose.y.toFixed(0)}, ${pose.z.toFixed(0)})`;
+    }
+
+    private static poseDist(a: { x: number; y: number; z: number }, b: { x: number; y: number; z: number }): number {
+        const dx = a.x - b.x;
+        const dy = a.y - b.y;
+        const dz = a.z - b.z;
+        return Math.sqrt(dx * dx + dy * dy + dz * dz);
+    }
+
+    private static hasPose(node: NodeInfo): node is NodeInfo & { pose: { x: number; y: number; z: number } } {
+        return !!node.pose && typeof node.pose.x === 'number' && !isNaN(node.pose.x);
     }
 
     protected detectStateChanges(nodes: NodeInfo[]): void {
         let hasChange = false;
         for (const node of nodes) {
             if (!node.online) continue;
-            const currentState = node.entityState || 'IDLE';
-            const prevState = this.previousStates.get(node.nodeId);
+            const category: EntityCategory = node.category || 'object';
+            if (!NodePanelWidget.SWIMLANE_CATEGORIES.has(category)) continue;
 
-            if (prevState !== undefined && prevState !== currentState) {
-                const category: EntityCategory = node.category || 'object';
-                const displayName = node.displayName || node.nodeId;
-                const entry: SwimLaneEntry = {
+            const rawState = node.entityState || 'IDLE';
+            const normalized = NodePanelWidget.normalizeState(rawState);
+            const prevState = this.previousStates.get(node.nodeId);
+            const displayName = node.displayName || node.nodeId;
+            const posStr = NodePanelWidget.hasPose(node) ? ` @ ${NodePanelWidget.formatPos(node.pose)}` : '';
+
+            if (prevState === undefined) {
+                const label = NodePanelWidget.stateLabel(rawState);
+                const entry = {
+                    id: `reg-${node.nodeId}-${Date.now()}-${this.entrySeq++}`,
+                    entityId: node.nodeId,
+                    category,
+                    timestamp: Date.now(),
+                    description: `${displayName} 上线 (${label})${posStr}`,
+                    source: 'system' as const,
+                    eventType: 'register',
+                };
+                this.entries = [...this.entries, entry];
+                hasChange = true;
+            } else if (prevState !== normalized) {
+                const fromLabel = NodePanelWidget.stateLabel(prevState);
+                const toLabel = NodePanelWidget.stateLabel(normalized);
+                const entry = {
                     id: `state-${node.nodeId}-${Date.now()}-${this.entrySeq++}`,
                     entityId: node.nodeId,
                     category,
                     timestamp: Date.now(),
-                    description: `${displayName}: ${prevState} → ${currentState}`,
-                    source: 'system',
+                    description: `${displayName}: ${fromLabel} → ${toLabel}${posStr}`,
+                    source: 'system' as const,
                     eventType: 'state_change',
                 };
                 this.entries = [...this.entries, entry];
                 hasChange = true;
             }
-            this.previousStates.set(node.nodeId, currentState);
+            this.previousStates.set(node.nodeId, normalized);
+
+            if (NodePanelWidget.hasPose(node)) {
+                const prevPose = this.previousPoses.get(node.nodeId);
+                if (!prevPose || NodePanelWidget.poseDist(prevPose, node.pose) > NodePanelWidget.POSE_MOVE_THRESHOLD) {
+                    if (prevPose) {
+                        const entry = {
+                            id: `pos-${node.nodeId}-${Date.now()}-${this.entrySeq++}`,
+                            entityId: node.nodeId,
+                            category,
+                            timestamp: Date.now(),
+                            description: `${displayName} 位置更新 ${NodePanelWidget.formatPos(node.pose)}`,
+                            source: 'system' as const,
+                            eventType: 'position',
+                        };
+                        this.entries = [...this.entries, entry];
+                        hasChange = true;
+                    }
+                    this.previousPoses.set(node.nodeId, { x: node.pose.x, y: node.pose.y, z: node.pose.z });
+                }
+            }
         }
 
         if (hasChange) {
@@ -127,16 +247,17 @@ export class NodePanelWidget extends ReactWidget implements ExtractableWidget {
             case 'waypoint_reached': {
                 const idx = event.waypointIndex ?? event.data?.index ?? '?';
                 const total = event.waypointTotal ?? event.data?.total ?? '?';
-                const coord = event.coordinate;
-                const coordStr = coord ? ` (${Number(coord.x).toFixed(0)}, ${Number(coord.y).toFixed(0)}, ${Number(coord.z).toFixed(0)})` : '';
-                description = `${displayName} 到达路径点 ${idx}/${total}${coordStr}`;
+                description = `${displayName} 到达路径点 ${idx}/${total}`;
                 break;
             }
             case 'path_complete':
-                description = `${displayName} 路径执行完成`;
+                description = `${displayName} 已完成路径`;
                 break;
             case 'stuck':
-                description = `${displayName} 卡住`;
+                description = `${displayName} 被困，需介入`;
+                break;
+            case 'action_complete':
+                description = `${displayName} 动作完成`;
                 break;
             default:
                 description = `${displayName}: ${event.eventType}`;
@@ -346,6 +467,7 @@ export class NodePanelWidget extends ReactWidget implements ExtractableWidget {
 
     protected handleFocusEntity = (entityId: string): void => {
         this.nodePanelService.focusEntity(entityId);
+        this.nodePanelService.selectEntity(entityId);
         const node = this.nodes.find(n => n.nodeId === entityId);
         this.focusedEntityCategory = node?.category;
         if (node?.category) {
@@ -373,6 +495,25 @@ export class NodePanelWidget extends ReactWidget implements ExtractableWidget {
         this.update();
     };
 
+    protected handleCapFilterChange = (capId: string | null): void => {
+        this.capabilityFilter = capId;
+        this.nodePanelService.setCapabilityFilter(capId);
+        this.update();
+    };
+
+    protected entityMatchesCapFilter(node: NodeInfo): boolean {
+        if (!this.capabilityFilter) return true;
+        if (node.structuredCapabilities) {
+            return node.structuredCapabilities.some(
+                c => (c.id || c.name) === this.capabilityFilter
+            );
+        }
+        if (node.capabilities) {
+            return node.capabilities.includes(this.capabilityFilter);
+        }
+        return false;
+    }
+
     protected render(): React.ReactNode {
         let entities: EntityMeta[];
 
@@ -385,17 +526,93 @@ export class NodePanelWidget extends ReactWidget implements ExtractableWidget {
                     category: ent.category,
                     position: ent.pose ? { x: ent.pose.x, y: ent.pose.y, z: ent.pose.z } : undefined,
                     state: ent.state,
+                    fsmState: this.fsmStates.get(ent.entityId),
                 });
             });
         } else {
             entities = this.nodes
                 .filter(n => n.online)
-                .map(nodeToEntityMeta)
+                .filter(n => this.entityMatchesCapFilter(n))
+                .map(node => {
+                    const meta = nodeToEntityMeta(node);
+                    if (!meta) return null;
+                    const fsmState = this.fsmStates.get(node.nodeId);
+                    if (fsmState) meta.fsmState = fsmState;
+                    if (node.structuredCapabilities?.length) {
+                        meta.capabilities = node.structuredCapabilities;
+                    }
+                    return meta;
+                })
                 .filter((e): e is EntityMeta => e !== null);
         }
 
+        const capOptions = this.allCapabilityIds;
+        const activeFilter = this.capabilityFilter;
+
         return (
             <div className="node-panel">
+                {/* 能力筛选器 */}
+                {capOptions.length > 0 && (
+                    <div style={{
+                        display: 'flex', alignItems: 'center', gap: 6,
+                        padding: '4px 8px', borderBottom: '1px solid var(--theia-panel-border, #444)',
+                        fontSize: 11, flexShrink: 0,
+                    } as any}>
+                        <span className="codicon codicon-filter" style={{ fontSize: 12, color: '#888' } as any} />
+                        <select
+                            value={activeFilter || ''}
+                            onChange={e => this.handleCapFilterChange(e.target.value || null)}
+                            style={{
+                                flex: 1, padding: '2px 4px', fontSize: 11,
+                                background: 'var(--theia-input-background)',
+                                color: 'var(--theia-input-foreground)',
+                                border: '1px solid var(--theia-input-border, #555)',
+                                borderRadius: 3,
+                            } as any}
+                        >
+                            <option value="">全部能力</option>
+                            {capOptions.map(cap => (
+                                <option key={cap} value={cap}>{cap}</option>
+                            ))}
+                        </select>
+                        {activeFilter && (
+                            <button
+                                onClick={() => this.handleCapFilterChange(null)}
+                                style={{
+                                    background: 'none', border: 'none', cursor: 'pointer',
+                                    color: '#888', padding: 2, fontSize: 12,
+                                } as any}
+                                title="清除筛选"
+                            >
+                                <span className="codicon codicon-close" />
+                            </button>
+                        )}
+                    </div>
+                )}
+
+                {/* 超图关系面板（折叠式） */}
+                {this.capabilityGraphData && (
+                    <div style={{ borderBottom: '1px solid var(--theia-panel-border, #444)', flexShrink: 0 } as any}>
+                        <div
+                            style={{
+                                display: 'flex', alignItems: 'center', gap: 4,
+                                padding: '4px 8px', cursor: 'pointer', fontSize: 11,
+                                color: 'var(--theia-foreground)',
+                            } as any}
+                            onClick={() => { this.hypergraphExpanded = !this.hypergraphExpanded; this.update(); }}
+                        >
+                            <span className={`codicon codicon-chevron-${this.hypergraphExpanded ? 'down' : 'right'}`}
+                                style={{ fontSize: 10 } as any} />
+                            <span className="codicon codicon-type-hierarchy" style={{ fontSize: 11 } as any} />
+                            <span>超图关系</span>
+                            <span style={{ fontSize: 9, color: '#888', marginLeft: 'auto' } as any}>
+                                {this.getHypergraphSummary()}
+                            </span>
+                        </div>
+                        {this.hypergraphExpanded && this.renderHypergraphPanel()}
+                    </div>
+                )}
+
                 <SwimLaneView
                     entities={entities}
                     entries={this.entries}
@@ -412,6 +629,119 @@ export class NodePanelWidget extends ReactWidget implements ExtractableWidget {
                     entityCategory={this.focusedEntityCategory}
                     pendingPathPlan={this.nodePanelService.pendingPathPlan}
                 />
+            </div>
+        );
+    }
+
+    protected getHypergraphSummary(): string {
+        const g = this.capabilityGraphData;
+        if (!g) return '';
+        const entities = g.entities?.length ?? g.nodes?.length ?? 0;
+        const capabilities = g.capabilities?.length ?? g.edges?.length ?? 0;
+        return `${entities} 实体 · ${capabilities} 能力`;
+    }
+
+    protected renderHypergraphPanel(): React.ReactNode {
+        const g = this.capabilityGraphData;
+        if (!g) return null;
+
+        const entityNodes: Array<{ id: string; name: string; category: string; capabilities: string[] }> = [];
+
+        if (g.entities && Array.isArray(g.entities)) {
+            for (const ent of g.entities) {
+                entityNodes.push({
+                    id: ent.id || ent.entity_id,
+                    name: ent.name || ent.display_name || ent.id,
+                    category: ent.category || ent.entity_type || 'unknown',
+                    capabilities: ent.capabilities || [],
+                });
+            }
+        } else {
+            for (const node of this.nodes) {
+                if (!node.online) continue;
+                const cat = node.category || node.nodeType;
+                if (cat === 'object') continue;
+                const caps: string[] = [];
+                if (node.structuredCapabilities) {
+                    for (const c of node.structuredCapabilities) caps.push(c.id || c.name || 'unknown');
+                } else if (node.capabilities) {
+                    caps.push(...node.capabilities);
+                }
+                if (caps.length === 0) continue;
+                entityNodes.push({
+                    id: node.nodeId,
+                    name: node.displayName || node.nodeId,
+                    category: cat || 'unknown',
+                    capabilities: caps,
+                });
+            }
+        }
+
+        const tasks: Array<{ id: string; name: string; entities: string[] }> = [];
+        if (g.tasks && Array.isArray(g.tasks)) {
+            for (const t of g.tasks) {
+                tasks.push({
+                    id: t.id || t.task_id,
+                    name: t.name || t.objective || t.id,
+                    entities: t.assigned_entities || t.entities || [],
+                });
+            }
+        }
+
+        const catIcons: Record<string, string> = {
+            human: 'codicon-person', machine: 'codicon-server', object: 'codicon-package',
+        };
+        const catColors: Record<string, string> = {
+            human: '#42a5f5', machine: '#66bb6a', object: '#ffa726',
+        };
+
+        return (
+            <div style={{ padding: '4px 8px', maxHeight: 200, overflow: 'auto', fontSize: 11 } as any}>
+                {entityNodes.map(ent => (
+                    <div key={ent.id} style={{
+                        marginBottom: 4, padding: '3px 6px', borderRadius: 3,
+                        background: '#1e1e2e', border: '1px solid #333',
+                    } as any}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 4 } as any}>
+                            <span className={`codicon ${catIcons[ent.category] || 'codicon-symbol-misc'}`}
+                                style={{ fontSize: 11, color: catColors[ent.category] || '#888' } as any} />
+                            <span style={{ fontWeight: 600, color: 'var(--theia-foreground)' } as any}>{ent.name}</span>
+                        </div>
+                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 2, marginTop: 2 } as any}>
+                            {ent.capabilities.map(cap => (
+                                <span key={cap} style={{
+                                    padding: '1px 4px', borderRadius: 2, fontSize: 9,
+                                    background: '#1a3a5a', border: '1px solid #1976d2', color: '#90caf9',
+                                } as any}>{cap}</span>
+                            ))}
+                        </div>
+                        {tasks.filter(t => t.entities.includes(ent.id)).map(t => (
+                            <div key={t.id} style={{
+                                marginTop: 2, display: 'flex', alignItems: 'center', gap: 4,
+                            } as any}>
+                                <span className="codicon codicon-tasklist" style={{ fontSize: 9, color: '#ffa726' } as any} />
+                                <span style={{ fontSize: 10, color: '#ffa726' } as any}>{t.name}</span>
+                            </div>
+                        ))}
+                    </div>
+                ))}
+
+                {tasks.filter(t => !entityNodes.some(e => t.entities.includes(e.id))).map(t => (
+                    <div key={t.id} style={{
+                        marginBottom: 4, padding: '3px 6px', borderRadius: 3,
+                        background: '#2a1e1e', border: '1px solid #443',
+                    } as any}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 4 } as any}>
+                            <span className="codicon codicon-tasklist" style={{ fontSize: 11, color: '#ffa726' } as any} />
+                            <span style={{ fontWeight: 600, color: '#ffa726' } as any}>{t.name}</span>
+                            <span style={{ fontSize: 9, color: '#888', marginLeft: 'auto' } as any}>未分配</span>
+                        </div>
+                    </div>
+                ))}
+
+                {entityNodes.length === 0 && tasks.length === 0 && (
+                    <div style={{ color: '#888', padding: '4px 0' } as any}>暂无超图数据</div>
+                )}
             </div>
         );
     }

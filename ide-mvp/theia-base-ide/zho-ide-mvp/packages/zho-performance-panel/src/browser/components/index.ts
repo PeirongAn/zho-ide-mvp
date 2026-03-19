@@ -37,3 +37,6 @@ export type { CapabilityGaugeProps, CapabilityReliabilityInfo } from './Capabili
 
 export { PlanExpectationView } from './PlanExpectationView';
 export type { PlanExpectationViewProps } from './PlanExpectationView';
+
+export { GanttChart } from './GanttChart';
+export type { GanttData, GanttTask } from './GanttChart';

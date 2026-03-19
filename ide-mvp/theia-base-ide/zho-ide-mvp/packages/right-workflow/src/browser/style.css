@@ -85,11 +85,52 @@
     color: #ef5350;
 }
 
+.wf-tabs {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    padding: 0 8px;
+    border-bottom: 1px solid var(--theia-panel-border);
+    flex-shrink: 0;
+}
+
+.wf-tab {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 6px 12px;
+    border: none;
+    background: transparent;
+    color: var(--theia-descriptionForeground, #888);
+    font-size: 12px;
+    cursor: pointer;
+    border-bottom: 2px solid transparent;
+    transition: color 0.15s, border-color 0.15s;
+}
+
+.wf-tab:hover {
+    color: var(--theia-foreground);
+}
+
+.wf-tab.active {
+    color: var(--theia-foreground);
+    border-bottom-color: var(--theia-focusBorder, #007acc);
+}
+
+.wf-tab-content {
+    flex: 1;
+    overflow: hidden;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+}
+
 .wf-body {
     flex: 1;
     overflow-y: auto;
     display: flex;
     flex-direction: column;
+    min-height: 0;
 }
 
 /* ===== Idle State ===== */

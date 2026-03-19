@@ -6,6 +6,7 @@ import { ExtractableWidget } from '@theia/core/lib/browser/widgets';
 import { MINIMAP_ID, MINIMAP_LABEL, NodeInfo, HistorySnapshot } from '../common/protocol';
 import { Minimap, PathWaypoint, EntityTrail } from './minimap';
 import { NodePanelService, GanttLaneWaypoints } from './node-panel-service';
+import { OperatorDirectiveCard, HumanDirective, HumanResponsePayload, isSpatialDirective, isBTReviewDirective } from './operator-directive-card';
 
 import './style.css';
 
@@ -34,6 +35,11 @@ export class MinimapWidget extends ReactWidget implements ExtractableWidget {
     protected patrolPoints: PathWaypoint[] = [];
     protected confirmedPatrolPoints: PathWaypoint[] = [];
     protected ganttWaypoints: GanttLaneWaypoints[] = [];
+    protected highlightEntityIds: Set<string> | null = null;
+
+    protected pendingDirectives: HumanDirective[] = [];
+    protected directiveMinimized = false;
+    protected directivePatrolCount = 0;
 
     @postConstruct()
     protected init(): void {
@@ -97,8 +103,44 @@ export class MinimapWidget extends ReactWidget implements ExtractableWidget {
             this.update();
         });
 
+        this.nodePanelService.onRequestPatrolSubmit(() => {
+            if (this.patrolPickingMode && this.patrolPoints.length > 0) {
+                this.handleFinishPatrolPicking();
+            }
+        });
+
         this.nodePanelService.onGanttWaypointsChanged(lanes => {
             this.ganttWaypoints = lanes;
+            this.update();
+        });
+
+        this.nodePanelService.onHumanDirective((directive: any) => {
+            this.pendingDirectives.push(directive as HumanDirective);
+            this.directiveMinimized = false;
+            if (this.pendingDirectives.length === 1 && isSpatialDirective(directive?.directive_type)) {
+                this.nodePanelService.startPatrolPointPicking();
+            }
+            this.update();
+        });
+
+        this.nodePanelService.onPatrolPointCountChanged((count: number) => {
+            this.directivePatrolCount = count;
+            this.update();
+        });
+
+        this.nodePanelService.onCapabilityFilterChanged(capId => {
+            if (!capId) {
+                this.highlightEntityIds = null;
+            } else {
+                const matched = new Set<string>();
+                for (const node of this.nodes) {
+                    if (!node.online) continue;
+                    const hasCap = node.structuredCapabilities?.some(c => (c.id || c.name) === capId)
+                        || node.capabilities?.includes(capId);
+                    if (hasCap) matched.add(node.nodeId);
+                }
+                this.highlightEntityIds = matched;
+            }
             this.update();
         });
 
@@ -187,10 +229,16 @@ export class MinimapWidget extends ReactWidget implements ExtractableWidget {
 
     protected handlePatrolPointPicked = (worldX: number, worldY: number): void => {
         this.patrolPoints.push({ x: worldX, y: worldY, z: 0 });
+        this.nodePanelService.notifyPatrolPointCountChanged(this.patrolPoints.length);
         this.update();
     };
 
     protected handleFinishPatrolPicking = (): void => {
+        const active = this.pendingDirectives[0];
+        if (active && isSpatialDirective(active.directive_type) && this.patrolPoints.length > 0) {
+            this.handleDirectiveSubmitPatrol();
+            return;
+        }
         this.nodePanelService.finishPatrolPointPicking(this.patrolPoints);
         this.confirmedPatrolPoints = [...this.patrolPoints];
         this.patrolPickingMode = false;
@@ -208,6 +256,119 @@ export class MinimapWidget extends ReactWidget implements ExtractableWidget {
 
     protected handleUndoPatrolPoint = (): void => {
         this.patrolPoints.pop();
+        this.nodePanelService.notifyPatrolPointCountChanged(this.patrolPoints.length);
+        this.update();
+    };
+
+    protected handleDirectiveResponse = (response: HumanResponsePayload): void => {
+        console.log(`[MinimapWidget] directive response: id=${response.directive_id} decision=${response.decision} waypoints=${response.waypoints?.length ?? 0}`);
+
+        const directive = this.pendingDirectives.find(d => d.directive_id === response.directive_id)
+            ?? this.pendingDirectives[0];
+
+        if (directive && isBTReviewDirective(directive.directive_type)) {
+            this._routeBTReviewResponse(response, directive);
+        } else {
+            this.nodePanelService.sendMessage({ type: 'human_response', data: response });
+        }
+
+        const idx = this.pendingDirectives.findIndex(d => d.directive_id === response.directive_id);
+        if (idx >= 0) {
+            this.pendingDirectives.splice(idx, 1);
+        } else {
+            this.pendingDirectives.shift();
+        }
+        this.directivePatrolCount = 0;
+
+        const next = this.pendingDirectives[0];
+        if (next && isSpatialDirective(next.directive_type)) {
+            this.nodePanelService.startPatrolPointPicking();
+        }
+        this.update();
+    };
+
+    protected _routeBTReviewResponse(response: HumanResponsePayload, directive: HumanDirective): void {
+        const briefing = directive.situation_briefing || {};
+        const tree = this.nodePanelService.pendingReviewTree;
+
+        if (tree && !tree.rootId && tree.root_id) { tree.rootId = tree.root_id; }
+        if (tree && !tree.id && tree.tree_id) { tree.id = tree.tree_id; }
+
+        const treeId: string = briefing.tree_id || tree?.id || tree?.tree_id || '';
+        const edits: any[] = response.response_data?.edits || [];
+
+        if (edits.length > 0 && tree?.nodes) {
+            for (const edit of edits) {
+                if (edit.edit_type === 'reassign' && edit.node_id && edit.new_entity) {
+                    const node = tree.nodes[edit.node_id];
+                    if (node) {
+                        node.executorId = edit.new_entity;
+                        node.executor_id = edit.new_entity;
+                    }
+                }
+            }
+        }
+
+        switch (response.decision) {
+            case 'approve': {
+                const approvedTree = tree
+                    ? { ...tree, status: 'approved', updatedAt: new Date().toISOString() }
+                    : undefined;
+                this.nodePanelService.sendMessage({
+                    type: 'bt_approve',
+                    data: { treeId, tree: approvedTree },
+                });
+                console.log(`[MinimapWidget] BT plan approved via directive card: ${treeId} (${edits.length} edits)`);
+                break;
+            }
+            case 'replan':
+                this.nodePanelService.sendMessage({
+                    type: 'bt_replan',
+                    data: { treeId, currentTree: tree },
+                });
+                console.log(`[MinimapWidget] BT plan replan requested via directive card: ${treeId}`);
+                break;
+            case 'reject':
+                console.log(`[MinimapWidget] BT plan rejected via directive card: ${treeId}`);
+                break;
+            default:
+                this.nodePanelService.sendMessage({ type: 'human_response', data: response });
+        }
+    }
+
+    protected handleDirectiveSubmitPatrol = (): void => {
+        const active = this.pendingDirectives[0];
+        if (!active) {
+            console.warn('[MinimapWidget] submitPatrol: no active directive');
+            return;
+        }
+        if (this.patrolPoints.length === 0) {
+            console.warn('[MinimapWidget] submitPatrol: no patrol points collected');
+            return;
+        }
+
+        const waypoints = [...this.patrolPoints];
+        console.log(`[MinimapWidget] submitPatrol: ${waypoints.length} points for directive ${active.directive_id}`);
+
+        this.confirmedPatrolPoints = waypoints;
+        this.patrolPickingMode = false;
+        this.patrolPoints = [];
+        this.nodePanelService.cancelPatrolPointPicking();
+
+        this.handleDirectiveResponse({
+            directive_id: active.directive_id,
+            decision: 'submit_waypoints',
+            waypoints,
+        });
+    };
+
+    protected handleDirectiveDismiss = (): void => {
+        this.directiveMinimized = true;
+        this.update();
+    };
+
+    protected handleDirectiveRestore = (): void => {
+        this.directiveMinimized = false;
         this.update();
     };
 
@@ -226,9 +387,33 @@ export class MinimapWidget extends ReactWidget implements ExtractableWidget {
         const isRewinding = this.rewindTimestamp != null;
         const displayNodes = isRewinding ? this.rewindNodes : this.nodes;
         const plannable = this.nodes.filter(n => n.online && n.pose);
+        const activeDirective = this.pendingDirectives[0] ?? null;
 
         return (
             <div className="minimap-widget">
+                {/* Floating operator directive overlay */}
+                {activeDirective && !this.directiveMinimized && (
+                    <div className="minimap-directive-overlay">
+                        <OperatorDirectiveCard
+                            directive={activeDirective}
+                            compact={true}
+                            patrolPointCount={this.directivePatrolCount}
+                            queueLength={this.pendingDirectives.length}
+                            availableEntities={isBTReviewDirective(activeDirective.directive_type)
+                                ? plannable.map(n => n.nodeId)
+                                : undefined}
+                            onResponse={this.handleDirectiveResponse}
+                            onSubmitPatrolPoints={isSpatialDirective(activeDirective.directive_type) ? this.handleDirectiveSubmitPatrol : undefined}
+                            onDismiss={this.handleDirectiveDismiss}
+                        />
+                    </div>
+                )}
+                {activeDirective && this.directiveMinimized && (
+                    <div className="minimap-directive-minimized" onClick={this.handleDirectiveRestore}>
+                        <span>{'\u26A0'}</span>
+                        <span>待处理指令 ({this.pendingDirectives.length})</span>
+                    </div>
+                )}
                 {isRewinding && (
                     <div className="minimap-rewind-bar">
                         <span className="codicon codicon-history" />
@@ -247,6 +432,7 @@ export class MinimapWidget extends ReactWidget implements ExtractableWidget {
                     patrolPickingMode={this.patrolPickingMode}
                     patrolPoints={this.patrolPickingMode ? this.patrolPoints : this.confirmedPatrolPoints}
                     ganttWaypoints={this.ganttWaypoints}
+                    highlightEntityIds={this.highlightEntityIds}
                     onFocusEntity={this.handleMinimapFocus}
                     onDestinationPicked={isRewinding ? undefined : this.handleDestinationPicked}
                     onPatrolPointPicked={this.patrolPickingMode ? this.handlePatrolPointPicked : undefined}

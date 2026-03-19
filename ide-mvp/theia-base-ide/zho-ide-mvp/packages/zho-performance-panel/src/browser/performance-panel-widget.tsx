@@ -9,6 +9,8 @@ import { DashboardLayout, ComponentData } from './components/DashboardLayout';
 import { FeedbackCard } from './components/FeedbackCard';
 import { CapabilityGauge } from './components/CapabilityGauge';
 import { PlanExpectationView } from './components/PlanExpectationView';
+import { GanttChart } from './components/GanttChart';
+import type { GanttData } from './components/GanttChart';
 import type { CapabilityReliabilityInfo } from './components/CapabilityGauge';
 import { NodePanelService } from 'zho-node-panel/lib/browser/node-panel-service';
 import type { TaskContext, TaskContextEvent, AutoFeedbackMetrics, DashboardConfig as TaskDashboardConfig } from 'zho-core/lib/common/task-context';
@@ -126,6 +128,16 @@ export class PerformancePanelWidget extends ReactWidget implements ExtractableWi
     protected recentFeedbackSummary: Array<{ taskContextId: string; entityId: string; outcome: string; timestamp: number }> = [];
     protected planExpectation?: PlanExpectation;
 
+    // ── Gantt profiler state (Zenoh: zho/bt/profiler/gantt) ─────────────
+    protected ganttData: GanttData | null = null;
+
+    // ── Runtime monitoring state ──────────────────────────────────────────
+    protected runtimeConnected: boolean = false;
+    protected entityLiveness: Map<string, { alive: boolean; lastSeen: number }> = new Map();
+    protected reallocationEvents: Array<{ timestamp: number; task: string; from: string; to: string; reason: string }> = [];
+    protected ideCallbackCount: number = 0;
+    protected runtimeAlerts: Array<{ timestamp: number; severity: string; message: string }> = [];
+
     @postConstruct()
     protected init(): void {
         this.id = PerformancePanelWidget.ID;
@@ -160,6 +172,26 @@ export class PerformancePanelWidget extends ReactWidget implements ExtractableWi
         if (this.nodePanelService.onPlanExpectation) {
             this.disposables.push(
                 this.nodePanelService.onPlanExpectation(data => this.handlePlanExpectation(data)),
+            );
+        }
+
+        if ((this.nodePanelService as any).onProfilerGantt) {
+            this.disposables.push(
+                (this.nodePanelService as any).onProfilerGantt((data: any) => {
+                    this.ganttData = data as GanttData;
+                    this.update();
+                }),
+            );
+        }
+
+        if ((this.nodePanelService as any).onRuntimeStatus) {
+            this.disposables.push(
+                (this.nodePanelService as any).onRuntimeStatus((data: any) => this.handleRuntimeStatus(data)),
+            );
+        }
+        if ((this.nodePanelService as any).onRuntimeAlert) {
+            this.disposables.push(
+                (this.nodePanelService as any).onRuntimeAlert((data: any) => this.handleRuntimeAlert(data)),
             );
         }
 
@@ -510,6 +542,54 @@ export class PerformancePanelWidget extends ReactWidget implements ExtractableWi
         this.update();
     }
 
+    protected handleRuntimeStatus(data: any): void {
+        this.runtimeConnected = true;
+        if (data.entities && typeof data.entities === 'object') {
+            for (const [id, info] of Object.entries(data.entities as Record<string, any>)) {
+                this.entityLiveness.set(id, { alive: info.alive ?? true, lastSeen: info.last_seen ?? Date.now() });
+            }
+        }
+        if (data.reallocation_events && Array.isArray(data.reallocation_events)) {
+            this.reallocationEvents = data.reallocation_events.slice(-50);
+        }
+        if (data.ide_callback_count !== undefined) {
+            this.ideCallbackCount = data.ide_callback_count;
+        }
+        this.update();
+    }
+
+    protected handleRuntimeAlert(data: any): void {
+        this.runtimeConnected = true;
+        this.runtimeAlerts.push({
+            timestamp: data.timestamp || Date.now(),
+            severity: data.severity || 'info',
+            message: data.message || JSON.stringify(data),
+        });
+        if (this.runtimeAlerts.length > 100) this.runtimeAlerts.shift();
+
+        if (data.alert_type === 'entity_offline' && data.entity_id) {
+            const existing = this.entityLiveness.get(data.entity_id);
+            if (existing) existing.alive = false;
+            else this.entityLiveness.set(data.entity_id, { alive: false, lastSeen: Date.now() });
+        }
+        if (data.alert_type === 'entity_online' && data.entity_id) {
+            this.entityLiveness.set(data.entity_id, { alive: true, lastSeen: Date.now() });
+        }
+        if (data.alert_type === 'reallocation') {
+            this.reallocationEvents.push({
+                timestamp: data.timestamp || Date.now(),
+                task: data.task || '?',
+                from: data.from_entity || '?',
+                to: data.to_entity || '?',
+                reason: data.reason || '?',
+            });
+        }
+        if (data.alert_type === 'ide_callback') {
+            this.ideCallbackCount++;
+        }
+        this.update();
+    }
+
     protected toDashboardConfig(taskDashConfig: TaskDashboardConfig): DashboardConfig {
         const layoutMap: Record<string, string> = {
             'grid-2x2': 'grid-2x2',
@@ -566,6 +646,14 @@ export class PerformancePanelWidget extends ReactWidget implements ExtractableWi
                         onDismiss={() => this.handleFeedbackDismiss()}
                     />
                 )}
+                {this.ganttData && (
+                    <div style={{ borderTop: '1px solid #333', marginTop: 8, paddingTop: 8 } as any}>
+                        <div style={{ fontSize: 12, fontWeight: 700, marginBottom: 6, color: 'var(--theia-foreground)' } as any}>
+                            任务执行甘特图
+                        </div>
+                        <GanttChart data={this.ganttData} />
+                    </div>
+                )}
                 {gaugeEntries.map(entry => (
                     <CapabilityGauge
                         key={entry.entityId}
@@ -574,6 +662,7 @@ export class PerformancePanelWidget extends ReactWidget implements ExtractableWi
                     />
                 ))}
                 {this.recentFeedbackSummary.length > 0 && this.renderFeedbackHistory()}
+                {this.runtimeConnected && this.renderRuntimeDashboard()}
             </div>
         );
     }
@@ -637,6 +726,77 @@ export class PerformancePanelWidget extends ReactWidget implements ExtractableWi
             }
         }
         return entries;
+    }
+
+    protected renderRuntimeDashboard(): React.ReactNode {
+        const aliveCount = Array.from(this.entityLiveness.values()).filter(v => v.alive).length;
+        const deadCount = Array.from(this.entityLiveness.values()).filter(v => !v.alive).length;
+
+        return (
+            <div className="perf-runtime-dashboard" style={{ borderTop: '1px solid #333', marginTop: 8, paddingTop: 8 } as any}>
+                <div style={{ fontSize: 12, fontWeight: 700, marginBottom: 6, color: 'var(--theia-foreground)' } as any}>
+                    Runtime 监控
+                </div>
+
+                {/* Entity liveness heatmap */}
+                <div style={{ marginBottom: 8 } as any}>
+                    <div style={{ fontSize: 11, color: '#aaa', marginBottom: 4 } as any}>
+                        实体存活: {aliveCount} 在线 / {deadCount} 离线
+                    </div>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 3 } as any}>
+                        {Array.from(this.entityLiveness.entries()).map(([id, info]) => (
+                            <span key={id} style={{
+                                display: 'inline-block', padding: '2px 6px', borderRadius: 3,
+                                fontSize: 9, fontWeight: 600,
+                                background: info.alive ? '#1b5e20' : '#b71c1c',
+                                color: info.alive ? '#81c784' : '#ef9a9a',
+                            } as any} title={`${id}: ${info.alive ? 'online' : 'offline'}`}>
+                                {id.length > 12 ? id.slice(0, 12) + '…' : id}
+                            </span>
+                        ))}
+                    </div>
+                </div>
+
+                {/* Reallocation timeline */}
+                {this.reallocationEvents.length > 0 && (
+                    <div style={{ marginBottom: 8 } as any}>
+                        <div style={{ fontSize: 11, color: '#aaa', marginBottom: 4 } as any}>
+                            重分配事件 ({this.reallocationEvents.length})
+                        </div>
+                        <div style={{ maxHeight: 120, overflowY: 'auto', fontSize: 10 } as any}>
+                            {this.reallocationEvents.slice(-10).reverse().map((evt, i) => (
+                                <div key={i} style={{ padding: '2px 0', borderBottom: '1px solid #222' } as any}>
+                                    <span style={{ color: '#888' } as any}>
+                                        {new Date(evt.timestamp).toLocaleTimeString()}
+                                    </span>
+                                    {' '}
+                                    <span style={{ color: '#ffb74d' } as any}>
+                                        {evt.task}: {evt.from} → {evt.to}
+                                    </span>
+                                    <span style={{ color: '#666', marginLeft: 4 } as any}>({evt.reason})</span>
+                                </div>
+                            ))}
+                        </div>
+                    </div>
+                )}
+
+                {/* IDE callback stats */}
+                <div style={{ display: 'flex', gap: 12, fontSize: 11 } as any}>
+                    <div>
+                        <span style={{ color: '#aaa' } as any}>IDE 回调: </span>
+                        <span style={{ color: this.ideCallbackCount > 0 ? '#ff9800' : '#4caf50', fontWeight: 600 } as any}>
+                            {this.ideCallbackCount}
+                        </span>
+                    </div>
+                    <div>
+                        <span style={{ color: '#aaa' } as any}>告警数: </span>
+                        <span style={{ color: this.runtimeAlerts.length > 10 ? '#ef5350' : '#aaa', fontWeight: 600 } as any}>
+                            {this.runtimeAlerts.length}
+                        </span>
+                    </div>
+                </div>
+            </div>
+        );
     }
 
     protected renderFeedbackHistory(): React.ReactNode {

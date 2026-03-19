@@ -1,0 +1,111 @@
+syntax = "proto3";
+package zho;
+
+// =============================================
+// 干预领域 — 人工介入与 BT 编辑
+// 运行态：pause/resume/takeover 介入，BT reassign/add/remove 编辑
+// =============================================
+
+// 人工介入类型
+enum InterventionType {
+    INTERVENTION_PAUSE = 0;         // 暂停当前任务执行
+    INTERVENTION_RESUME = 1;        // 恢复暂停的任务
+    INTERVENTION_TAKEOVER = 2;      // 人工接管某实体的控制权
+    INTERVENTION_RELEASE = 3;       // 释放接管，交还自主控制
+    INTERVENTION_ABORT = 4;         // 终止整个任务
+}
+
+// 人工介入请求（IDE → Runtime）
+// Zenoh: zho/human/intervention/request
+message InterventionRequest {
+    string intervention_id = 1;
+    InterventionType intervention_type = 2;
+    string task_id = 3;
+    string entity_id = 4;           // 若类型为 TAKEOVER/RELEASE，需指定实体
+    string operator_id = 5;
+    string reason = 6;
+    map<string, string> params = 7; // 额外参数（接管后的控制模式等）
+    int64 timestamp = 8;
+}
+
+// 人工介入确认（Runtime → IDE）
+// Zenoh: zho/human/intervention/ack
+message InterventionAck {
+    string intervention_id = 1;
+    bool success = 2;
+    string message = 3;
+    string task_id = 4;
+    string entity_id = 5;
+    int64 timestamp = 6;
+}
+
+// BT 编辑操作类型
+enum BTEditAction {
+    BT_EDIT_REASSIGN = 0;       // 重新分配节点执行实体
+    BT_EDIT_ADD_NODE = 1;       // 添加 BT 节点
+    BT_EDIT_REMOVE_NODE = 2;    // 删除 BT 节点
+    BT_EDIT_MODIFY_PARAMS = 3;  // 修改节点参数
+    BT_EDIT_SWAP_NODES = 4;     // 交换两个节点的顺序
+}
+
+// BT 节点重分配参数
+message BTReassignParams {
+    string node_id = 1;
+    string new_entity_id = 2;
+    string reason = 3;              // 重分配原因
+}
+
+// BT 添加节点参数
+message BTAddNodeParams {
+    string parent_node_id = 1;
+    int32 insert_index = 2;         // 插入位置（-1 表示追加到末尾）
+    string node_type = 3;           // BTNodeType 的字符串表示
+    string node_name = 4;
+    string action = 5;
+    map<string, string> params = 6;
+    string capability_id = 7;
+}
+
+// BT 编辑请求（IDE → Runtime/BT Builder）
+// Zenoh: zho/bt/edit/request
+message BTEditRequest {
+    string edit_id = 1;
+    string tree_id = 2;
+    string task_id = 3;
+    BTEditAction action = 4;
+    string operator_id = 5;
+    string target_node_id = 6;      // 操作目标节点（reassign/remove/modify 必填）
+
+    // 按 action 类型填充相应字段
+    BTReassignParams reassign_params = 7;
+    BTAddNodeParams add_node_params = 8;
+    map<string, string> modify_params = 9;  // MODIFY_PARAMS 时填写修改的参数
+
+    int64 timestamp = 10;
+}
+
+// BT 编辑确认（Runtime → IDE）
+// Zenoh: zho/bt/edit/ack
+message BTEditAck {
+    string edit_id = 1;
+    bool success = 2;
+    string message = 3;
+    string tree_id = 4;
+    // 若编辑后 BT 发生结构变化，附带新的 BT JSON（序列化）
+    string updated_tree_json = 5;
+    int64 timestamp = 6;
+}
+
+// 人工介入日志条目（用于审计和回放）
+message InterventionLogEntry {
+    string log_id = 1;
+    string task_id = 2;
+    string operator_id = 3;
+    oneof event {
+        InterventionRequest intervention = 4;
+        BTEditRequest bt_edit = 5;
+    }
+    bool outcome_success = 6;
+    string outcome_message = 7;
+    int64 timestamp = 8;
+}

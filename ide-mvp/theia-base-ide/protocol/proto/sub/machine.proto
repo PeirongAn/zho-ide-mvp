@@ -1,0 +1,160 @@
+syntax = "proto3";
+package zho;
+
+import "sub/common.proto";
+import "sub/capability.proto";
+
+// =============================================
+// 机的描述 — 机器人 / 无人机 / 无人车
+// 涵盖：能力画像、物理约束、状态上报、控制指令、执行反馈
+// =============================================
+
+// 实体能力定义（简版，完整结构见 capability.proto）
+message EntityCapabilityDef {
+    string id = 1;
+    string type = 2;       // sensor, actuator, locomotion, compute
+    string name = 3;
+    map<string, string> params = 4;
+}
+
+// 物理约束（运动学、载荷、续航）
+message EntityConstraints {
+    float max_speed = 1;     // m/s
+    float max_payload = 2;   // kg
+    float max_range = 3;     // meters（基于电量动态计算）
+    float max_climb = 4;     // meters
+}
+
+// 速度向量
+message EntityVelocityVec {
+    float linear_x = 1;
+    float linear_y = 2;
+    float angular_z = 3;
+}
+
+// 机器实体能力画像（完整描述一台机器的身份和能力）
+message MachineProfile {
+    string entity_id = 1;
+    string display_name = 2;
+
+    enum MachineType {
+        MT_ROBOT = 0;      // 地面机器人 (UGV)
+        MT_UAV = 1;        // 无人机
+        MT_VEHICLE = 2;    // 无人车辆
+        MT_MECH = 3;       // 仿生机甲
+        MT_OTHER = 4;
+    }
+    MachineType machine_type = 3;
+
+    repeated EntityCapabilityDef capabilities = 4;
+    // 扩展：超图能力建模所需结构化能力（含 mode/proficiency）
+    repeated StructuredCapability structured_capabilities = 5;
+    EntityConstraints constraints = 6;
+    map<string, string> properties = 7;
+}
+
+// =============================================
+// 状态上报 (UE5 / 实体 → Core → 前端)
+// =============================================
+
+// Zenoh: zho/entity/registry — 机器实体注册
+message MachineRegistration {
+    string entity_id = 1;
+    string display_name = 2;
+    MachineProfile.MachineType machine_type = 3;
+    repeated string capabilities = 4;
+    repeated EntityCapabilityDef structured_capabilities = 5;
+    enum RegistrationAction {
+        REG_REGISTER = 0;
+        REG_UNREGISTER = 1;
+    }
+    RegistrationAction action = 6;
+    map<string, string> metadata = 7;
+}
+
+// Zenoh: zho/entity/{id}/state — 机器实体状态（高频上报）
+message MachineStateUpdate {
+    string entity_id = 1;
+    GeoPoint pose = 2;
+    float yaw = 3;
+    EntityLifecycleState state = 4;
+    EntityVelocityVec velocity = 5;
+    float battery = 6;              // 0.0 ~ 1.0
+    EntityConstraints constraints = 7;
+    map<string, string> sensor_status = 8;  // "lidar" -> "OK"
+    int64 timestamp = 9;
+    string name = 10;               // 逻辑名称，跨 UE5 重启保持不变，用于驱逐旧实例
+}
+
+// Zenoh: zho/entity/{id}/event — 机器实体事件
+message MachineEvent {
+    string entity_id = 1;
+    string event_type = 2;          // "collision", "waypoint_reached", "path_complete", "battery_low"
+    map<string, string> data = 3;
+    int64 timestamp = 4;
+}
+
+// =============================================
+// 控制指令 (Core → UE5 / 实体)
+// =============================================
+
+// Zenoh: zho/entity/{id}/control/teleport — 传送命令
+message TeleportCommand {
+    string entity_id = 1;
+    GeoPoint pose = 2;
+    float yaw = 3;
+    int64 timestamp = 4;
+}
+
+// Zenoh: zho/entity/{id}/control/path — 路径下发
+message PathCommand {
+    string entity_id = 1;
+    repeated GeoPoint waypoints = 2;
+    int32 mode = 3;                // 0=follow, 1=patrol
+    float speed = 4;               // m/s
+    float tolerance = 5;           // 到达判定半径 (cm)
+    bool replace = 6;              // 是否替换当前路径
+    int64 timestamp = 7;
+}
+
+// 执行动作信号 (Executor → 机器)
+message ActionSignal {
+    string plan_id = 1;
+    int32 step_seq = 2;
+    string target_entity = 3;
+    string action_type = 4;       // "MOVE", "SCAN", "WAIT", "PICK"
+    map<string, string> params = 5;
+    int64 timestamp = 6;
+}
+
+// =============================================
+// 执行反馈 (机器 → Executor)
+// =============================================
+
+message FeedbackReport {
+    string plan_id = 1;
+    int32 step_seq = 2;
+    string entity_id = 3;
+    GeoPoint actual_pose = 4;
+    GeoPoint expected_pose = 5;
+    float deviation = 6;            // 偏差距离 (米)
+    int64 time_deviation = 7;       // 时间偏差 (ms)
+
+    enum FeedbackStatus {
+        ON_TRACK = 0;
+        MINOR_DEVIATION = 1;
+        MAJOR_DEVIATION = 2;
+        ANOMALY = 3;
+    }
+    FeedbackStatus status = 8;
+    int64 timestamp = 9;
+}
+
+// 重规划请求 (Executor → Planner)
+message ReplanRequest {
+    string plan_id = 1;
+    string reason = 2;
+    int32 failed_step_seq = 3;
+    FeedbackReport trigger_feedback = 4;
+    int64 timestamp = 5;
+}

@@ -139,7 +139,14 @@
     "zho-performance-panel": "0.1.0",
     "right-workflow": "0.1.0",
     "zho-zenoh-debugger": "0.1.0",
-    "zho-video-panel": "0.1.0"
+    "zho-video-panel": "0.1.0",
+    "node-pty": "*",
+    "native-keymap": "*",
+    "find-git-repositories": "*",
+    "drivelist": "*",
+    "keytar": "*",
+    "ssh2": "*",
+    "cpu-features": "*"
   },
   "devDependencies": {
     "@theia/cli": "1.67.0",
@@ -171,6 +178,7 @@
     "clean:dist": "rimraf dist",
     "build": "yarn -s rebuild && theia build --app-target=\"electron\" --mode development",
     "build:prod": "yarn -s rebuild && theia build --app-target=\"electron\"",
+    "build:quick": "theia build --app-target=\"electron\" --mode development",
     "rebuild": "theia rebuild:electron --cacheRoot ../..",
     "watch": "concurrently -n compile,build \"theiaext watch --preserveWatchOutput\" \"theia build --watch --mode development\"",
     "start": "chcp 65001 >nul 2>&1 & electron scripts/theia-electron-main.js --plugins=local-dir:../../plugins",

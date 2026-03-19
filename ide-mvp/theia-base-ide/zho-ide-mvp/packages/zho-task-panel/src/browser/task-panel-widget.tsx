@@ -143,6 +143,46 @@ export class TaskPanelWidget extends ReactWidget implements PlanServiceClient, E
     protected ganttContextCollapsed: boolean = false;
     protected ganttContextOverrides: any = null;
 
+    // 实体内联编辑状态
+    protected editingEntityId: string | null = null;
+    protected editingEntityType: 'machine' | 'human' | null = null;
+    protected editingEntityData: any = null;
+
+    // HMTA LangGraph 多 Agent 生成进度
+    protected generationSteps: Array<{
+        id: string;
+        name: string;
+        status: 'idle' | 'active' | 'done' | 'error';
+        durationMs?: number;
+        startedAt?: number;
+        message?: string;
+    }> = [
+        { id: 'task_planner', name: '任务分解 (Task Planner)', status: 'idle' },
+        { id: 'allocator',    name: '量化分配 (Allocator)',     status: 'idle' },
+        { id: 'bt_builder',   name: '行为树构建 (BT Builder)',  status: 'idle' },
+        { id: 'validator',    name: '约束校验 (Validator)',      status: 'idle' },
+        { id: 'fsm_bb_init',  name: '状态初始化 (FSM/BB Init)', status: 'idle' },
+        { id: 'bt_loaded',    name: '行为树加载 (BT Loaded)',    status: 'idle' },
+    ];
+
+    // Allocator 分配结果
+    protected allocationTrace: Array<{
+        subtask_id: string;
+        candidates: string[];
+        scores: Array<{ entity_id: string; total: number; breakdown: Record<string, number> }>;
+        assigned: string[];
+    }> = [];
+    protected allocationExpanded: boolean = false;
+
+    // Build 状态
+    protected buildState: 'idle' | 'building' | 'done' | 'error' = 'idle';
+    protected buildProgress: number = 0;
+    protected buildProgressMessage: string = '';
+    protected buildResult: { scenario_name?: string; version?: string; output_dir?: string; error?: string } | null = null;
+    protected generationIteration: number = 0;
+    protected generationMaxIterations: number = 3;
+    protected generationProgressExpanded: boolean = false;
+
     // 路径规划待确认
     protected pendingPathPlan: {
         entityId: string;
@@ -383,6 +423,53 @@ export class TaskPanelWidget extends ReactWidget implements PlanServiceClient, E
         this.isProcessing = false;
         this.addSystemMessage('[行为树] 已取消规划');
         this.resetMetaSteps();
+        this.update();
+    };
+
+    // 机器/人员内联编辑
+    protected handleStartEditEntity = (id: string, type: 'machine' | 'human'): void => {
+        const list = type === 'machine'
+            ? (this.ganttContextResult?.context?.executors?.machines ?? [])
+            : (this.ganttContextResult?.context?.executors?.humans ?? []);
+        const entity = list.find((e: any) => e.entityId === id || e.entity_id === id);
+        if (!entity) return;
+        this.editingEntityId = id;
+        this.editingEntityType = type;
+        this.editingEntityData = JSON.parse(JSON.stringify(entity)); // deep copy
+        this.update();
+    };
+
+    protected handleSaveEditEntity = (): void => {
+        if (!this.editingEntityId || !this.editingEntityType || !this.editingEntityData) return;
+        const ctx = this.ganttContextResult?.context;
+        if (!ctx) return;
+        const list: any[] = this.editingEntityType === 'machine'
+            ? ctx.executors.machines
+            : ctx.executors.humans;
+        const idx = list.findIndex(
+            (e: any) => (e.entityId ?? e.entity_id) === this.editingEntityId
+        );
+        if (idx !== -1) {
+            list[idx] = this.editingEntityData;
+        }
+        // 同步到 overrides
+        this.ganttContextOverrides = {
+            ...this.ganttContextOverrides,
+            executors: {
+                machines: ctx.executors.machines,
+                humans: ctx.executors.humans,
+            },
+        };
+        this.editingEntityId = null;
+        this.editingEntityType = null;
+        this.editingEntityData = null;
+        this.update();
+    };
+
+    protected handleCancelEditEntity = (): void => {
+        this.editingEntityId = null;
+        this.editingEntityType = null;
+        this.editingEntityData = null;
         this.update();
     };
 
@@ -801,6 +888,15 @@ export class TaskPanelWidget extends ReactWidget implements PlanServiceClient, E
             );
         }
 
+        // 实体上下线时刷新工作流实体选择器
+        if (this.nodePanelService.onNodesChanged) {
+            this.taskMonitorDisposables.push(
+                this.nodePanelService.onNodesChanged(() => {
+                    this.update();
+                })
+            );
+        }
+
         this.availableWorkflows = this.nodePanelService.getWorkflowCatalog();
         this.nodePanelService.requestWorkflows();
 
@@ -931,6 +1027,73 @@ export class TaskPanelWidget extends ReactWidget implements PlanServiceClient, E
                 this.logToOutput(`[行为树] 方案激活: ${data.planId}`);
             })
         );
+
+        // HMTA LangGraph 多 Agent 生成进度
+        this.taskMonitorDisposables.push(
+            (this.nodePanelService as any).onGenerationProgress((data: any) => {
+                if (!data) return;
+                const { node, step: stepField, status, iteration, max_iterations, duration_ms, message } = data;
+                const stepId = node || stepField;
+                if (iteration !== undefined) this.generationIteration = iteration;
+                if (max_iterations !== undefined) this.generationMaxIterations = max_iterations;
+
+                // HMTA Service 超时或整体错误（stepId = 'pipeline'）
+                if (status === 'error' && (!stepId || stepId === 'pipeline')) {
+                    this.ganttPlanningState = 'idle';
+                    this.addSystemMessage(`[HMTA] ${message || 'HMTA Service 无响应，请检查服务是否已启动。'}`);
+                    this.logToOutput(`[HMTA 错误] ${message || '服务超时'}`);
+                    this.resetGenerationSteps();
+                    this.update();
+                    return;
+                }
+
+                const foundStep = this.generationSteps.find(s => s.id === stepId);
+                if (foundStep) {
+                    foundStep.status = status === 'started' ? 'active'
+                        : status === 'completed' ? 'done'
+                        : status === 'error' ? 'error'
+                        : foundStep.status;
+                    if (status === 'started') foundStep.startedAt = Date.now();
+                    if (duration_ms !== undefined) foundStep.durationMs = duration_ms;
+                    if (message) foundStep.message = message;
+                }
+
+                if (status === 'started') {
+                    this.ganttPlanningState = 'generating';
+                }
+                this.update();
+            })
+        );
+
+        this.taskMonitorDisposables.push(
+            (this.nodePanelService as any).onAllocationTrace((data: any) => {
+                if (Array.isArray(data)) {
+                    this.allocationTrace = data;
+                    this.update();
+                }
+            })
+        );
+
+        this.taskMonitorDisposables.push(
+            (this.nodePanelService as any).onBuildProgress((data: any) => {
+                if (data) {
+                    this.buildState = 'building';
+                    this.buildProgress = data.progress ?? 0;
+                    this.buildProgressMessage = data.message ?? '';
+                    this.update();
+                }
+            })
+        );
+
+        this.taskMonitorDisposables.push(
+            (this.nodePanelService as any).onBuildResult((data: any) => {
+                if (data) {
+                    this.buildState = data.error ? 'error' : 'done';
+                    this.buildResult = data;
+                    this.update();
+                }
+            })
+        );
     }
 
     protected updateMetaStep(stepId: string, status: 'idle' | 'active' | 'done'): void {
@@ -945,7 +1108,18 @@ export class TaskPanelWidget extends ReactWidget implements PlanServiceClient, E
         for (const step of this.agentMetaSteps) {
             step.status = 'idle';
         }
+        this.resetGenerationSteps();
         this.update();
+    }
+
+    protected resetGenerationSteps(): void {
+        for (const step of this.generationSteps) {
+            step.status = 'idle';
+            delete step.durationMs;
+            delete step.startedAt;
+            delete step.message;
+        }
+        this.generationIteration = 0;
     }
 
     protected handleWorkflowStatusUpdate(status: any): void {
@@ -1569,12 +1743,57 @@ export class TaskPanelWidget extends ReactWidget implements PlanServiceClient, E
         }
 
         if (this.ganttPlanningState === 'generating') {
+            const steps = this.generationSteps;
+            const iter = this.generationIteration;
+            const maxIter = this.generationMaxIterations;
+            const expanded = this.generationProgressExpanded;
+            const anyActive = steps.some(s => s.status === 'active');
+
             return (
-                <div className="gantt-context-panel">
-                    <div className="gantt-context-header">
-                        <span className="codicon codicon-loading codicon-modifier-spin" />
-                        <span>AI 生成方案中，请稍候...</span>
+                <div className="gantt-context-panel" style={{ background: '#ffffff', border: '1px solid #d0d7de', borderRadius: 6 }}>
+                    <div
+                        className="gantt-context-header"
+                        style={{ cursor: 'pointer', background: 'rgba(33, 150, 243, 0.08)', borderBottom: '1px solid #e0e0e0', color: '#24292f' }}
+                        onClick={() => { this.generationProgressExpanded = !this.generationProgressExpanded; this.update(); }}
+                    >
+                        <span className={`codicon ${anyActive ? 'codicon-loading codicon-modifier-spin' : 'codicon-symbol-event'}`} style={{ color: '#1565c0' }} />
+                        <span style={{ flex: 1, color: '#24292f' }}>方案生成进度</span>
+                        {iter > 0 && (
+                            <span style={{ fontSize: 11, color: '#57606a', marginRight: 6 }}>迭代 {iter}/{maxIter}</span>
+                        )}
+                        <span className={`codicon codicon-chevron-${expanded ? 'up' : 'down'}`} style={{ color: '#57606a' }} />
                     </div>
+                    {expanded && (
+                        <div style={{ padding: '6px 12px 8px', background: '#f6f8fa', borderRadius: '0 0 6px 6px' }}>
+                            {steps.map(step => {
+                                const icon = step.status === 'done' ? '✓'
+                                    : step.status === 'active' ? '●'
+                                    : step.status === 'error' ? '✗'
+                                    : '○';
+                                const color = step.status === 'done' ? '#1a7f37'
+                                    : step.status === 'active' ? '#0969da'
+                                    : step.status === 'error' ? '#cf222e'
+                                    : '#8c959f';
+                                const suffix = step.status === 'active' ? ' 进行中...'
+                                    : step.durationMs !== undefined ? ` ${(step.durationMs / 1000).toFixed(1)}s`
+                                    : '';
+                                return (
+                                    <div key={step.id} style={{ marginBottom: 4 }}>
+                                        <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12 }}>
+                                            <span style={{ color, width: 12, textAlign: 'center', flexShrink: 0 }}>{icon}</span>
+                                            <span style={{ color: step.status === 'idle' ? '#8c959f' : '#24292f', flex: 1 }}>{step.name}</span>
+                                            <span style={{ color: '#57606a', fontSize: 11 }}>{suffix}</span>
+                                        </div>
+                                        {step.message && step.status !== 'idle' && (
+                                            <div style={{ marginLeft: 20, fontSize: 11, color: '#57606a', lineHeight: '16px' }}>
+                                                {step.message}
+                                            </div>
+                                        )}
+                                    </div>
+                                );
+                            })}
+                        </div>
+                    )}
                 </div>
             );
         }
@@ -1600,31 +1819,282 @@ export class TaskPanelWidget extends ReactWidget implements PlanServiceClient, E
         const toggleCollapse = () => { this.ganttContextCollapsed = !this.ganttContextCollapsed; this.update(); };
         const summaryText = `${machines.length} 机器 · ${humans.length} 人员 · ${scene?.obstacles?.length ?? 0} 障碍物`;
 
+        // proto MachineType 枚举映射
+        const MACHINE_TYPE_OPTIONS = [
+            { value: 'MT_ROBOT', label: '地面机器人 (UGV)' },
+            { value: 'MT_UAV', label: '无人机 (UAV)' },
+            { value: 'MT_VEHICLE', label: '无人车辆' },
+            { value: 'MT_MECH', label: '仿生机甲' },
+            { value: 'MT_OTHER', label: '其他' },
+        ];
+        // proto EntityCapabilityDef.type 枚举
+        const CAP_TYPE_OPTIONS = ['sensor', 'actuator', 'locomotion', 'compute'];
+        // proto HumanRole 枚举映射
+        const HUMAN_ROLE_OPTIONS = [
+            { value: 'ROLE_OPERATOR', label: '操作员' },
+            { value: 'ROLE_COMMANDER', label: '指挥员' },
+            { value: 'ROLE_OBSERVER', label: '观察员' },
+            { value: 'ROLE_NPC', label: 'NPC' },
+        ];
+        // proto SkillLevel 枚举映射
+        const SKILL_LEVEL_OPTIONS = [
+            { value: 'SKILL_NOVICE', label: '新手' },
+            { value: 'SKILL_INTERMEDIATE', label: '中级' },
+            { value: 'SKILL_EXPERT', label: '专家' },
+        ];
+
+        const editId = this.editingEntityId;
+        const editType = this.editingEntityType;
+        const editData = this.editingEntityData;
+
+        const renderMachineRow = (m: any) => {
+            const id = m.entityId ?? m.entity_id;
+            const isEditing = editId === id && editType === 'machine';
+            if (isEditing && editData) {
+                const caps: any[] = editData.capabilities ?? [];
+                return (
+                    <div key={id} className="ctx-entity-edit-card">
+                        {/* 基本信息行 */}
+                        <div className="ctx-entity-edit-row">
+                            <span className="ctx-edit-label">名称</span>
+                            <span className="ctx-edit-id">{editData.displayName || id}</span>
+                            <span className="ctx-edit-label" style={{ marginLeft: 12 }}>类型</span>
+                            <select
+                                className="ctx-edit-select"
+                                value={editData.machineType ?? editData.machine_type ?? 'MT_ROBOT'}
+                                onChange={e => { editData.machineType = e.target.value; this.update(); }}
+                            >
+                                {MACHINE_TYPE_OPTIONS.map(o => (
+                                    <option key={o.value} value={o.value}>{o.label}</option>
+                                ))}
+                            </select>
+                        </div>
+                        {/* 物理约束 */}
+                        <div className="ctx-entity-edit-row" style={{ flexWrap: 'wrap', gap: 8 }}>
+                            <span className="ctx-edit-label">最大速度</span>
+                            <input className="ctx-edit-input-sm" type="number" min={0} step={0.1}
+                                placeholder="m/s"
+                                value={editData.constraints?.maxSpeed ?? editData.constraints?.max_speed ?? ''}
+                                onChange={e => {
+                                    if (!editData.constraints) editData.constraints = {};
+                                    editData.constraints.maxSpeed = parseFloat(e.target.value) || 0;
+                                    this.update();
+                                }}
+                            />
+                            <span className="ctx-edit-unit">m/s</span>
+                            <span className="ctx-edit-label">最大载荷</span>
+                            <input className="ctx-edit-input-sm" type="number" min={0} step={0.1}
+                                placeholder="kg"
+                                value={editData.constraints?.maxPayload ?? editData.constraints?.max_payload ?? ''}
+                                onChange={e => {
+                                    if (!editData.constraints) editData.constraints = {};
+                                    editData.constraints.maxPayload = parseFloat(e.target.value) || 0;
+                                    this.update();
+                                }}
+                            />
+                            <span className="ctx-edit-unit">kg</span>
+                            <span className="ctx-edit-label">最大航程</span>
+                            <input className="ctx-edit-input-sm" type="number" min={0}
+                                placeholder="m"
+                                value={editData.constraints?.maxRange ?? editData.constraints?.max_range ?? ''}
+                                onChange={e => {
+                                    if (!editData.constraints) editData.constraints = {};
+                                    editData.constraints.maxRange = parseFloat(e.target.value) || 0;
+                                    this.update();
+                                }}
+                            />
+                            <span className="ctx-edit-unit">m</span>
+                        </div>
+                        {/* 能力列表 */}
+                        <div className="ctx-edit-section-title">
+                            <span>能力列表</span>
+                            <button className="ctx-edit-add-btn" onClick={() => {
+                                if (!editData.capabilities) editData.capabilities = [];
+                                editData.capabilities.push({ id: `cap_${Date.now()}`, type: 'sensor', name: '' });
+                                this.update();
+                            }}>
+                                <span className="codicon codicon-add" /> 添加
+                            </button>
+                        </div>
+                        {caps.length === 0 && (
+                            <div className="ctx-edit-empty">暂无能力，点击「添加」</div>
+                        )}
+                        {caps.map((cap: any, ci: number) => (
+                            <div key={ci} className="ctx-cap-row">
+                                <select className="ctx-edit-select-sm"
+                                    value={cap.type ?? 'sensor'}
+                                    onChange={e => { cap.type = e.target.value; this.update(); }}
+                                >
+                                    {CAP_TYPE_OPTIONS.map(t => <option key={t} value={t}>{t}</option>)}
+                                </select>
+                                <input className="ctx-edit-input" placeholder="能力名称"
+                                    value={cap.name ?? ''}
+                                    onChange={e => { cap.name = e.target.value; this.update(); }}
+                                />
+                                <input className="ctx-edit-input" placeholder="ID (可选)"
+                                    value={cap.id ?? ''}
+                                    onChange={e => { cap.id = e.target.value; this.update(); }}
+                                    style={{ width: 90, color: '#57606a' }}
+                                />
+                                <button className="ctx-cap-remove" onClick={() => {
+                                    editData.capabilities.splice(ci, 1);
+                                    this.update();
+                                }}>
+                                    <span className="codicon codicon-trash" />
+                                </button>
+                            </div>
+                        ))}
+                        {/* 保存/取消 */}
+                        <div className="ctx-entity-edit-actions">
+                            <button className="ctx-save-btn" onClick={this.handleSaveEditEntity}>
+                                <span className="codicon codicon-check" /> 保存
+                            </button>
+                            <button className="ctx-cancel-btn" onClick={this.handleCancelEditEntity}>
+                                取消
+                            </button>
+                        </div>
+                    </div>
+                );
+            }
+            // 只读行
+            return (
+                <div key={id} className="gantt-context-entity ctx-entity-light">
+                    <span className="gantt-entity-name ctx-name-dark">{m.displayName || id}</span>
+                    <span className="gantt-entity-type ctx-type-light">{m.machineType ?? m.machine_type ?? '—'}</span>
+                    <span className="gantt-entity-state ctx-state-light">{m.state ?? ''}</span>
+                    {m.capabilities?.length > 0 && (
+                        <span className="gantt-entity-caps ctx-caps-light">
+                            {m.capabilities.map((c: any) => c.name || c.id).join(', ')}
+                        </span>
+                    )}
+                    <button className="ctx-inline-edit-btn" onClick={() => this.handleStartEditEntity(id, 'machine')}>
+                        <span className="codicon codicon-edit" /> 编辑
+                    </button>
+                </div>
+            );
+        };
+
+        const renderHumanRow = (h: any) => {
+            const id = h.entityId ?? h.entity_id;
+            const isEditing = editId === id && editType === 'human';
+            if (isEditing && editData) {
+                const abilities: string[] = editData.abilities ?? editData.supervised_entities ?? [];
+                return (
+                    <div key={id} className="ctx-entity-edit-card">
+                        <div className="ctx-entity-edit-row">
+                            <span className="ctx-edit-label">名称</span>
+                            <span className="ctx-edit-id">{editData.displayName || id}</span>
+                        </div>
+                        <div className="ctx-entity-edit-row" style={{ gap: 16 }}>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                                <span className="ctx-edit-label">角色</span>
+                                <select className="ctx-edit-select"
+                                    value={editData.role ?? 'ROLE_OPERATOR'}
+                                    onChange={e => { editData.role = e.target.value; this.update(); }}
+                                >
+                                    {HUMAN_ROLE_OPTIONS.map(o => (
+                                        <option key={o.value} value={o.value}>{o.label}</option>
+                                    ))}
+                                </select>
+                            </div>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                                <span className="ctx-edit-label">技能等级</span>
+                                <select className="ctx-edit-select"
+                                    value={editData.skillLevel ?? editData.skill_level ?? 'SKILL_NOVICE'}
+                                    onChange={e => { editData.skillLevel = e.target.value; this.update(); }}
+                                >
+                                    {SKILL_LEVEL_OPTIONS.map(o => (
+                                        <option key={o.value} value={o.value}>{o.label}</option>
+                                    ))}
+                                </select>
+                            </div>
+                        </div>
+                        <div className="ctx-edit-section-title">
+                            <span>能力/技能</span>
+                            <button className="ctx-edit-add-btn" onClick={() => {
+                                if (!editData.abilities) editData.abilities = [...abilities];
+                                editData.abilities.push('');
+                                this.update();
+                            }}>
+                                <span className="codicon codicon-add" /> 添加
+                            </button>
+                        </div>
+                        {abilities.length === 0 && (
+                            <div className="ctx-edit-empty">暂无技能，点击「添加」</div>
+                        )}
+                        {abilities.map((ab: string, ai: number) => (
+                            <div key={ai} className="ctx-cap-row">
+                                <input className="ctx-edit-input" placeholder="技能描述"
+                                    value={ab}
+                                    onChange={e => {
+                                        const arr = editData.abilities ?? [...abilities];
+                                        editData.abilities = arr;
+                                        arr[ai] = e.target.value;
+                                        this.update();
+                                    }}
+                                />
+                                <button className="ctx-cap-remove" onClick={() => {
+                                    const arr = editData.abilities ?? [...abilities];
+                                    editData.abilities = arr;
+                                    arr.splice(ai, 1);
+                                    this.update();
+                                }}>
+                                    <span className="codicon codicon-trash" />
+                                </button>
+                            </div>
+                        ))}
+                        <div className="ctx-entity-edit-actions">
+                            <button className="ctx-save-btn" onClick={this.handleSaveEditEntity}>
+                                <span className="codicon codicon-check" /> 保存
+                            </button>
+                            <button className="ctx-cancel-btn" onClick={this.handleCancelEditEntity}>
+                                取消
+                            </button>
+                        </div>
+                    </div>
+                );
+            }
+            return (
+                <div key={id} className="gantt-context-entity ctx-entity-light">
+                    <span className="gantt-entity-name ctx-name-dark">{h.displayName || id}</span>
+                    <span className="gantt-entity-type ctx-type-light">{h.role ?? '—'}</span>
+                    {(h.abilities || h.supervised_entities || []).length > 0 && (
+                        <span className="gantt-entity-caps ctx-caps-light">
+                            {(h.abilities ?? h.supervised_entities ?? []).join(', ')}
+                        </span>
+                    )}
+                    <button className="ctx-inline-edit-btn" onClick={() => this.handleStartEditEntity(id, 'human')}>
+                        <span className="codicon codicon-edit" /> 编辑
+                    </button>
+                </div>
+            );
+        };
+
         return (
-            <div className={`gantt-context-panel ${collapsed ? 'collapsed' : ''}`}>
-                <div className="gantt-context-header" onClick={toggleCollapse} style={{ cursor: 'pointer' }}>
-                    <span className={`codicon codicon-chevron-${collapsed ? 'right' : 'down'}`} />
-                    <span className="codicon codicon-preview" />
-                    <span>规划上下文预览</span>
-                    <span className={`gantt-context-status ${ready ? 'ready' : 'not-ready'}`}>
+            <div className={`gantt-context-panel ctx-light ${collapsed ? 'collapsed' : ''}`}>
+                <div className="gantt-context-header ctx-header-light" onClick={toggleCollapse} style={{ cursor: 'pointer' }}>
+                    <span className={`codicon codicon-chevron-${collapsed ? 'right' : 'down'}`} style={{ color: '#57606a' }} />
+                    <span className="codicon codicon-preview" style={{ color: '#1565c0' }} />
+                    <span style={{ color: '#24292f' }}>规划上下文预览</span>
+                    <span className={`gantt-context-status ctx-status-${ready ? 'ready' : 'not-ready'}`}>
                         {ready ? '就绪' : '存在问题'}
                     </span>
-                    {collapsed && <span className="gantt-context-summary">{summaryText}</span>}
+                    {collapsed && <span className="gantt-context-summary" style={{ color: '#57606a' }}>{summaryText}</span>}
                 </div>
 
                 {!collapsed && (
                     <>
-                        <div className="gantt-context-objective">
-                            <span className="gantt-context-label">任务目标:</span>
-                            <span>{this.ganttObjective}</span>
+                        <div className="gantt-context-objective ctx-objective-light">
+                            <span className="gantt-context-label ctx-label-light">任务目标:</span>
+                            <span style={{ color: '#24292f' }}>{this.ganttObjective}</span>
                         </div>
 
                         {errors.length > 0 && (
                             <div className="gantt-context-errors">
                                 {errors.map((err, i) => (
-                                    <div key={i} className="gantt-context-error-item">
-                                        <span className="codicon codicon-error" />
-                                        <span>{err}</span>
+                                    <div key={i} className="gantt-context-error-item ctx-error-light">
+                                        <span className="codicon codicon-error" style={{ color: '#cf222e' }} />
+                                        <span style={{ color: '#cf222e' }}>{err}</span>
                                     </div>
                                 ))}
                             </div>
@@ -1633,73 +2103,54 @@ export class TaskPanelWidget extends ReactWidget implements PlanServiceClient, E
                         {warnings.length > 0 && (
                             <div className="gantt-context-warnings">
                                 {warnings.map((warn, i) => (
-                                    <div key={i} className="gantt-context-warning-item">
-                                        <span className="codicon codicon-warning" />
-                                        <span>{warn}</span>
+                                    <div key={i} className="gantt-context-warning-item ctx-warning-light">
+                                        <span className="codicon codicon-warning" style={{ color: '#9a6700' }} />
+                                        <span style={{ color: '#9a6700' }}>{warn}</span>
                                     </div>
                                 ))}
                             </div>
                         )}
 
-                        <div className="gantt-context-section">
-                            <div className="gantt-context-section-title">
-                                <span className="codicon codicon-server" />
+                        <div className="gantt-context-section ctx-section-light">
+                            <div className="gantt-context-section-title ctx-section-title-light">
+                                <span className="codicon codicon-server" style={{ color: '#0969da' }} />
                                 <span>机器执行者 ({machines.length})</span>
                             </div>
                             {machines.length === 0 ? (
-                                <div className="gantt-context-empty">无在线机器</div>
+                                <div className="gantt-context-empty ctx-empty-light">无在线机器</div>
                             ) : (
                                 <div className="gantt-context-list">
-                                    {machines.map((m: any) => (
-                                        <div key={m.entityId} className="gantt-context-entity">
-                                            <span className="gantt-entity-name">{m.displayName || m.entityId}</span>
-                                            <span className="gantt-entity-type">{m.machineType}</span>
-                                            <span className="gantt-entity-state">{m.state}</span>
-                                            {m.capabilities?.length > 0 && (
-                                                <span className="gantt-entity-caps">
-                                                    {m.capabilities.map((c: any) => c.name || c.id).join(', ')}
-                                                </span>
-                                            )}
-                                        </div>
-                                    ))}
+                                    {machines.map(renderMachineRow)}
                                 </div>
                             )}
                         </div>
 
-                        <div className="gantt-context-section">
-                            <div className="gantt-context-section-title">
-                                <span className="codicon codicon-person" />
+                        <div className="gantt-context-section ctx-section-light">
+                            <div className="gantt-context-section-title ctx-section-title-light">
+                                <span className="codicon codicon-person" style={{ color: '#0969da' }} />
                                 <span>人员执行者 ({humans.length})</span>
                             </div>
                             <div className="gantt-context-list">
-                                {humans.map((h: any) => (
-                                    <div key={h.entityId} className="gantt-context-entity">
-                                        <span className="gantt-entity-name">{h.displayName || h.entityId}</span>
-                                        <span className="gantt-entity-type">{h.role}</span>
-                                        <span className="gantt-entity-caps">
-                                            {(h.abilities || []).join(', ')}
-                                        </span>
-                                    </div>
-                                ))}
+                                {humans.map(renderHumanRow)}
                             </div>
                         </div>
 
-                        <div className="gantt-context-section">
-                            <div className="gantt-context-section-title">
-                                <span className="codicon codicon-map" />
+                        <div className="gantt-context-section ctx-section-light">
+                            <div className="gantt-context-section-title ctx-section-title-light">
+                                <span className="codicon codicon-map" style={{ color: '#0969da' }} />
                                 <span>场景信息</span>
                             </div>
-                            <div className="gantt-context-scene">
+                            <div className="gantt-context-scene ctx-scene-light">
                                 <div>范围: ({scene?.bounds?.minX}, {scene?.bounds?.minY}) ~ ({scene?.bounds?.maxX}, {scene?.bounds?.maxY})</div>
                                 <div>巡逻点: {scene?.patrolPoints?.length ?? 0} 个</div>
                                 <div>障碍物: {scene?.obstacles?.length ?? 0} 个</div>
                                 {scene?.hasNavMesh && (
-                                    <div style={{ color: 'var(--theia-terminal-ansiGreen)', marginTop: '4px' }}>
+                                    <div style={{ color: '#1a7f37', marginTop: '4px' }}>
                                         {scene.navMeshSummary || 'NavMesh 已加载'}
                                     </div>
                                 )}
                             </div>
-                            <button className="gantt-context-pick-btn" onClick={this.handleStartPatrolPicking}>
+                            <button className="gantt-context-pick-btn ctx-pick-btn-light" onClick={this.handleStartPatrolPicking}>
                                 <span className={`codicon codicon-${(scene?.patrolPoints?.length ?? 0) > 0 ? 'edit' : 'add'}`} />
                                 {(scene?.patrolPoints?.length ?? 0) > 0 ? ' 重新选择巡逻点' : ' 在地图中选择巡逻点'}
                             </button>
@@ -1707,16 +2158,16 @@ export class TaskPanelWidget extends ReactWidget implements PlanServiceClient, E
                     </>
                 )}
 
-                <div className="gantt-context-actions">
+                <div className="gantt-context-actions ctx-actions-light">
                     <button
-                        className={`gantt-context-confirm ${!ready ? 'force' : ''}`}
+                        className={`gantt-context-confirm ctx-confirm-light ${!ready ? 'force' : ''}`}
                         onClick={this.handleConfirmGanttPlan}
                         title={!ready ? '存在错误，但仍可强制生成' : '确认并生成方案'}
                     >
                         <span className="codicon codicon-check" />
                         {!ready ? '强制生成' : '确认生成'}
                     </button>
-                    <button className="gantt-context-cancel" onClick={this.handleCancelGanttPlan}>
+                    <button className="gantt-context-cancel ctx-cancel-light" onClick={this.handleCancelGanttPlan}>
                         <span className="codicon codicon-close" /> 取消
                     </button>
                 </div>
@@ -1763,12 +2214,153 @@ export class TaskPanelWidget extends ReactWidget implements PlanServiceClient, E
         );
     }
 
+    protected handleBuildScenario = (): void => {
+        this.buildState = 'building';
+        this.buildProgress = 0;
+        this.buildProgressMessage = '正在编译...';
+        this.buildResult = null;
+        this.update();
+
+        if (this.nodePanelService) {
+            this.nodePanelService.sendMessage({
+                type: 'build_scenario',
+                data: { scenario_name: this.ganttObjective || 'default' },
+            });
+        }
+    };
+
+    protected renderBuildSection(): React.ReactNode {
+        if (!this.ganttPlanReceived) return null;
+        return (
+            <div className="build-section" style={{ padding: '6px 8px', borderBottom: '1px solid var(--theia-panel-border, #444)' } as any}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '4px' } as any}>
+                    <span className="codicon codicon-package" style={{ fontSize: 14 } as any} />
+                    <span style={{ fontSize: '12px', fontWeight: 600 } as any}>场景编译</span>
+                </div>
+
+                {this.buildState === 'idle' && (
+                    <button
+                        onClick={this.handleBuildScenario}
+                        style={{
+                            width: '100%', padding: '6px 12px', cursor: 'pointer',
+                            border: '1px solid #1976d2', borderRadius: '4px',
+                            background: '#1565c0', color: '#fff', fontSize: '12px',
+                            fontWeight: 600,
+                        } as any}
+                    >
+                        Build Scenario
+                    </button>
+                )}
+
+                {this.buildState === 'building' && (
+                    <div>
+                        <div style={{ fontSize: '11px', color: '#aaa', marginBottom: '4px' } as any}>
+                            {this.buildProgressMessage}
+                        </div>
+                        <div style={{ height: 4, borderRadius: 2, background: '#333', overflow: 'hidden' } as any}>
+                            <div style={{
+                                height: '100%', width: `${this.buildProgress * 100}%`,
+                                background: '#42a5f5', borderRadius: 2,
+                                transition: 'width 0.3s ease',
+                            } as any} />
+                        </div>
+                    </div>
+                )}
+
+                {this.buildState === 'done' && this.buildResult && (
+                    <div style={{ fontSize: '11px' } as any}>
+                        <div style={{ color: '#4caf50', marginBottom: '4px' } as any}>
+                            ✓ 编译完成: {this.buildResult.scenario_name} v{this.buildResult.version}
+                        </div>
+                        {this.buildResult.output_dir && (
+                            <div style={{ color: '#aaa' } as any}>
+                                输出: {this.buildResult.output_dir}
+                            </div>
+                        )}
+                        <button
+                            onClick={() => { this.buildState = 'idle'; this.buildResult = null; this.update(); }}
+                            style={{
+                                marginTop: '4px', padding: '3px 8px', cursor: 'pointer',
+                                border: '1px solid #555', borderRadius: '3px',
+                                background: '#3a3d41', color: '#ccc', fontSize: '11px',
+                            } as any}
+                        >
+                            重新编译
+                        </button>
+                    </div>
+                )}
+
+                {this.buildState === 'error' && this.buildResult && (
+                    <div style={{ fontSize: '11px', color: '#ef5350' } as any}>
+                        ✗ 编译失败: {this.buildResult.error}
+                        <button
+                            onClick={() => { this.buildState = 'idle'; this.buildResult = null; this.update(); }}
+                            style={{
+                                display: 'block', marginTop: '4px', padding: '3px 8px', cursor: 'pointer',
+                                border: '1px solid #555', borderRadius: '3px',
+                                background: '#3a3d41', color: '#ccc', fontSize: '11px',
+                            } as any}
+                        >
+                            重试
+                        </button>
+                    </div>
+                )}
+            </div>
+        );
+    }
+
+    protected renderAllocationTrace(): React.ReactNode {
+        if (this.allocationTrace.length === 0) return null;
+        return (
+            <div className="allocation-trace-section" style={{ padding: '6px 8px', borderBottom: '1px solid var(--theia-panel-border, #444)' } as any}>
+                <div
+                    style={{ display: 'flex', alignItems: 'center', gap: '6px', cursor: 'pointer', fontSize: '12px', fontWeight: 600, color: 'var(--theia-foreground)' } as any}
+                    onClick={() => { this.allocationExpanded = !this.allocationExpanded; this.update(); }}
+                >
+                    <span className={`codicon codicon-chevron-${this.allocationExpanded ? 'down' : 'right'}`} />
+                    <span className="codicon codicon-graph" />
+                    分配结果 ({this.allocationTrace.length} 子任务)
+                </div>
+                {this.allocationExpanded && (
+                    <div style={{ marginTop: '6px' } as any}>
+                        {this.allocationTrace.map((entry, idx) => (
+                            <div key={idx} style={{
+                                padding: '4px 8px', marginBottom: '4px',
+                                background: 'var(--theia-editor-background, #1e1e1e)',
+                                borderRadius: '4px', fontSize: '11px',
+                            } as any}>
+                                <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '2px' } as any}>
+                                    <span style={{ fontWeight: 600 } as any}>{entry.subtask_id}</span>
+                                    <span style={{ color: 'var(--theia-successBackground, #4caf50)' } as any}>
+                                        → {entry.assigned?.join(', ') || '未分配'}
+                                    </span>
+                                </div>
+                                {entry.scores && entry.scores.length > 0 && (
+                                    <div style={{ color: 'var(--theia-descriptionForeground, #888)', fontSize: '10px' } as any}>
+                                        {entry.scores.slice(0, 3).map((s, si) => (
+                                            <span key={si} style={{ marginRight: '8px' } as any}>
+                                                {s.entity_id}: {s.total.toFixed(3)}
+                                            </span>
+                                        ))}
+                                        {entry.scores.length > 3 && <span>+{entry.scores.length - 3} more</span>}
+                                    </div>
+                                )}
+                            </div>
+                        ))}
+                    </div>
+                )}
+            </div>
+        );
+    }
+
     protected render(): React.ReactNode {
         return (
             <div className="task-panel">
                 {this.renderStateBar()}
                 {this.renderViewModeToggle()}
 
+                {this.renderAllocationTrace()}
+                {this.renderBuildSection()}
                 {this.renderPlanningContextPreview()}
                 {this.renderGanttHumanAction()}
 

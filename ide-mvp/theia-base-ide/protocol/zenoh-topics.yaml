@@ -1,0 +1,553 @@
+# ============================================================
+# ZHO Zenoh Topic Registry
+# 统一 Zenoh topic 注册表
+#
+# 字段说明：
+#   pattern      - Zenoh key expression（{} 为变量占位符）
+#   direction    - publish: 生产者发布 / subscribe: 消费者订阅
+#   proto_type   - 对应的 Proto message 类型（protocol/proto/sub/*.proto）
+#   encoding     - 序列化格式 (protobuf | json | raw)
+#   context      - 适用阶段 (design_time | runtime | both)
+#   producer     - 生产者模块
+#   consumer     - 消费者模块列表
+#   description  - 描述
+# ============================================================
+
+version: "1.0.0"
+namespace: "zho"
+
+topics:
+
+  # ============================================================
+  # 实体注册与状态（Entity Registry & State）
+  # ============================================================
+
+  - id: entity_registry
+    pattern: "zho/entity/registry"
+    direction: publish
+    proto_type: "zho.MachineRegistration | zho.HumanRegistration | zho.ObjectRegistration"
+    encoding: protobuf
+    context: runtime
+    producer: "ue5_bridge / zho-ide-mvp-agent"
+    consumer:
+      - "zho-core (ContextIndexer)"
+      - "zho-node-panel"
+    description: "实体（机/人/物）注册与注销事件"
+
+  - id: entity_state_machine
+    pattern: "zho/entity/{entityId}/state"
+    direction: publish
+    proto_type: "zho.MachineStateUpdate"
+    encoding: protobuf
+    context: runtime
+    producer: "ue5_bridge"
+    consumer:
+      - "zho-core (ContextIndexer via ProtoEntityAdaptor)"
+      - "zho-node-panel"
+    description: "机器实体高频状态上报（位姿、电量、传感器）"
+
+  - id: entity_state_human
+    pattern: "zho/entity/{entityId}/state"
+    direction: publish
+    proto_type: "zho.HumanStateUpdate"
+    encoding: protobuf
+    context: runtime
+    producer: "ue5_bridge"
+    consumer:
+      - "zho-core (ContextIndexer via ProtoEntityAdaptor)"
+      - "zho-node-panel"
+    description: "人类实体状态上报（位姿、认知负载）"
+
+  - id: entity_state_object
+    pattern: "zho/entity/{entityId}/state"
+    direction: publish
+    proto_type: "zho.ObjectStateUpdate"
+    encoding: protobuf
+    context: runtime
+    producer: "ue5_bridge"
+    consumer:
+      - "zho-core (ContextIndexer via ProtoEntityAdaptor)"
+    description: "物体实体状态上报（低频，仅动态物体）"
+
+  - id: entity_event
+    pattern: "zho/entity/{entityId}/event"
+    direction: publish
+    proto_type: "zho.MachineEvent"
+    encoding: protobuf
+    context: runtime
+    producer: "ue5_bridge"
+    consumer:
+      - "zho-core"
+      - "zho-log-panel"
+    description: "实体事件（碰撞、到达路点、电量低等）"
+
+  - id: device_state
+    pattern: "zho/device/{deviceId}/state"
+    direction: publish
+    proto_type: "zho.MachineStateUpdate"
+    encoding: protobuf
+    context: runtime
+    producer: "real_robot_bridge"
+    consumer:
+      - "zho-core (ContextIndexer via ProtoEntityAdaptor)"
+    description: "真实设备状态上报（兼容旧 ZEP 协议）"
+
+  - id: device_telemetry
+    pattern: "zho/device/{deviceId}/telemetry"
+    direction: publish
+    proto_type: "zho.MachineStateUpdate"
+    encoding: protobuf
+    context: runtime
+    producer: "real_robot_bridge"
+    consumer:
+      - "zho-core (ContextIndexer via ProtoEntityAdaptor)"
+    description: "真实设备遥测数据"
+
+  # ============================================================
+  # Agent 编排（Agent Orchestration）
+  # ============================================================
+
+  - id: agent_request
+    pattern: "zho/agent/request"
+    direction: publish
+    proto_type: "zho.AgentRequest"
+    encoding: protobuf
+    context: design_time
+    producer:
+      - "zho-task-panel"
+      - "zho-core-backend-service"
+    consumer:
+      - "hmta-service (pipeline)"
+    description: "用户自然语言任务请求，触发 Agent 流水线"
+
+  - id: agent_event
+    pattern: "zho/agent/event"
+    direction: publish
+    proto_type: "zho.AgentEvent"
+    encoding: protobuf
+    context: design_time
+    producer: "hmta-service (pipeline agents)"
+    consumer:
+      - "zho-core"
+      - "zho-task-panel"
+    description: "Agent 流水线执行事件（thinking/node_started/completed/failed）"
+
+  # ============================================================
+  # 能力本体（Capability Ontology）
+  # ============================================================
+
+  - id: capability_snapshot
+    pattern: "zho/capability/snapshot"
+    direction: publish
+    proto_type: "zho.CapabilityGraphSnapshot"
+    encoding: json
+    context: design_time
+    producer: "hmta-service (capability_allocator)"
+    consumer:
+      - "zho-core"
+      - "left-metadata (ontology tab)"
+    description: "能力本体树快照，设计态广播（场景加载时触发）"
+
+  - id: capability_hypergraph
+    pattern: "zho/capability/hypergraph/{taskId}"
+    direction: publish
+    proto_type: "zho.CapabilityHyperGraph"
+    encoding: json
+    context: design_time
+    producer: "hmta-service (capability_allocator)"
+    consumer:
+      - "zho-node-panel"
+      - "zho-task-panel"
+    description: "超图能力建模结果（按任务 ID 区分）"
+
+  - id: utility_weights_update
+    pattern: "zho/allocation/weights/update"
+    direction: publish
+    proto_type: "zho.UtilityWeights"
+    encoding: json
+    context: design_time
+    producer: "left-metadata (weights editor)"
+    consumer:
+      - "hmta-service (capability_allocator)"
+    description: "效用权重更新（IDE 前端调整分配参数）"
+
+  # ============================================================
+  # 分配（Allocation）
+  # ============================================================
+
+  - id: allocation_decision
+    pattern: "zho/allocation/{taskId}/decision"
+    direction: publish
+    proto_type: "zho.AllocationDecision"
+    encoding: protobuf
+    context: design_time
+    producer: "hmta-service (capability_allocator)"
+    consumer:
+      - "zho-core"
+      - "zho-task-panel"
+      - "right-workflow (BT annotation)"
+    description: "分配决策结果（向后兼容版本）"
+
+  - id: allocation_trace
+    pattern: "zho/allocation/{taskId}/trace"
+    direction: publish
+    proto_type: "zho.AllocationTrace"
+    encoding: json
+    context: design_time
+    producer: "hmta-service (capability_allocator)"
+    consumer:
+      - "zho-core"
+      - "zho-task-panel (allocation trace card)"
+      - "right-workflow (BT node score annotation)"
+      - "zho-log-panel"
+    description: "分配溯源完整记录（含候选列表、评分明细）"
+
+  - id: allocation_feedback
+    pattern: "zho/allocation/{taskId}/feedback"
+    direction: publish
+    proto_type: "zho.AllocationFeedback"
+    encoding: protobuf
+    context: runtime
+    producer: "hmta-service (executor)"
+    consumer:
+      - "hmta-service (learning module)"
+      - "zho-performance-panel"
+    description: "分配反馈（任务完成后上报实际执行结果）"
+
+  # ============================================================
+  # 行为树（Behavior Tree）
+  # ============================================================
+
+  - id: bt_generate_request
+    pattern: "zho/bt/generate/request"
+    direction: publish
+    proto_type: "zho.BTGenerateRequest"
+    encoding: json
+    context: design_time
+    producer: "hmta-service (bt_builder agent)"
+    consumer:
+      - "hmta-service (bt_builder LLM)"
+    description: "BT 生成请求（流水线内部使用）"
+
+  - id: bt_generate_result
+    pattern: "zho/bt/generate/result"
+    direction: publish
+    proto_type: "zho.BTGenerateResult"
+    encoding: json
+    context: design_time
+    producer: "hmta-service (bt_builder)"
+    consumer:
+      - "zho-core"
+      - "right-workflow (BT view)"
+      - "zho-task-panel"
+    description: "BT 生成结果（含 BT JSON、黑板初始化、验证报告）"
+
+  - id: bt_edit_request
+    pattern: "zho/bt/edit/request"
+    direction: publish
+    proto_type: "zho.BTEditRequest"
+    encoding: json
+    context: runtime
+    producer: "right-workflow (context menu)"
+    consumer:
+      - "zho-core"
+      - "hmta-service (edit_handler)"
+    description: "BT 在线编辑请求（reassign/add/remove）"
+
+  - id: bt_edit_ack
+    pattern: "zho/bt/edit/ack"
+    direction: publish
+    proto_type: "zho.BTEditAck"
+    encoding: json
+    context: runtime
+    producer: "hmta-service (edit_handler)"
+    consumer:
+      - "zho-core"
+      - "right-workflow (BT view refresh)"
+    description: "BT 编辑确认（含更新后的 BT JSON）"
+
+  # ============================================================
+  # FSM（Finite State Machine）
+  # ============================================================
+
+  - id: fsm_init_result
+    pattern: "zho/fsm/init/result"
+    direction: publish
+    proto_type: "zho.FSMBBInitResult"
+    encoding: json
+    context: design_time
+    producer: "hmta-service (fsm_bb_init agent)"
+    consumer:
+      - "zho-core"
+      - "zho-task-panel"
+    description: "FSM + 黑板初始化结果"
+
+  - id: fsm_runtime_snapshot
+    pattern: "zho/fsm/{taskId}/runtime"
+    direction: publish
+    proto_type: "zho.FSMRuntimeSnapshot"
+    encoding: json
+    context: runtime
+    producer: "hmta-service (executor)"
+    consumer:
+      - "zho-core"
+      - "zho-performance-panel"
+    description: "FSM 运行态快照（当前状态、最后转移）"
+
+  # ============================================================
+  # Build & Deploy
+  # ============================================================
+
+  - id: build_request
+    pattern: "zho/build/request"
+    direction: publish
+    proto_type: "zho.BuildRequest"
+    encoding: json
+    context: design_time
+    producer: "zho-task-panel (Build Scenario button)"
+    consumer:
+      - "zho-core"
+      - "hmta-service (build pipeline)"
+    description: "场景编译请求（点击 Build Scenario 触发）"
+
+  - id: build_progress
+    pattern: "zho/build/progress"
+    direction: publish
+    proto_type: "zho.BuildProgress"
+    encoding: json
+    context: design_time
+    producer: "hmta-service (build pipeline)"
+    consumer:
+      - "zho-core"
+      - "zho-task-panel (progress bar)"
+    description: "Build 进度上报"
+
+  - id: build_result
+    pattern: "zho/build/result"
+    direction: publish
+    proto_type: "zho.BuildResult"
+    encoding: json
+    context: design_time
+    producer: "hmta-service (build pipeline)"
+    consumer:
+      - "zho-core"
+      - "zho-task-panel"
+      - "zho-log-panel"
+    description: "Build 完成结果（含产物清单）"
+
+  - id: deploy_request
+    pattern: "zho/deploy/request"
+    direction: publish
+    proto_type: "zho.DeployRequest"
+    encoding: json
+    context: design_time
+    producer: "zho-task-panel"
+    consumer:
+      - "zho-core"
+      - "hmta-service (deploy handler)"
+    description: "场景包下发请求"
+
+  - id: deploy_result
+    pattern: "zho/deploy/result"
+    direction: publish
+    proto_type: "zho.DeployResult"
+    encoding: json
+    context: design_time
+    producer: "hmta-service (deploy handler)"
+    consumer:
+      - "zho-core"
+      - "zho-task-panel"
+    description: "场景包下发结果"
+
+  # ============================================================
+  # Runtime 监控
+  # ============================================================
+
+  - id: runtime_status
+    pattern: "zho/runtime/status"
+    direction: publish
+    proto_type: "zho.RuntimeStatus"
+    encoding: json
+    context: runtime
+    producer: "hmta-service (health_monitor)"
+    consumer:
+      - "zho-core"
+      - "zho-performance-panel"
+    description: "运行时整体状态快照（实体存活、重分配次数、IDE 回调数）"
+
+  - id: runtime_alert
+    pattern: "zho/runtime/alert"
+    direction: publish
+    proto_type: "zho.RuntimeAlert"
+    encoding: json
+    context: runtime
+    producer: "hmta-service (health_monitor / rule_engine)"
+    consumer:
+      - "zho-core"
+      - "zho-log-panel"
+      - "zho-performance-panel"
+    description: "运行时告警（电量低、断连、任务失败、规则触发重分配）"
+
+  - id: ide_callback_request
+    pattern: "zho/runtime/ide/callback"
+    direction: publish
+    proto_type: "zho.IDECallbackRequest"
+    encoding: json
+    context: runtime
+    producer: "hmta-service (executor / rule_engine)"
+    consumer:
+      - "zho-core"
+      - "right-workflow"
+      - "zho-task-panel"
+    description: "IDE 回调请求（需人工介入决策）"
+
+  - id: ide_callback_ack
+    pattern: "zho/runtime/ide/callback/ack"
+    direction: publish
+    proto_type: "zho.IDECallbackAck"
+    encoding: json
+    context: runtime
+    producer: "zho-core (forwarding IDE decision)"
+    consumer:
+      - "hmta-service (executor)"
+    description: "IDE 回调响应（人工决策结果）"
+
+  # ============================================================
+  # 人工介入（Human Intervention）
+  # ============================================================
+
+  - id: intervention_request
+    pattern: "zho/human/intervention/request"
+    direction: publish
+    proto_type: "zho.InterventionRequest"
+    encoding: json
+    context: runtime
+    producer: "right-workflow / zho-task-panel"
+    consumer:
+      - "zho-core"
+      - "hmta-service (intervention_handler)"
+    description: "人工介入请求（pause/resume/takeover/abort）"
+
+  - id: intervention_ack
+    pattern: "zho/human/intervention/ack"
+    direction: publish
+    proto_type: "zho.InterventionAck"
+    encoding: json
+    context: runtime
+    producer: "hmta-service (intervention_handler)"
+    consumer:
+      - "zho-core"
+      - "right-workflow"
+      - "zho-task-panel"
+    description: "人工介入确认"
+
+  # ============================================================
+  # 场景（Scene / NavMesh）
+  # ============================================================
+
+  - id: scene_navmesh
+    pattern: "zho/scene/navmesh"
+    direction: publish
+    proto_type: "zho.NavMeshData"
+    encoding: protobuf
+    context: both
+    producer: "ue5_bridge"
+    consumer:
+      - "zho-core"
+      - "zho-node-panel (minimap)"
+    description: "导航网格数据（场景加载时一次性上报）"
+
+  - id: environment_meta
+    pattern: "zho/scene/environment"
+    direction: publish
+    proto_type: "zho.EnvironmentMeta"
+    encoding: json
+    context: both
+    producer: "ue5_bridge / hmta-service"
+    consumer:
+      - "zho-core"
+      - "left-metadata"
+    description: "环境元数据（区域、天气等）"
+
+  # ============================================================
+  # 指令下发（Command Dispatch）
+  # ============================================================
+
+  - id: command_dispatch
+    pattern: "zho/command/{entityId}/dispatch"
+    direction: publish
+    proto_type: "zho.RobotCommand | zho.HumanDirective"
+    encoding: json
+    context: runtime
+    producer: "hmta-service (executor)"
+    consumer:
+      - "ue5_bridge / real_robot_bridge"
+      - "zho-node-panel"
+    description: "指令下发（机器人指令或人工指令）"
+
+  - id: command_status
+    pattern: "zho/command/{entityId}/status"
+    direction: publish
+    proto_type: "zho.CommandStatusUpdate"
+    encoding: json
+    context: runtime
+    producer: "ue5_bridge / real_robot_bridge"
+    consumer:
+      - "hmta-service (executor)"
+      - "zho-core"
+    description: "指令执行状态反馈"
+
+  # ============================================================
+  # 任务上下文事件
+  # ============================================================
+
+  - id: task_context_event
+    pattern: "zho/task/{taskId}/context"
+    direction: publish
+    proto_type: "zho.TaskContextEvent"
+    encoding: protobuf
+    context: both
+    producer: "hmta-service (pipeline / executor)"
+    consumer:
+      - "zho-core"
+      - "zho-task-panel"
+      - "zho-log-panel"
+    description: "任务上下文生命周期事件"
+
+  - id: pipeline_config
+    pattern: "zho/pipeline/config"
+    direction: publish
+    proto_type: "zho.AgentContext"
+    encoding: json
+    context: design_time
+    producer: "hmta-service"
+    consumer:
+      - "zho-core"
+      - "left-metadata (weights editor)"
+    description: "流水线配置（Agent 组合、权重预设等）"
+
+  # ============================================================
+  # 基础设施
+  # ============================================================
+
+  - id: heartbeat
+    pattern: "zho/heartbeat"
+    direction: publish
+    proto_type: "zho.Heartbeat"
+    encoding: protobuf
+    context: both
+    producer: "all nodes"
+    consumer:
+      - "zho-core (health monitor)"
+    description: "节点心跳（用于存活检测）"
+
+  - id: ui_notify
+    pattern: "zho/ui/notify"
+    direction: publish
+    proto_type: "zho.UINotify"
+    encoding: protobuf
+    context: both
+    producer: "hmta-service"
+    consumer:
+      - "zho-core (→ WebSocket → frontend)"
+    description: "UI 通知消息（toast/banner）"

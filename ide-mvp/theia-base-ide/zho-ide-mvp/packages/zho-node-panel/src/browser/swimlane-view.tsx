@@ -42,9 +42,29 @@ export const SwimLaneView: React.FC<SwimLaneViewProps> = ({
         const result: Record<EntityCategory, EntityMeta[]> = {
             human: [], machine: [], object: [],
         };
+        const deviceMap = new Map<string, EntityMeta[]>(); // owner id → devices
+
         for (const e of entities) {
-            result[e.category]?.push(e);
+            if (e.owner) {
+                // Owned device — collect into deviceMap, do NOT add to a column yet
+                const list = deviceMap.get(e.owner) ?? [];
+                list.push(e);
+                deviceMap.set(e.owner, list);
+            } else {
+                result[e.category]?.push(e);
+            }
         }
+
+        // Attach devices to their owner; fallback to 'object' column if owner not found
+        for (const [ownerId, devs] of deviceMap) {
+            const ownerEntity = [...result.human, ...result.machine].find(e => e.id === ownerId);
+            if (ownerEntity) {
+                ownerEntity.devices = devs;
+            } else {
+                result.object.push(...devs);
+            }
+        }
+
         return result;
     }, [entities]);
 

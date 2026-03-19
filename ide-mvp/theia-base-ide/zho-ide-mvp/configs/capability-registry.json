@@ -1,0 +1,53 @@
+{
+    "_comment": "实体能力注册表 — 用于补充 UE 注册实体缺少的 capabilities。优先级：entities > patterns > defaults。",
+
+    "entities": {
+        "dog1": {
+            "capabilities": ["patrol", "detect", "move"],
+            "type": "robot",
+            "display_name": "侦察犬-1"
+        },
+        "dog2": {
+            "capabilities": ["patrol", "detect", "move"],
+            "type": "robot",
+            "display_name": "侦察犬-2"
+        },
+        "B_Hero_ShooterMannequin_C_0": {
+            "capabilities": ["move", "shoot", "patrol", "approve"],
+            "type": "human",
+            "display_name": "操作员"
+        }
+    },
+
+    "patterns": [
+        {
+            "_comment": "前缀匹配：以 dog 开头的实体视为侦察机器人",
+            "prefix": "dog",
+            "capabilities": ["patrol", "detect", "move"],
+            "type": "robot"
+        },
+        {
+            "_comment": "前缀匹配：以 B_Hero_ 开头的实体视为人类操作员",
+            "prefix": "B_Hero_",
+            "capabilities": ["move", "approve", "report"],
+            "type": "human"
+        },
+        {
+            "_comment": "前缀匹配：以 robot_ 开头",
+            "prefix": "robot_",
+            "capabilities": ["move", "scan", "manipulate", "transport"],
+            "type": "robot"
+        },
+        {
+            "_comment": "前缀匹配：以 drone_ 开头",
+            "prefix": "drone_",
+            "capabilities": ["move", "scan", "detect", "surveil"],
+            "type": "robot"
+        }
+    ],
+
+    "defaults": {
+        "robot": ["move"],
+        "human": ["approve", "report"]
+    }
+}

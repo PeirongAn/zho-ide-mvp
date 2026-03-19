@@ -3,8 +3,10 @@ import { injectable, inject, postConstruct } from '@theia/core/shared/inversify'
 import { ReactWidget } from '@theia/core/lib/browser/widgets/react-widget';
 import { Message } from '@theia/core/lib/browser/widgets/widget';
 import { ExtractableWidget } from '@theia/core/lib/browser/widgets';
-import { LOG_PANEL_ID, LOG_PANEL_LABEL, LogEntry, LogLevel } from '../common/protocol';
+import { LOG_PANEL_ID, LOG_PANEL_LABEL, LogEntry, LogLevel, MessageDirection } from '../common/protocol';
 import { LogAggregator } from './log-aggregator';
+import { NodePanelService } from 'zho-node-panel/lib/browser/node-panel-service';
+import { optional } from '@theia/core/shared/inversify';
 
 import './style.css';
 
@@ -214,9 +216,14 @@ export class LogPanelWidget extends ReactWidget implements ExtractableWidget {
     @inject(LogAggregator)
     protected readonly logAggregator: LogAggregator;
 
+    @inject(NodePanelService) @optional()
+    protected readonly nodePanelService: NodePanelService | undefined;
+
     protected logs: LogEntry[] = [];
     protected nodeFilter: string = 'all';
     protected levelFilter: string = 'all';
+    protected sourceFilter: string = 'all';
+    protected directionFilter: string = 'all';
     protected autoScroll: boolean = true;
     protected logContentRef: HTMLDivElement | null = null;
 
@@ -241,6 +248,35 @@ export class LogPanelWidget extends ReactWidget implements ExtractableWidget {
 
         this.logs = this.logAggregator.getLogs();
         this.update();
+
+        if (this.nodePanelService) {
+            (this.nodePanelService as any).onRuntimeAlert?.((data: any) => {
+                if (!data) return;
+                const level: LogLevel = data.severity === 'critical' ? 'error'
+                    : data.severity === 'warning' ? 'warn' : 'info';
+                this.logAggregator.addLog(
+                    data.entity_id || 'runtime',
+                    level,
+                    `[Runtime] ${data.alert_type || 'alert'}: ${data.message || JSON.stringify(data)}`,
+                    'runtime',
+                );
+            });
+
+            (this.nodePanelService as any).onAllocationTrace?.((data: any) => {
+                if (!Array.isArray(data)) return;
+                for (const entry of data) {
+                    const assigned = entry.assigned?.join(', ') || '?';
+                    const score = entry.scores?.[0]?.total;
+                    const scoreStr = score !== undefined ? ` (score: ${score.toFixed(3)})` : '';
+                    this.logAggregator.addLog(
+                        'allocator',
+                        'info',
+                        `[Allocator] subtask "${entry.subtask_id}" → ${assigned}${scoreStr}`,
+                        'allocator',
+                    );
+                }
+            });
+        }
     }
 
     protected scrollToBottom(): void {
@@ -259,9 +295,11 @@ export class LogPanelWidget extends ReactWidget implements ExtractableWidget {
     }
 
     protected getFilteredLogs(): LogEntry[] {
-        const filter: { nodeId?: string; level?: LogLevel } = {};
+        const filter: { nodeId?: string; level?: LogLevel; source?: string; direction?: MessageDirection } = {};
         if (this.nodeFilter !== 'all') filter.nodeId = this.nodeFilter;
         if (this.levelFilter !== 'all') filter.level = this.levelFilter as LogLevel;
+        if (this.sourceFilter !== 'all') filter.source = this.sourceFilter;
+        if (this.directionFilter !== 'all') filter.direction = this.directionFilter as MessageDirection;
         return this.logAggregator.getLogs(filter);
     }
 
@@ -274,6 +312,16 @@ export class LogPanelWidget extends ReactWidget implements ExtractableWidget {
 
     protected handleLevelFilterChange = (e: React.ChangeEvent<HTMLSelectElement>): void => {
         this.levelFilter = e.target.value;
+        this.update();
+    };
+
+    protected handleSourceFilterChange = (e: React.ChangeEvent<HTMLSelectElement>): void => {
+        this.sourceFilter = e.target.value;
+        this.update();
+    };
+
+    protected handleDirectionFilterChange = (e: React.ChangeEvent<HTMLSelectElement>): void => {
+        this.directionFilter = e.target.value;
         this.update();
     };
 
@@ -330,15 +378,25 @@ export class LogPanelWidget extends ReactWidget implements ExtractableWidget {
     protected renderLogEntry(log: LogEntry): React.ReactNode {
         const parsed = parseLogMessage(log.message);
         const hasDetail = parsed.json !== null || parsed.bodyText !== null;
+        const isTrace = log.source === 'trace';
+        const isRuntime = log.source === 'runtime' || log.source === 'allocator';
+        const dirArrow = log.direction === 'inbound' ? '⇒' : log.direction === 'outbound' ? '⇐' : '';
+        const channelCls = log.channel ? ` ch-${log.channel}` : '';
 
         return (
             <div
                 key={log.id}
-                className={`log-entry${hasDetail ? ' expandable' : ''}`}
+                className={`log-entry${hasDetail ? ' expandable' : ''}${isTrace ? ' trace-entry' : ''}${isRuntime ? ' runtime-entry' : ''}${channelCls}`}
                 onClick={hasDetail ? () => this.openDialog(log) : undefined}
             >
                 <span className="log-timestamp">{formatTime(log.timestamp)}</span>
-                <span className={`log-level ${log.level}`}>{log.level}</span>
+                {isTrace && dirArrow
+                    ? <span className={`log-direction ${log.direction}`} title={log.direction}>{dirArrow}</span>
+                    : <span className={`log-level ${log.level}`}>{log.level}</span>
+                }
+                {isTrace && log.channel && (
+                    <span className={`log-channel ch-${log.channel}`}>{log.channel}</span>
+                )}
                 <span className="log-node" title={log.nodeId}>{log.nodeId}</span>
                 <span className="log-message">
                     {hasDetail && <span className="log-toggle">▶ </span>}
@@ -386,6 +444,7 @@ export class LogPanelWidget extends ReactWidget implements ExtractableWidget {
     protected render(): React.ReactNode {
         const filteredLogs = this.getFilteredLogs();
         const nodes = this.getUniqueNodes();
+        const sources = this.logAggregator.getUniqueSources();
 
         return (
             <div className="log-panel">
@@ -410,6 +469,25 @@ export class LogPanelWidget extends ReactWidget implements ExtractableWidget {
                         <option value="warn">警告</option>
                         <option value="info">信息</option>
                         <option value="debug">调试</option>
+                    </select>
+                    <select
+                        className="source-filter"
+                        value={this.sourceFilter}
+                        onChange={this.handleSourceFilterChange}
+                    >
+                        <option value="all">全部来源</option>
+                        {sources.map(s => (
+                            <option key={s} value={s}>{s}</option>
+                        ))}
+                    </select>
+                    <select
+                        className="direction-filter"
+                        value={this.directionFilter}
+                        onChange={this.handleDirectionFilterChange}
+                    >
+                        <option value="all">全部方向</option>
+                        <option value="inbound">⇒ 入站</option>
+                        <option value="outbound">⇐ 出站</option>
                     </select>
                     <button onClick={this.handleClearLogs}>清空</button>
                     <div className="auto-scroll-indicator">

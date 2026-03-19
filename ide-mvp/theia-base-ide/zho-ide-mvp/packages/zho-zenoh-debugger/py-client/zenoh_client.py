@@ -20,13 +20,25 @@ Zho IDE — Zenoh Python Client
   # 列出 manifest 中所有消息类型
   python zenoh_client.py list
 
-  # 发送预置的示例消息
+  # 发送预置的示例消息 (含人类 + 机器人注册/状态)
   python zenoh_client.py demo
+
+  # 与 UE 共存：只模拟设备层电量/掉线 (UE 负责 pose/cognitive)
+  python zenoh_client.py mock-devices
+  python zenoh_client.py mock-devices --entity operator-01 --interval 3
+  python zenoh_client.py mock-devices --glove-offline-at 30   # 30秒后手套掉线测试降级
+
+  # 无 UE 独立测试：完整模拟操作员所有状态 (pose + cognitive + devices)
+  python zenoh_client.py mock-human
+  python zenoh_client.py mock-human --entity operator-01 --interval 2 --duration 300
+  python zenoh_client.py mock-human --glove-offline-at 30
 """
 
 import argparse
 import json
+import math
 import os
+import random
 import sys
 import time
 
@@ -263,32 +275,158 @@ def cmd_demo(args):
     ts = int(time.time() * 1000)
 
     demos = [
+        # ── Robot registration ────────────────────────────────────────────
         {
-            "desc": "注册机器人 robot-001",
+            "desc": "注册机器人 robot-001 (含 param_defs)",
             "topic": "zho/entity/registry",
             "proto": "zho.MachineRegistration",
             "data": {
+                "entity_id": "robot-001",
                 "entityId": "robot-001",
-                "displayName": "巡逻机器人 Alpha",
+                "display_name": "巡逻犬 Alpha",
+                "displayName": "巡逻犬 Alpha",
+                "category": "ENTITY_MACHINE",
+                "machine_type": "MT_ROBOT",
                 "machineType": "MT_ROBOT",
-                "capabilities": ["locomotion", "lidar", "camera"],
                 "action": "REG_REGISTER",
+                "capabilities": ["navigation", "patrol", "follow_by_path", "scan"],
+                "structured_capabilities": [
+                    {
+                        "id": "navigation",
+                        "name": "自主导航",
+                        "mode": "MODE_AUTONOMOUS",
+                        "proficiency": 0.9,
+                        "params": {"max_speed": "3.0", "nav_mesh": "true"},
+                        "param_defs": [
+                            {"name": "target", "type": "vec3", "required": True, "source": "llm|human", "input_mode": "point_pick", "description": "目标点，UE 自行寻路"},
+                            {"name": "speed", "type": "float", "required": False, "source": "llm", "input_mode": "auto", "default_value": "2.0"},
+                        ],
+                    },
+                    {
+                        "id": "patrol",
+                        "name": "区域巡逻",
+                        "mode": "MODE_AUTONOMOUS",
+                        "proficiency": 0.85,
+                        "params": {"max_waypoints": "20"},
+                        "param_defs": [
+                            {"name": "zone_id", "type": "string", "required": True, "source": "llm", "input_mode": "auto", "description": "巡逻区域标识"},
+                            {"name": "pattern", "type": "string", "required": False, "source": "llm", "input_mode": "auto", "default_value": "perimeter", "enum": ["perimeter", "grid", "random"]},
+                        ],
+                    },
+                    {
+                        "id": "follow_by_path",
+                        "name": "路径跟随",
+                        "mode": "MODE_REMOTE_CONTROL",
+                        "proficiency": 1.0,
+                        "params": {"max_speed": "3.0"},
+                        "param_defs": [
+                            {"name": "waypoints", "type": "array<vec3>", "required": True, "source": "human", "input_mode": "path_draw", "description": "路径点序列"},
+                            {"name": "speed", "type": "float", "required": False, "source": "llm", "input_mode": "auto", "default_value": "1.5"},
+                            {"name": "loop", "type": "bool", "required": False, "source": "llm", "input_mode": "auto", "default_value": "false"},
+                        ],
+                    },
+                    {
+                        "id": "scan",
+                        "name": "环境扫描",
+                        "mode": "MODE_SUPERVISED",
+                        "proficiency": 0.7,
+                        "params": {"range_m": "30"},
+                        "param_defs": [
+                            {"name": "zone_id", "type": "string", "required": True, "source": "llm", "input_mode": "auto"},
+                        ],
+                    },
+                ],
             },
         },
+        # ── Human registration ────────────────────────────────────────────
+        {
+            "desc": "注册操作员 operator-01 (含设备 + 认知画像)",
+            "topic": "zho/entity/registry",
+            "proto": "",
+            "data": {
+                "entity_id": "operator-01",
+                "display_name": "操作员张三",
+                "category": "ENTITY_HUMAN",
+                "role": "ROLE_OPERATOR",
+                "action": "REG_REGISTER",
+                "authority_level": "operator",
+                "devices": [
+                    {
+                        "device_id": "ring_01",
+                        "type": "ring",
+                        "status": "online",
+                        "channels": ["tap_command", "haptic_alert"],
+                        "constraints": {"battery": 0.95},
+                    },
+                    {
+                        "device_id": "xr_01",
+                        "type": "xr_glasses",
+                        "status": "online",
+                        "channels": ["spatial_view", "ar_marking", "gaze_select", "video_feed"],
+                        "constraints": {"battery": 0.80, "render_fps": "60"},
+                    },
+                    {
+                        "device_id": "glove_01",
+                        "type": "glove",
+                        "status": "online",
+                        "channels": ["gesture_control", "hand_tracking", "force_feedback"],
+                        "constraints": {"battery": 0.70},
+                    },
+                ],
+                "cognitive_profile": {
+                    "max_concurrent_tasks": 3,
+                    "decision_accuracy": 0.85,
+                    "avg_response_sec": 8.0,
+                },
+                "metadata": {"station": "control-room-A"},
+            },
+        },
+        # ── Robot state ───────────────────────────────────────────────────
         {
             "desc": "机器人状态上报",
             "topic": "zho/entity/robot-001/state",
             "proto": "zho.MachineStateUpdate",
             "data": {
                 "entityId": "robot-001",
+                "entity_id": "robot-001",
+                "category": "ENTITY_MACHINE",
+                "entity_type": "robot",
                 "pose": {"x": 100.5, "y": 200.3, "z": 0.0},
                 "yaw": 45.0,
                 "state": "ELS_MOVING",
                 "velocity": {"linearX": 1.5, "linearY": 0.0, "angularZ": 0.1},
                 "battery": 0.85,
+                "capabilities": ["navigation", "patrol", "follow_by_path", "scan"],
                 "timestamp": ts,
             },
         },
+        # ── Human state ──────────────────────────────────────────────────
+        {
+            "desc": "操作员状态上报 (含设备状态)",
+            "topic": "zho/entity/operator-01/state",
+            "proto": "",
+            "data": {
+                "entity_id": "operator-01",
+                "name": "operator-01",
+                "category": "ENTITY_HUMAN",
+                "entity_type": "human",
+                "role": "ROLE_OPERATOR",
+                "skill_level": "SKILL_EXPERT",
+                "pose": {"x": 50.0, "y": 80.0, "z": 0.0},
+                "yaw": 0.0,
+                "state": "ELS_IDLE",
+                "cognitive_load": 0.3,
+                "fatigue_level": 0.1,
+                "current_task_count": 1,
+                "device_status": [
+                    {"device_id": "ring_01", "status": "online", "battery": 0.90},
+                    {"device_id": "xr_01", "status": "online", "battery": 0.75},
+                    {"device_id": "glove_01", "status": "online", "battery": 0.70},
+                ],
+                "timestamp": ts,
+            },
+        },
+        # ── Control commands ──────────────────────────────────────────────
         {
             "desc": "传送命令",
             "topic": "zho/entity/robot-001/control/teleport",
@@ -347,6 +485,202 @@ def cmd_demo(args):
 
 
 # ---------------------------------------------------------------------------
+# mock-devices: device-only state simulation (co-exist with UE)
+# ---------------------------------------------------------------------------
+
+def cmd_mock_devices(args):
+    """与 UE 共存模式：只模拟设备层 device_status，不发 pose/cognitive（由 UE 负责）。
+
+    适用场景：UE 已在线并持续上报人类位姿和认知状态，但真实穿戴设备
+    （指环/XR 眼镜/手套）尚未接入，需要 mock 设备电量、在线/离线变化
+    以触发 HMTA 超图的能力降级/恢复逻辑。
+
+    用法:
+        python zenoh_client.py mock-devices
+        python zenoh_client.py mock-devices --entity operator-01 --interval 3
+        python zenoh_client.py mock-devices --glove-offline-at 30
+    """
+    entity_id = args.entity
+    interval = args.interval
+    duration = args.duration
+    glove_offline_at = getattr(args, "glove_offline_at", -1)
+
+    devices = [
+        {"device_id": "ring_01",  "battery": 0.95, "status": "online", "drain_rate": 0.001},
+        {"device_id": "xr_01",   "battery": 0.80, "status": "online", "drain_rate": 0.003},
+        {"device_id": "glove_01", "battery": 0.70, "status": "online", "drain_rate": 0.002},
+    ]
+
+    print(f"=== Mock Devices (co-exist mode): {entity_id} — every {interval}s for {duration}s ===")
+    print("    [note] Only device_status is sent; UE handles pose & cognitive_load.")
+    if glove_offline_at > 0:
+        print(f"    [scenario] glove_01 will go offline at t={glove_offline_at}s")
+    print()
+
+    start = time.time()
+    tick = 0
+
+    with _open_session(args.connect) as session:
+        while True:
+            elapsed = time.time() - start
+            if elapsed >= duration:
+                break
+
+            tick += 1
+            ts = int(time.time() * 1000)
+
+            # Battery drain for online devices
+            for d in devices:
+                if d["status"] == "online":
+                    d["battery"] = max(0.0, d["battery"] - d["drain_rate"] * interval)
+                    if d["battery"] <= 0.0:
+                        d["status"] = "offline"
+                        print(f"  [t={elapsed:.0f}s] ⚠ {d['device_id']} battery depleted → offline")
+
+            # Glove offline scenario trigger
+            if glove_offline_at > 0 and elapsed >= glove_offline_at:
+                glove = next((d for d in devices if d["device_id"] == "glove_01"), None)
+                if glove and glove["status"] == "online":
+                    glove["status"] = "offline"
+                    glove["battery"] = 0.0
+                    print(f"  [t={elapsed:.0f}s] ⚠ glove_01 forced offline (scenario trigger)")
+
+            # Only publish device_status — UE owns the rest of the state
+            state_msg = {
+                "entity_id": entity_id,
+                "category": "ENTITY_HUMAN",
+                "entity_type": "human",
+                "device_status": [
+                    {"device_id": d["device_id"], "status": d["status"], "battery": round(d["battery"], 3)}
+                    for d in devices
+                ],
+                "timestamp": ts,
+            }
+
+            topic = f"zho/entity/{entity_id}/state"
+            payload, enc = encode_message("", state_msg)
+            session.put(topic, payload)
+
+            online_count = sum(1 for d in devices if d["status"] == "online")
+            batteries = " | ".join(f"{d['device_id']}: {d['battery']:.2f}" for d in devices)
+            print(
+                f"  [{tick:>4}] t={elapsed:>6.1f}s  devices={online_count}/3  [{batteries}]"
+            )
+
+            time.sleep(interval)
+
+    print(f"\n=== Mock Devices complete ({tick} ticks, {elapsed:.1f}s) ===")
+
+
+# ---------------------------------------------------------------------------
+# mock-human: continuous human state simulation
+# ---------------------------------------------------------------------------
+
+def cmd_mock_human(args):
+    """持续模拟操作员状态上报：电量衰减、认知负荷波动、设备随机掉线/恢复。
+
+    用法:
+        python zenoh_client.py mock-human
+        python zenoh_client.py mock-human --entity operator-01 --interval 2 --duration 300
+        python zenoh_client.py mock-human --glove-offline-at 30   # 30秒后手套掉线
+    """
+    entity_id = args.entity
+    interval = args.interval
+    duration = args.duration
+    glove_offline_at = getattr(args, "glove_offline_at", -1)
+
+    devices = [
+        {"device_id": "ring_01",  "type": "ring",       "battery": 0.95, "status": "online", "drain_rate": 0.001},
+        {"device_id": "xr_01",   "type": "xr_glasses", "battery": 0.80, "status": "online", "drain_rate": 0.003},
+        {"device_id": "glove_01", "type": "glove",      "battery": 0.70, "status": "online", "drain_rate": 0.002},
+    ]
+
+    base_cognitive_load = 0.3
+    base_fatigue = 0.1
+    task_count = 1
+    pose_x, pose_y = 50.0, 80.0
+
+    print(f"=== Mock Human: {entity_id} — publishing state every {interval}s for {duration}s ===")
+    if glove_offline_at > 0:
+        print(f"    [scenario] glove_01 will go offline at t={glove_offline_at}s")
+    print()
+
+    start = time.time()
+    tick = 0
+
+    with _open_session(args.connect) as session:
+        while True:
+            elapsed = time.time() - start
+            if elapsed >= duration:
+                break
+
+            tick += 1
+            ts = int(time.time() * 1000)
+
+            # --- Battery drain ---
+            for d in devices:
+                if d["status"] == "online":
+                    d["battery"] = max(0.0, d["battery"] - d["drain_rate"] * interval)
+                    if d["battery"] <= 0.0:
+                        d["status"] = "offline"
+                        print(f"  [t={elapsed:.0f}s] ⚠ {d['device_id']} battery depleted → offline")
+
+            # --- Glove offline scenario ---
+            if glove_offline_at > 0 and elapsed >= glove_offline_at:
+                glove = next((d for d in devices if d["device_id"] == "glove_01"), None)
+                if glove and glove["status"] == "online":
+                    glove["status"] = "offline"
+                    glove["battery"] = 0.0
+                    print(f"  [t={elapsed:.0f}s] ⚠ glove_01 forced offline (scenario trigger)")
+
+            # --- Cognitive load fluctuation (sinusoidal + noise) ---
+            cognitive_load = base_cognitive_load + 0.15 * math.sin(elapsed / 30.0) + random.uniform(-0.05, 0.05)
+            cognitive_load = max(0.0, min(1.0, cognitive_load))
+
+            # --- Fatigue increases slowly ---
+            fatigue = min(1.0, base_fatigue + elapsed / duration * 0.4 + random.uniform(-0.02, 0.02))
+
+            # --- Slight position drift ---
+            pose_x += random.uniform(-0.5, 0.5)
+            pose_y += random.uniform(-0.5, 0.5)
+
+            state_msg = {
+                "entity_id": entity_id,
+                "name": entity_id,
+                "category": "ENTITY_HUMAN",
+                "entity_type": "human",
+                "role": "ROLE_OPERATOR",
+                "skill_level": "SKILL_EXPERT",
+                "pose": {"x": round(pose_x, 1), "y": round(pose_y, 1), "z": 0.0},
+                "yaw": 0.0,
+                "state": "ELS_IDLE",
+                "cognitive_load": round(cognitive_load, 3),
+                "fatigue_level": round(fatigue, 3),
+                "current_task_count": task_count,
+                "device_status": [
+                    {"device_id": d["device_id"], "status": d["status"], "battery": round(d["battery"], 3)}
+                    for d in devices
+                ],
+                "timestamp": ts,
+            }
+
+            topic = f"zho/entity/{entity_id}/state"
+            payload, enc = encode_message("", state_msg)
+            session.put(topic, payload)
+
+            online_count = sum(1 for d in devices if d["status"] == "online")
+            batteries = " | ".join(f"{d['device_id']}: {d['battery']:.2f}" for d in devices)
+            print(
+                f"  [{tick:>4}] t={elapsed:>6.1f}s  cog={cognitive_load:.2f}  fat={fatigue:.2f}  "
+                f"devices={online_count}/3  [{batteries}]"
+            )
+
+            time.sleep(interval)
+
+    print(f"\n=== Mock Human complete ({tick} ticks, {elapsed:.1f}s) ===")
+
+
+# ---------------------------------------------------------------------------
 # CLI
 # ---------------------------------------------------------------------------
 def main():
@@ -380,7 +714,21 @@ def main():
     sub.add_parser("list", help="列出 manifest 中所有消息类型")
 
     # demo
-    sub.add_parser("demo", help="发送预置示例消息")
+    sub.add_parser("demo", help="发送预置示例消息 (含人类 + 机器人)")
+
+    # mock-devices
+    p_md = sub.add_parser("mock-devices", help="仅模拟设备层 device_status (与 UE 共存，不发 pose/cognitive)")
+    p_md.add_argument("--entity", default="operator-01", help="操作员 entity_id (default: operator-01)")
+    p_md.add_argument("--interval", type=float, default=3.0, help="上报间隔秒数 (default: 3.0)")
+    p_md.add_argument("--duration", type=float, default=300.0, help="模拟总时长秒数 (default: 300)")
+    p_md.add_argument("--glove-offline-at", type=float, default=-1, help="手套设备在第 N 秒强制离线 (测试降级)")
+
+    # mock-human
+    p_mh = sub.add_parser("mock-human", help="持续模拟操作员状态上报 (电量衰减/设备掉线/认知波动)")
+    p_mh.add_argument("--entity", default="operator-01", help="操作员 entity_id (default: operator-01)")
+    p_mh.add_argument("--interval", type=float, default=2.0, help="上报间隔秒数 (default: 2.0)")
+    p_mh.add_argument("--duration", type=float, default=300.0, help="模拟总时长秒数 (default: 300)")
+    p_mh.add_argument("--glove-offline-at", type=float, default=-1, help="手套设备在第 N 秒强制离线 (测试降级)")
 
     args = parser.parse_args()
 
@@ -397,6 +745,8 @@ def main():
         "sub": cmd_subscribe,
         "list": cmd_list,
         "demo": cmd_demo,
+        "mock-devices": cmd_mock_devices,
+        "mock-human": cmd_mock_human,
     }
     handlers[args.command](args)
 

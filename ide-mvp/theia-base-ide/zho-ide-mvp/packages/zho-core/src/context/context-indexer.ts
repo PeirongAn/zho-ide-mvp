@@ -1,8 +1,14 @@
 /**
  * Context Indexer - 实时实体上下文聚合
  *
- * 订阅 Zenoh 设备状态/遥测数据，维护实体快照缓存，
- * 合并 CentralRegistry 的静态元数据
+ * 职责（解耦后）：
+ *   1. Zenoh 订阅管理（entity/state, device/state, device/telemetry）
+ *   2. 实体快照缓存管理（增删改查、TTL 驱逐）
+ *   3. Registry 同步（SchemaRegistry + CapabilityRegistry）
+ *   4. 状态锁定 / 驱逐 / UAID 映射
+ *
+ * 协议解析职责已完全迁移到 EntitySourceAdaptor 实现（ProtoEntityAdaptor 等），
+ * ContextIndexer 不再感知具体协议格式。
  */
 
 import { injectable, inject, optional } from '@theia/core/shared/inversify';
@@ -19,7 +25,8 @@ import {
 import type { SchemaRegistry } from '../registry/schema-registry';
 import type { CapabilityRegistry } from '../registry/capability-registry';
 import type { EventBus } from '../infra/event-bus';
-import { ProtoAdapter } from '../registry/proto-adapter';
+import type { EntitySourceAdaptor } from '../adaptor/entity-source-adaptor';
+import { ProtoEntityAdaptor } from '../adaptor/proto-entity-adaptor';
 
 /**
  * 上下文更新事件
@@ -57,15 +64,24 @@ export class ContextIndexer {
 
     protected stateOverrides: Map<string, { state: EntityState; until: number }> = new Map();
     protected entityLogThrottle?: Map<string, number>;
-    protected zepFieldsLogged = false;
     protected lastBroadcast: Map<string, number> = new Map();
     protected readonly HEARTBEAT_INTERVAL = 5000;
 
     /** UAID（topic 路径中的 ID）→ 稳定 entityId（JSON body 中的 ID）映射 */
     protected uaidMap: Map<string, string> = new Map();
 
-    /** Proto 适配器：将 Protobuf 数据转换为 Base + Extensions 格式 */
-    protected protoAdapter = new ProtoAdapter();
+    /** 运动推断：上一帧 pose + 时间戳 */
+    protected lastPoseSnapshot: Map<string, { pose: EntityPose; ts: number }> = new Map();
+    /** 运动推断：当前推断出的运动状态 */
+    protected inferredMotion: Map<string, boolean> = new Map();
+    protected readonly MOTION_POSE_THRESHOLD = 5;
+    protected readonly MOTION_STILL_TIMEOUT = 2000;
+
+    /**
+     * 实体数据源适配器（可插拔）
+     * 默认使用 ProtoEntityAdaptor，可通过 setAdaptor() 替换为 ROS2Adaptor / MQTTAdaptor 等
+     */
+    protected adaptor: EntitySourceAdaptor = new ProtoEntityAdaptor();
 
     // 事件
     protected readonly onContextUpdateEmitter = new Emitter<ContextUpdateEvent>();
@@ -93,6 +109,26 @@ export class ContextIndexer {
         this.schemaRegistry = opts.schemaRegistry;
         this.capabilityRegistry = opts.capabilityRegistry;
         this.eventBus = opts.eventBus;
+    }
+
+    /**
+     * 设置实体数据源适配器（依赖注入入口）
+     *
+     * 默认已注入 ProtoEntityAdaptor。若需接入 ROS2、MQTT 等协议，
+     * 在 start() 之前调用此方法替换适配器。
+     *
+     * @param adaptor  实现 EntitySourceAdaptor 接口的适配器实例
+     */
+    setAdaptor(adaptor: EntitySourceAdaptor): void {
+        this.adaptor = adaptor;
+        console.log(`[ContextIndexer] Adaptor set: ${adaptor.protocol}`);
+    }
+
+    /**
+     * 获取当前使用的适配器（用于测试或扩展）
+     */
+    getAdaptor(): EntitySourceAdaptor {
+        return this.adaptor;
     }
 
     /**
@@ -214,6 +250,32 @@ export class ContextIndexer {
             role: partial.role || existing?.role,
         };
 
+        // ── 运动推断：当 UE 报告 IDLE 但 pose 在变时，推断为 MOVING ──
+        if (!this.stateOverrides.has(entityId) && this.isMachineType(snapshot.entityType)) {
+            const prev = this.lastPoseSnapshot.get(entityId);
+            const now = Date.now();
+            const hasPoseDelta = prev && this.poseDist(prev.pose, snapshot.pose) > this.MOTION_POSE_THRESHOLD;
+
+            if (hasPoseDelta) {
+                if (!this.inferredMotion.get(entityId)) {
+                    this.inferredMotion.set(entityId, true);
+                    console.log(`[ContextIndexer] Motion inferred: ${entityId} IDLE → MOVING (pose delta)`);
+                }
+                snapshot.state = 'MOVING';
+                this.lastPoseSnapshot.set(entityId, { pose: { ...snapshot.pose }, ts: now });
+            } else if (this.inferredMotion.get(entityId)) {
+                const lastMoveTs = prev?.ts || 0;
+                if (now - lastMoveTs > this.MOTION_STILL_TIMEOUT) {
+                    this.inferredMotion.set(entityId, false);
+                    console.log(`[ContextIndexer] Motion cleared: ${entityId} MOVING → IDLE (still for ${now - lastMoveTs}ms)`);
+                } else {
+                    snapshot.state = 'MOVING';
+                }
+            } else {
+                this.lastPoseSnapshot.set(entityId, { pose: { ...snapshot.pose }, ts: now });
+            }
+        }
+
         this.syncToRegistries(snapshot);
 
         const dataChanged = !existing
@@ -244,7 +306,7 @@ export class ContextIndexer {
      */
     protected syncToRegistries(snapshot: EntitySnapshot): void {
         if (this.schemaRegistry) {
-            const entityBase = this.protoAdapter.snapshotToEntityBase(snapshot);
+            const entityBase = this.adaptor.toEntityBase(snapshot);
             this.schemaRegistry.register(snapshot.entityId, entityBase);
         }
 
@@ -266,6 +328,26 @@ export class ContextIndexer {
         return Math.abs(a.x - b.x) > threshold
             || Math.abs(a.y - b.y) > threshold
             || Math.abs(a.z - b.z) > threshold;
+    }
+
+    protected poseDist(a: EntityPose, b: EntityPose): number {
+        const dx = a.x - b.x;
+        const dy = a.y - b.y;
+        const dz = a.z - b.z;
+        return Math.sqrt(dx * dx + dy * dy + dz * dz);
+    }
+
+    private static readonly MACHINE_ENTITY_TYPES = new Set([
+        'machine', 'robot', 'uav', 'ugv', 'vehicle', 'mech', 'drone', 'other',
+    ]);
+
+    /**
+     * 判断 entityType 是否属于机器类别（robot/uav/vehicle/mech 等均视为 machine）。
+     * 原先只匹配 'machine'，导致由 inferCategoryFromName 推断出 'robot' 等子类型时
+     * 运动推断不生效。
+     */
+    protected isMachineType(entityType: string): boolean {
+        return ContextIndexer.MACHINE_ENTITY_TYPES.has(entityType);
     }
 
     /**
@@ -295,81 +377,52 @@ export class ContextIndexer {
 
     /**
      * 处理 ZEP 实体状态消息 (zho/entity/{id}/state)
+     *
+     * 解析逻辑已委托给 EntitySourceAdaptor，ContextIndexer 只负责
+     * 状态锁定检查、日志限流和快照更新。
      */
     protected handleZepEntityState(data: Uint8Array, keyexpr: string): void {
-        try {
-            const json = new TextDecoder().decode(data);
-            const state = JSON.parse(json);
-            const topicId = this.extractZepEntityId(keyexpr);
-            if (!topicId) return;
+        const parsed = this.adaptor.parseEntityState(data, keyexpr);
+        if (!parsed) return;
 
-            // 优先使用 JSON body 中的 entityId（稳定），topic 路径的 ID 可能每次 UE5 重启变化
-            const entityId = state.entityId || topicId;
+        const { entityId, topicId, partial } = parsed;
 
-            if (topicId !== entityId) {
-                this.uaidMap.set(topicId, entityId);
-            }
+        if (topicId !== entityId) {
+            this.uaidMap.set(topicId, entityId);
+        }
 
-            if (!this.zepFieldsLogged) {
-                this.zepFieldsLogged = true;
-                console.log(`[ContextIndexer] ZEP first msg keys: ${Object.keys(state).join(', ')}`);
-                console.log(`[ContextIndexer] ZEP first msg sample: ${json.substring(0, 500)}`);
-            }
-
-            const pose = state.pose as EntityPose | undefined;
-            let mappedState = this.mapState(state.state);
-
+        // 状态锁定检查
+        if (partial.state !== undefined) {
             const override = this.stateOverrides.get(entityId);
             if (override) {
                 if (Date.now() < override.until) {
-                    mappedState = override.state;
+                    partial.state = override.state;
                 } else {
                     this.stateOverrides.delete(entityId);
                 }
             }
+        }
 
-            const existing = this.snapshots.get(entityId);
-            const stateChanged = existing?.state !== mappedState;
-            const poseMoved = pose && existing?.pose && this.poseChanged(existing.pose, pose);
+        // 日志限流（仅状态变化或位置变化时打印）
+        const existing = this.snapshots.get(entityId);
+        const stateChanged = partial.state !== undefined && existing?.state !== partial.state;
+        const poseMoved = partial.pose && existing?.pose && this.poseChanged(existing.pose, partial.pose as EntityPose);
 
-            if (!this.entityLogThrottle) {
-                this.entityLogThrottle = new Map();
-            }
-            if (stateChanged || poseMoved || !this.entityLogThrottle.has(entityId)) {
-                const poseStr = pose ? `(${pose.x?.toFixed?.(0) ?? '?'},${pose.y?.toFixed?.(0) ?? '?'},${pose.z?.toFixed?.(0) ?? '?'})` : 'no-pose';
-                const nameStr = state.name ? ` name="${state.name}"` : '';
-                console.log(`[ContextIndexer] ZEP: ${entityId}${nameStr} state=${mappedState} pose=${poseStr}`);
-                this.entityLogThrottle.set(entityId, Date.now());
-                setTimeout(() => this.entityLogThrottle?.delete(entityId), 30000);
-            }
+        this.updateSnapshot(entityId, partial);
 
-            const partialUpdate: Partial<EntitySnapshot> = {
-                entityType: state.category || state.entityType || state.entity_type || 'unknown',
-                entitySubtype: state.entitySubtype || state.entity_subtype || undefined,
-                displayName: state.name || state.displayName || state.display_name || undefined,
-                pose,
-                state: mappedState,
-                capabilities: state.capabilities,
-                role: state.role || undefined,
-                commStatus: state.comm_status || state.commStatus || undefined,
-            };
-
-            if (state.extensions) {
-                partialUpdate.extensions = state.extensions;
-            }
-
-            if (state.constraints) {
-                partialUpdate.constraints = {
-                    maxSpeed: state.constraints.max_speed ?? state.constraints.maxSpeed ?? 0,
-                    maxPayload: state.constraints.max_payload ?? state.constraints.maxPayload ?? 0,
-                    maxRange: state.constraints.max_range ?? state.constraints.maxRange ?? 0,
-                    maxClimb: state.constraints.max_climb ?? state.constraints.maxClimb ?? 0,
-                };
-            }
-
-            this.updateSnapshot(entityId, partialUpdate);
-        } catch (error) {
-            console.warn('[ContextIndexer] Failed to parse ZEP entity state:', error);
+        // 在 updateSnapshot 之后打印，以反映运动推断后的实际 state
+        if (!this.entityLogThrottle) {
+            this.entityLogThrottle = new Map();
+        }
+        const finalSnapshot = this.snapshots.get(entityId);
+        const finalState = finalSnapshot?.state ?? partial.state ?? '?';
+        if (stateChanged || finalState !== (existing?.state ?? 'IDLE') || poseMoved || !this.entityLogThrottle.has(entityId)) {
+            const p = partial.pose as EntityPose | undefined;
+            const poseStr = p ? `(${p.x?.toFixed?.(0) ?? '?'},${p.y?.toFixed?.(0) ?? '?'},${p.z?.toFixed?.(0) ?? '?'})` : 'no-pose';
+            const nameStr = partial.displayName ? ` name="${partial.displayName}"` : '';
+            console.log(`[ContextIndexer] ZEP: ${entityId}${nameStr} state=${finalState} pose=${poseStr}`);
+            this.entityLogThrottle.set(entityId, Date.now());
+            setTimeout(() => this.entityLogThrottle?.delete(entityId), 30000);
         }
     }
 
@@ -377,81 +430,34 @@ export class ContextIndexer {
      * 处理旧设备状态消息 (zho/device/{id}/state, 向后兼容)
      */
     protected handleDeviceState(data: Uint8Array, keyexpr: string): void {
-        try {
-            const json = new TextDecoder().decode(data);
-            const state = JSON.parse(json);
-            const entityId = this.extractEntityId(keyexpr);
-
-            if (!entityId) return;
-
-            console.log(`[ContextIndexer] Legacy device state: ${entityId} type=${state.entityType || state.type} state=${state.state}`);
-
-            this.updateSnapshot(entityId, {
-                entityType: state.category || state.entityType || state.type || state.node_type,
-                pose: state.pose as EntityPose,
-                battery: state.battery,
-                state: this.mapState(state.state),
-                capabilities: state.capabilities,
-            });
-        } catch (error) {
-            console.warn('[ContextIndexer] Failed to parse device state:', error);
-        }
+        const parsed = this.adaptor.parseDeviceState(data, keyexpr);
+        if (!parsed) return;
+        this.updateSnapshot(parsed.entityId, parsed.partial);
     }
 
     /**
      * 处理遥测数据
      */
     protected handleTelemetry(data: Uint8Array, keyexpr: string): void {
-        try {
-            const json = new TextDecoder().decode(data);
-            const telemetry = JSON.parse(json);
-            const entityId = this.extractEntityId(keyexpr);
-
-            if (!entityId) return;
-
-            const updates: Partial<EntitySnapshot> = {};
-
-            if (telemetry.pose) {
-                updates.pose = telemetry.pose;
-            }
-            if (telemetry.velocity) {
-                updates.velocity = telemetry.velocity;
-            }
-            if (telemetry.battery !== undefined) {
-                updates.battery = telemetry.battery;
-            }
-            if (telemetry.sensors) {
-                updates.sensorStatus = new Map(Object.entries(telemetry.sensors));
-            }
-
-            this.updateSnapshot(entityId, updates);
-        } catch (error) {
-            console.warn('[ContextIndexer] Failed to parse telemetry:', error);
-        }
+        const parsed = this.adaptor.parseTelemetry(data, keyexpr);
+        if (!parsed) return;
+        this.updateSnapshot(parsed.entityId, parsed.partial);
     }
 
     /**
-     * 从 ZEP key expression 提取实体 ID
-     * 例: "zho/entity/warhound-01/state" → "warhound-01"
+     * 从 ZEP key expression 提取实体 ID（委托给 adaptor）
+     * 保留供外部代码和子类调用
      */
     protected extractZepEntityId(keyexpr: string): string | null {
-        const parts = keyexpr.split('/');
-        if (parts.length >= 4 && parts[0] === 'zho' && parts[1] === 'entity') {
-            return parts[2];
-        }
-        return null;
+        return this.adaptor.extractEntityId(keyexpr);
     }
 
     /**
-     * 从旧 Zenoh key expression 提取实体 ID
-     * 例: "zho/device/uav-001/state" → "uav-001"
+     * 从旧 Zenoh key expression 提取设备 ID（委托给 adaptor）
+     * 保留供外部代码和子类调用
      */
     protected extractEntityId(keyexpr: string): string | null {
-        const parts = keyexpr.split('/');
-        if (parts.length >= 4 && parts[0] === 'zho' && parts[1] === 'device') {
-            return parts[2];
-        }
-        return null;
+        return this.adaptor.extractDeviceId(keyexpr);
     }
 
     /**
@@ -468,23 +474,6 @@ export class ContextIndexer {
             || DEFAULT_ENTITY_CONSTRAINTS.default;
 
         return computeDynamicConstraints(staticCons, battery);
-    }
-
-    /**
-     * 映射状态字符串
-     */
-    protected mapState(state: string | undefined): EntityState {
-        if (!state) return 'IDLE';
-        const upper = state.toUpperCase();
-        if (upper === 'MOVING' || upper === 'NAVIGATING') return 'MOVING';
-        if (upper === 'WORKING' || upper === 'RUNNING' || upper === 'BUSY') return 'WORKING';
-        if (upper === 'STUCK') return 'STUCK';
-        if (upper === 'ERROR' || upper === 'FAULT') return 'ERROR';
-        if (upper === 'CHARGING') return 'CHARGING';
-        if (upper === 'DEAD') return 'DEAD';
-        if (upper === 'DESTROYED') return 'DESTROYED';
-        if (upper === 'DISCONNECTED') return 'DISCONNECTED';
-        return 'IDLE';
     }
 
     protected evictedIds = new Set<string>();

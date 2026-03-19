@@ -1,0 +1,110 @@
+syntax = "proto3";
+package zho;
+
+// =============================================
+// Runtime 领域 — 运行时监控与回调
+// 运行态：实体执行状态、健康监测、告警、IDE 回调
+// =============================================
+
+// 单个实体的心跳存活状态
+message EntityLivenessEntry {
+    string entity_id = 1;
+    string display_name = 2;
+    bool alive = 3;
+    int64 last_heartbeat_ms = 4;
+    float battery = 5;                  // 0.0~1.0
+    string lifecycle_state = 6;         // EntityLifecycleState 的字符串表示
+    float task_completion = 7;          // 当前任务完成进度 0.0~1.0
+    int64 timestamp = 8;
+}
+
+// 运行时整体状态快照
+// Zenoh: zho/runtime/status
+message RuntimeStatus {
+    string session_id = 1;
+    bool connected = 2;
+    repeated EntityLivenessEntry entity_liveness = 3;
+    int32 active_task_count = 4;
+    int32 reallocation_count = 5;       // 本次会话累计重分配次数
+    int32 ide_callback_count = 6;       // IDE 回调累计次数
+    int64 session_duration_ms = 7;
+    int64 timestamp = 8;
+}
+
+// 重分配事件（某实体故障/降级触发自动重分配）
+message ReallocationEvent {
+    string event_id = 1;
+    string task_id = 2;
+    string step_id = 3;
+    string original_entity_id = 4;
+    string new_entity_id = 5;
+    string trigger_reason = 6;          // "battery_low", "disconnected", "task_failed", "rule_triggered"
+    float new_allocation_score = 7;
+    int64 timestamp = 8;
+}
+
+// 运行时告警
+// Zenoh: zho/runtime/alert
+message RuntimeAlert {
+    string alert_id = 1;
+    string entity_id = 2;
+    string alert_type = 3;              // "battery_critical", "disconnected", "task_failed", "reallocation"
+    string message = 4;
+    enum AlertLevel {
+        ALERT_INFO = 0;
+        ALERT_WARNING = 1;
+        ALERT_ERROR = 2;
+        ALERT_CRITICAL = 3;
+    }
+    AlertLevel level = 5;
+    ReallocationEvent reallocation = 6; // 若告警触发了重分配，附带事件
+    int64 timestamp = 7;
+}
+
+// 健康检查报告（hmta-service HealthMonitor 输出）
+message HealthReport {
+    string report_id = 1;
+    string entity_id = 2;
+    bool healthy = 3;
+    repeated string failed_checks = 4;  // 失败的检查项
+    repeated string warnings = 5;
+    int64 check_interval_ms = 6;
+    int64 last_heartbeat_ms = 7;
+    int64 timestamp = 8;
+}
+
+// IDE 回调请求（Runtime → IDE，需人工介入决策）
+// Zenoh: zho/runtime/ide/callback
+message IDECallbackRequest {
+    string callback_id = 1;
+    string task_id = 2;
+    string callback_type = 3;           // "reallocation_confirm", "human_gate", "anomaly_review"
+    string message = 4;
+    map<string, string> context = 5;    // 附带上下文数据（JSON 序列化后的键值对）
+    repeated string action_options = 6; // 可选操作列表（用于人工选择）
+    int64 timeout_sec = 7;
+    int64 timestamp = 8;
+}
+
+// IDE 回调响应（IDE → Runtime）
+// Zenoh: zho/runtime/ide/callback/ack
+message IDECallbackAck {
+    string callback_id = 1;
+    string selected_action = 2;
+    string operator_id = 3;
+    string comment = 4;
+    int64 responded_at = 5;
+    int64 latency_ms = 6;
+}
+
+// 规则触发事件（规则引擎评估后的回调通知）
+message RuleTriggeredEvent {
+    string rule_id = 1;
+    string rule_name = 2;
+    string entity_id = 3;
+    string condition_met = 4;           // 触发条件描述
+    string action_taken = 5;            // 已自动执行的动作（若有）
+    bool requires_human_confirm = 6;
+    IDECallbackRequest callback_request = 7;  // 若需人工介入，附带回调请求
+    int64 timestamp = 8;
+}

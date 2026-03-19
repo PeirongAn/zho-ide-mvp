@@ -5,6 +5,7 @@ import {
     CHUNK_HEADER_SIZE,
     VideoFrame,
     ActorStreamInfo,
+    DetectionResult,
     VideoStreamService,
     VideoStreamClient,
     parseActorDisplayName,
@@ -51,6 +52,7 @@ export class VideoBackendService implements BackendApplicationContribution, Vide
     private frameBuffers = new Map<string, ChunkBuffer>();
     private actors = new Map<string, ActorState>();
     private cleanupTimer: ReturnType<typeof setInterval> | null = null;
+    private detectionSubscriber: any = null;
 
     @postConstruct()
     protected init(): void {
@@ -283,6 +285,18 @@ export class VideoBackendService implements BackendApplicationContribution, Vide
                 (data, keyexpr) => this.onChunkReceived(data, keyexpr),
             );
             console.log(`[VideoPanel] Subscribed to: ${topicPattern}`);
+
+            const detectionTopic = 'actor/*/detection/result';
+            try {
+                this.detectionSubscriber = await this.zenohClient.subscribe(
+                    detectionTopic,
+                    (data) => this.onDetectionReceived(data),
+                );
+                console.log(`[VideoPanel] Detection subscribed: ${detectionTopic}`);
+            } catch (detErr: any) {
+                console.warn(`[VideoPanel] Detection subscribe failed (non-fatal):`, detErr?.message);
+            }
+
             return { success: true };
         } catch (err: any) {
             console.error(`[VideoPanel] Subscribe failed:`, err?.message);
@@ -297,6 +311,12 @@ export class VideoBackendService implements BackendApplicationContribution, Vide
             } catch { /* ignore */ }
         }
         this.subscriber = null;
+        if (this.detectionSubscriber && typeof this.detectionSubscriber.undeclare === 'function') {
+            try {
+                await this.detectionSubscriber.undeclare();
+            } catch { /* ignore */ }
+        }
+        this.detectionSubscriber = null;
         this.frameBuffers.clear();
         console.log('[VideoPanel] Streaming stopped');
     }
@@ -309,6 +329,16 @@ export class VideoBackendService implements BackendApplicationContribution, Vide
 
     setClient(client: VideoStreamClient): void {
         this.client = client;
+    }
+
+    private onDetectionReceived(rawBytes: Uint8Array): void {
+        try {
+            const text = new TextDecoder().decode(rawBytes);
+            const result: DetectionResult = JSON.parse(text);
+            this.client?.onDetectionResult(result);
+        } catch {
+            // ignore malformed detection payloads
+        }
     }
 
     onStop(): void {

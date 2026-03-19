@@ -1,5 +1,5 @@
 /**
- * bt-detail-panel.tsx — 行为树节点详情面板（含条件编辑）
+ * bt-detail-panel.tsx — 行为树节点详情面板（含条件编辑 + Human Directive 卡片）
  */
 
 import * as React from 'react';
@@ -7,13 +7,32 @@ import type { BehaviorTree, BTNode, BTCondition } from './bt-schema';
 import { NODE_TYPE_META, STATUS_META, EXECUTOR_TYPE_META } from './bt-schema';
 import './bt-style.css';
 
+import {
+    OperatorDirectiveCard,
+    type HumanDirective,
+    type HumanResponsePayload,
+    type DecisionOption,
+} from 'zho-node-panel/lib/browser/operator-directive-card';
+
+export type { HumanDirective, HumanResponsePayload, DecisionOption };
+
 export interface BTDetailPanelProps {
     node: BTNode;
     tree: BehaviorTree;
     isEditing: boolean;
+    /** Active human_directive from HMTA Service for this humanGate node */
+    activeDirective?: HumanDirective | null;
+    /** Number of patrol points currently selected on the minimap */
+    patrolPointCount?: number;
+    /** Submit the currently selected patrol points */
+    onSubmitPatrolPoints?: () => void;
     onHumanDecision: (decision: 'approve' | 'reject') => void;
+    /** Called when the user submits a directive response */
+    onHumanResponse?: (response: HumanResponsePayload) => void;
     onNodeChange?: (node: BTNode) => void;
 }
+
+// Directive types and OperatorDirectiveCard are now imported from shared module
 
 const inputStyle: any = {
     width: '100%', padding: '4px 6px', marginTop: 2,
@@ -33,7 +52,7 @@ function EditField({ label, children }: { label: string; children: React.ReactNo
     );
 }
 
-export function BTDetailPanel({ node, tree, isEditing, onHumanDecision, onNodeChange }: BTDetailPanelProps): React.ReactElement {
+export function BTDetailPanel({ node, tree: _tree, isEditing, activeDirective, patrolPointCount, onSubmitPatrolPoints, onHumanDecision, onHumanResponse, onNodeChange }: BTDetailPanelProps): React.ReactElement {
     const typeMeta = NODE_TYPE_META[node.type];
     const statusMeta = STATUS_META[node.status];
     const emit = (patch: Partial<BTNode>) => onNodeChange?.({ ...node, ...patch });
@@ -109,7 +128,21 @@ export function BTDetailPanel({ node, tree, isEditing, onHumanDecision, onNodeCh
                 </div>
             ))}
 
-            {showHumanActions && (
+            {/* ── HMTA Directive Card (takes priority over legacy approve/reject) ── */}
+            {showHumanActions && activeDirective && onHumanResponse && (
+                <div style={{ marginTop: 10, borderTop: '1px solid #444', paddingTop: 8 } as any}>
+                    <OperatorDirectiveCard
+                        directive={activeDirective}
+                        compact={false}
+                        patrolPointCount={patrolPointCount}
+                        onResponse={onHumanResponse}
+                        onSubmitPatrolPoints={onSubmitPatrolPoints}
+                    />
+                </div>
+            )}
+
+            {/* Legacy simple approve/reject when no rich directive is available */}
+            {showHumanActions && !activeDirective && (
                 <div className="bt-detail-actions">
                     <button className="approve" onClick={() => onHumanDecision('approve')}>✓ 批准</button>
                     <button className="reject" onClick={() => onHumanDecision('reject')}>✖ 拒绝</button>

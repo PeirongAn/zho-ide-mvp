@@ -1,0 +1,277 @@
+# Capability ontology — extend freely without changing code.
+# ─────────────────────────────────────────────────────────
+# Sections:
+#   taxonomy          — capability hierarchy + aliases
+#   channels          — interaction channel definitions per device type
+#   enables_rules     — which channel combinations unlock which capability
+#   collaboration_modes — mode thresholds, attention cost, required channels
+#   utility_weights   — scoring weights for allocator
+
+# ── Capability taxonomy ───────────────────────────────────
+# param_defs: describes parameters required when invoking a capability.
+#   name:          parameter name (matches execution_params key)
+#   type:          data type: float | bool | string | vec3 | array<vec3>
+#   required:      whether the caller must supply this param
+#   source:        |-separated priority chain — who provides the value:
+#                    human   → operator via interactive input (Minimap, XR, etc.)
+#                    preset  → task template / mission plan pre-populates it
+#                    llm     → bt_builder LLM fills it during generation
+#                    config  → static capability metadata default
+#                    runtime → entity state at execution time
+#   input_mode:    how the human provides the value (only relevant when source includes "human"):
+#                    point_pick  → click single location on Minimap
+#                    path_draw   → draw / select ordered sequence of points
+#                    region_select → drag region on map
+#                    text_input  → free text
+#                    select      → choose from a predefined list
+#                    auto        → system fills automatically (no UI needed)
+#   default_value: fallback if optional param not supplied
+taxonomy:
+  locomotion:
+    move:
+      aliases: [navigate, goto, 移动]
+    patrol:
+      aliases: [巡逻]
+      parent: move
+      param_defs:
+        - name: waypoints
+          type: "array<vec3>"
+          required: true
+          source: "human|preset"
+          input_mode: point_pick
+          description: 巡逻点序列；无预设时由操作员在 Minimap 上选点
+        - name: loop
+          type: bool
+          required: false
+          source: "llm|config"
+          default_value: "true"
+          description: 是否循环巡逻
+        - name: speed
+          type: float
+          required: false
+          source: "config|llm"
+          default_value: "150"
+          description: 巡逻速度（cm/s）
+    follow_by_path:
+      aliases: [路径跟随, follow_path]
+      parent: move
+      param_defs:
+        - name: waypoints
+          type: "array<vec3>"
+          required: true
+          source: "human|preset"
+          input_mode: path_draw
+          description: 路径点序列；无预设时由操作员在 Minimap 上规划
+        - name: speed
+          type: float
+          required: false
+          source: "config|llm"
+          default_value: "200"
+          description: 跟随速度（cm/s）
+        - name: loop
+          type: bool
+          required: false
+          source: "llm|config"
+          default_value: "false"
+          description: 到达终点后是否返回起点循环
+    follow:
+      aliases: [跟踪]
+      parent: move
+    transport:
+      aliases: [搬运]
+      parent: move
+
+  perception:
+    detect:
+      aliases: [探测, 嗅探]
+    scan:
+      aliases: [扫描]
+      parent: detect
+    surveil:
+      aliases: [监视]
+      parent: detect
+    observe:
+      aliases: [观察, 侦察]
+      parent: detect
+
+  manipulation:
+    disarm:
+      aliases: [排爆]
+    manipulate:
+      aliases: [操作]
+
+  human_interaction:
+    approve:
+      aliases: [批准, 审批]
+    report:
+      aliases: [汇报]
+    remote_operate:
+      aliases: [遥控, teleoperation]
+    path_planning:
+      aliases: [路径规划, plan_path]
+    ar_annotate:
+      aliases: [AR标注, ar_marking]
+    quick_command:
+      aliases: [快速指令]
+
+# ── Interaction channels ─────────────────────────────────
+# Each entry: direction ∈ {input, output, both}, device_types that provide it
+channels:
+  tap_command:
+    direction: input
+    device_types: [ring]
+    description: 轻触指令（单击/双击/长按）
+
+  haptic_alert:
+    direction: output
+    device_types: [ring]
+    description: 震动反馈
+
+  spatial_view:
+    direction: output
+    device_types: [xr_glasses]
+    description: 3D 空间视图叠加显示
+
+  ar_marking:
+    direction: both
+    device_types: [xr_glasses]
+    description: AR 标注（查看 + 创建）
+
+  gaze_select:
+    direction: input
+    device_types: [xr_glasses]
+    description: 注视选择
+
+  video_feed:
+    direction: output
+    device_types: [xr_glasses]
+    description: 实时视频流显示
+
+  gesture_control:
+    direction: input
+    device_types: [glove]
+    description: 手势操控
+
+  hand_tracking:
+    direction: input
+    device_types: [glove]
+    description: 手部精确追踪
+
+  force_feedback:
+    direction: output
+    device_types: [glove]
+    description: 力反馈
+
+  voice_command:
+    direction: input
+    device_types: [headset]
+    description: 语音指令
+
+  audio_alert:
+    direction: output
+    device_types: [headset]
+    description: 音频提醒
+
+# ── Enables rules ─────────────────────────────────────────
+# Defines which channel combinations unlock a human capability.
+# All listed required_channels must be available simultaneously.
+# Optional inherent_only: true means the human has it without any device.
+enables_rules:
+  approve:
+    required_channels: [tap_command]
+    description: 审批/拒绝指令
+
+  quick_command:
+    required_channels: [tap_command]
+    description: 快速简单指令
+
+  voice_quick_command:
+    maps_to: quick_command
+    required_channels: [voice_command]
+    description: 语音快速指令（maps_to 表示等价能力）
+
+  observe:
+    required_channels: [spatial_view]
+    description: 态势感知与观察
+
+  ar_annotate:
+    required_channels: [spatial_view, gaze_select]
+    description: AR 空间标注
+
+  path_planning:
+    required_channels: [spatial_view, gesture_control]
+    description: 在 3D 空间中规划路径点
+
+  remote_operate:
+    required_channels: [spatial_view, gesture_control, force_feedback]
+    description: 远程操控机器人（需完整力反馈）
+
+# ── Collaboration modes ───────────────────────────────────
+# mode_key maps to CapabilityMode (AUTONOMOUS / SUPERVISED / REMOTE_CONTROL)
+collaboration_modes:
+  task_based:
+    capability_mode: MODE_AUTONOMOUS
+    description: 任务式 — 人发指令，机器自主执行
+    min_channels: []
+    attention_cost_base: 0.0
+    bt_pattern_default: autonomous
+
+  partner:
+    capability_mode: MODE_SUPERVISED
+    description: 伙伴式 — 人机协同，人审核监督
+    min_channels: [tap_command]
+    attention_cost_base: 0.15
+    bt_pattern_default: supervised_report
+
+  proxy:
+    capability_mode: MODE_REMOTE_CONTROL
+    description: 代理式 — 人通过机器行动，持续操控
+    min_channels: [spatial_view, tap_command]
+    attention_cost_base: 0.80
+    bt_pattern_default: human_plan_execute
+
+# ── BT patterns ───────────────────────────────────────────
+# bt_pattern → BT structure template (consumed by bt_builder LLM)
+bt_patterns:
+  autonomous:
+    description: 全自主执行，无需人介入
+    structure: "action(intent, robot)"
+
+  supervised_report:
+    description: 机器执行，完成后向人汇报
+    structure: "sequence(action(intent, robot), action(report, human))"
+
+  human_approve_execute:
+    description: 人先审批，再自主执行
+    structure: "sequence(humanGate(approve, human), action(intent, robot))"
+
+  human_plan_execute:
+    description: 人规划路径（Minimap 选点），机器跟随执行
+    structure: "sequence(humanGate(path_planning, human), action(follow_by_path, robot))"
+
+  human_remote_control:
+    description: 人直接操控，机器完全受控
+    structure: "humanGate(remote_operate, human, robot)"
+
+# ── Utility weights ───────────────────────────────────────
+# Shared by utility.py; tune without code changes.
+utility_weights:
+  robot:
+    proficiency: 0.30
+    proximity: 0.20
+    energy: 0.15
+    availability: 0.15
+    mode_preference: 0.10
+    risk: -0.05
+    collaboration: 0.05
+
+  human:
+    decision_accuracy: 0.30
+    response_speed: 0.20
+    authority_match: 0.20
+    cognitive_load: -0.15
+    fatigue: -0.15
+
+  attention_budget:
+    total: 1.0           # total human attention per operator per planning horizon
+    reserve: 0.1         # always keep 10% for emergencies

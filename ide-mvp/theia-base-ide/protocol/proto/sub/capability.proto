@@ -1,0 +1,95 @@
+syntax = "proto3";
+package zho;
+
+// =============================================
+// 能力领域 — 超图能力建模
+// 对应 entity-schema.ts StructuredCapability 和能力本体 ontology
+// =============================================
+
+// 能力操作模式（超图能力建模核心枚举）
+enum CapabilityMode {
+    MODE_AUTONOMOUS = 0;        // 全自主执行
+    MODE_SUPERVISED = 1;        // 人工监督下自主
+    MODE_REMOTE_CONTROL = 2;    // 人工遥控
+}
+
+// 结构化能力（替代 EntityCapabilityDef 的扩展版本）
+// 对应 TS: StructuredCapability { id, name, mode, proficiency, params }
+message StructuredCapability {
+    string id = 1;                          // 能力唯一 ID（对应本体节点 ID）
+    string name = 2;                        // 能力名称
+    CapabilityMode mode = 3;                // 操作模式
+    float proficiency = 4;                  // 熟练度 0.0~1.0
+    map<string, string> params = 5;         // 能力参数（速度限制、精度等）
+    string ontology_node_id = 6;            // 对应本体树节点 ID
+}
+
+// =============================================
+// 能力本体（Capability Ontology）
+// 设计态：用于构建能力树、约束分配策略
+// =============================================
+
+// 能力本体树节点
+message CapabilityOntologyNode {
+    string node_id = 1;
+    string parent_id = 2;                   // 空字符串表示根节点
+    string label = 3;
+    string description = 4;
+    string category = 5;                    // "locomotion", "sensing", "manipulation", "communication"
+    repeated string required_by = 6;        // 哪些任务类型需要此能力
+    map<string, string> constraints = 7;    // 能力约束（最小 proficiency 等）
+}
+
+// 能力本体快照（Zenoh: zho/capability/snapshot，design-time 广播）
+message CapabilityGraphSnapshot {
+    repeated CapabilityOntologyNode nodes = 1;
+    string version = 2;
+    int64 timestamp = 3;
+}
+
+// =============================================
+// 超图（HyperGraph）结构
+// HNode = 实体节点, HEdge = 任务/能力超边
+// =============================================
+
+// 超图节点（对应一个实体）
+message HNode {
+    string node_id = 1;
+    string entity_id = 2;
+    repeated StructuredCapability capabilities = 3;
+    map<string, float> utility_scores = 4;  // capability_id -> score
+}
+
+// 超图超边（对应一个任务分解节点或能力需求）
+message HEdge {
+    string edge_id = 1;
+    string label = 2;
+    repeated string node_ids = 3;           // 关联的 HNode ID 列表
+    string required_capability_id = 4;
+    CapabilityMode required_mode = 5;
+    float min_proficiency = 6;
+}
+
+// 超图完整结构
+message CapabilityHyperGraph {
+    repeated HNode nodes = 1;
+    repeated HEdge edges = 2;
+    string task_id = 3;
+    int64 timestamp = 4;
+}
+
+// =============================================
+// 效用权重（影响分配算法的全局参数）
+// Zenoh: zho/allocation/weights/update（前端 → 分配器）
+// =============================================
+
+message UtilityWeights {
+    float robot_weight = 1;     // 机器人整体权重（0.0~1.0）
+    float human_weight = 2;     // 人员整体权重（0.0~1.0）
+    // 分项权重（归一化后使用）
+    float proficiency_weight = 3;
+    float availability_weight = 4;
+    float load_weight = 5;
+    float latency_weight = 6;
+    string pipeline_config_id = 7;   // 关联的流水线配置 ID
+}

@@ -80,6 +80,7 @@ export interface EquipmentSpec {
 
 export interface HumanExtensions {
     risk_tolerance: 'low' | 'medium' | 'high';
+    skill_level?: 'novice' | 'intermediate' | 'expert';
     certifications: string[];
     equipment: EquipmentSpec[];
     fatigue_level: 'fresh' | 'moderate' | 'fatigued';

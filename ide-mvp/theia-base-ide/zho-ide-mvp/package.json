@@ -49,6 +49,7 @@
     "package:applications:prod": "lerna run --scope=\"theia-ide*app\" package:prod --concurrency 1",
     "permissions:writeable": "ts-node scripts/make-files-writeable.ts plugins",
     "watch": "lerna run --parallel watch",
+    "rebuild:quick": "yarn build:packages && yarn build:extensions && lerna run --scope=\"theia-ide*app\" build:quick --concurrency 1",
     "test": "lerna run test",
     "electron": "yarn --cwd applications/electron",
     "browser": "yarn --cwd applications/browser",

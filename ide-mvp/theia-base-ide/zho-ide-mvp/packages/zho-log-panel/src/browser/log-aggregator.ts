@@ -1,6 +1,6 @@
 import { injectable } from '@theia/core/shared/inversify';
 import { Emitter, Event } from '@theia/core/lib/common';
-import { LogEntry, LogLevel } from '../common/protocol';
+import { LogEntry, LogLevel, MessageChannel, MessageDirection } from '../common/protocol';
 
 /**
  * 日志过滤条件
@@ -9,6 +9,9 @@ export interface LogFilter {
     nodeId?: string;
     level?: LogLevel;
     search?: string;
+    source?: string;
+    channel?: MessageChannel;
+    direction?: MessageDirection;
 }
 
 /**
@@ -66,14 +69,17 @@ export class LogAggregator {
     /**
      * 添加日志
      */
-    addLog(nodeId: string, level: LogLevel, message: string, source?: string): LogEntry {
+    addLog(nodeId: string, level: LogLevel, message: string, source?: string, channel?: MessageChannel, direction?: MessageDirection, msgType?: string): LogEntry {
         const entry: LogEntry = {
             id: String(++this.logIdCounter),
             timestamp: Date.now(),
             nodeId,
             level,
             message,
-            source
+            source,
+            channel,
+            direction,
+            msgType,
         };
 
         this.logs.push(entry);
@@ -123,6 +129,15 @@ export class LogAggregator {
             if (filter.level && log.level !== filter.level) {
                 return false;
             }
+            if (filter.source && log.source !== filter.source) {
+                return false;
+            }
+            if (filter.channel && log.channel !== filter.channel) {
+                return false;
+            }
+            if (filter.direction && log.direction !== filter.direction) {
+                return false;
+            }
             if (filter.search) {
                 const searchLower = filter.search.toLowerCase();
                 if (!log.message.toLowerCase().includes(searchLower) &&
@@ -140,6 +155,11 @@ export class LogAggregator {
     getUniqueNodeIds(): string[] {
         const nodes = new Set(this.logs.map(log => log.nodeId));
         return Array.from(nodes).sort();
+    }
+
+    getUniqueSources(): string[] {
+        const sources = new Set(this.logs.map(log => log.source).filter(Boolean) as string[]);
+        return Array.from(sources).sort();
     }
 
     /**

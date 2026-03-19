@@ -1,11 +1,11 @@
 /**
  * Proto Adapter — Protobuf 到 Base + Extensions 格式的转换器
  *
- * 将 Protobuf 解码后的 HumanInfo / MachineInfo / ObjectInfo 转换为
- * 统一的 EntityBase + Extensions 格式，使 UE 端不需要立即改协议。
+ * @deprecated 请使用 `../adaptor/proto-entity-adaptor` 中的 ProtoEntityAdaptor。
+ *             此文件保留以维持向后兼容，内部实现已委托给 ProtoEntityAdaptor。
  *
- * 转换流程：
- *   UE 发送 Protobuf → Zenoh → ContextIndexer → ProtoAdapter → EntityBase
+ * 转换流程（新）：
+ *   UE 发送 Protobuf → Zenoh → ContextIndexer → ProtoEntityAdaptor（EntitySourceAdaptor）→ EntitySnapshot
  */
 
 import {
@@ -15,6 +15,7 @@ import {
     CURRENT_SCHEMA_VERSION,
 } from '../common/entity-schema';
 import type { EntitySnapshot } from '../context/entity-snapshot';
+/** @deprecated 内部委托给 ProtoEntityAdaptor，保留此类仅供向后兼容 */
 
 /** Proto 中 MachineProfile.MachineType 枚举值 → entity_subtype */
 const MACHINE_TYPE_MAP: Record<number | string, string> = {
@@ -43,7 +44,7 @@ const HUMAN_ROLE_MAP: Record<number | string, string> = {
 };
 
 /** Proto 中 HumanProfile.SkillLevel 枚举值 */
-const SKILL_LEVEL_MAP: Record<number | string, string> = {
+const SKILL_LEVEL_MAP: Record<number | string, 'novice' | 'intermediate' | 'expert'> = {
     0: 'novice',
     1: 'intermediate',
     2: 'expert',
@@ -157,6 +158,7 @@ export class ProtoAdapter {
             fatigue_level: 'fresh',
             authority_level: role === 'commander' ? 'commander' : role === 'observer' ? 'observer' : 'operator',
             communication_preference: 'visual',
+            skill_level: skillLevel,
         };
 
         const capabilities = [

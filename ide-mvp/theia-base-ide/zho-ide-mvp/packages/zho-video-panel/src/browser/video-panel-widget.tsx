@@ -9,6 +9,8 @@ import {
     VideoStreamService,
     VideoFrame,
     ActorStreamInfo,
+    DetectionResult,
+    DetectionResultEmitter,
     VideoStreamFrameEmitter,
     VideoStreamActorEmitter,
     parseActorDisplayName,
@@ -22,6 +24,7 @@ interface ActorFeed {
     lastFrame: VideoFrame | null;
     info: ActorStreamInfo | null;
     paused: boolean;
+    detections: DetectionResult | null;
 }
 
 interface WidgetState {
@@ -47,6 +50,9 @@ export class VideoPanelWidget extends ReactWidget {
 
     @inject(VideoStreamActorEmitter)
     protected readonly actorEmitter!: Emitter<ActorStreamInfo | string>;
+
+    @inject(DetectionResultEmitter)
+    protected readonly detectionEmitter!: Emitter<DetectionResult>;
 
     protected state: WidgetState = {
         feeds: new Map(),
@@ -82,6 +88,7 @@ export class VideoPanelWidget extends ReactWidget {
                     lastFrame: frame,
                     info: null,
                     paused: false,
+                    detections: null,
                 });
             } else {
                 feed.lastFrame = frame;
@@ -109,6 +116,7 @@ export class VideoPanelWidget extends ReactWidget {
                         lastFrame: null,
                         info: evt,
                         paused: false,
+                        detections: null,
                     });
                 }
                 this.state.statusText = `发现: ${evt.displayName}`;
@@ -116,6 +124,15 @@ export class VideoPanelWidget extends ReactWidget {
             this.update();
         });
         this.disposables.push(actorSub);
+
+        const detSub = this.detectionEmitter.event((result: DetectionResult) => {
+            const feed = this.state.feeds.get(result.actor_id);
+            if (feed) {
+                feed.detections = result;
+                this.update();
+            }
+        });
+        this.disposables.push(detSub);
 
         this.update();
     }

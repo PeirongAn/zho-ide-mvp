@@ -85,6 +85,26 @@ function ProgressBar({ startedAt, estimatedDurationSec }: { startedAt: number; e
     );
 }
 
+function HumanGateCountdown({ timeoutSec, startedAt }: { timeoutSec: number; startedAt?: number }): React.ReactElement | null {
+    const [remaining, setRemaining] = React.useState(timeoutSec);
+
+    React.useEffect(() => {
+        const start = startedAt || Date.now();
+        const interval = setInterval(() => {
+            const elapsed = (Date.now() - start) / 1000;
+            setRemaining(Math.max(0, timeoutSec - elapsed));
+        }, 500);
+        return () => clearInterval(interval);
+    }, [timeoutSec, startedAt]);
+
+    if (remaining <= 0) return <span style={{ fontSize: 9, color: '#ef5350' } as any}> 已超时</span>;
+    return (
+        <span style={{ fontSize: 9, color: remaining < 10 ? '#ef5350' : '#aaa', marginLeft: 4 } as any}>
+            {Math.ceil(remaining)}s
+        </span>
+    );
+}
+
 function BTNodeComponent({ data, selected }: NodeProps): React.ReactElement {
     const nodeData = data as unknown as BTNodeData;
     const typeMeta = NODE_TYPE_META[nodeData.type] || { label: nodeData.type, icon: 'codicon-question', category: 'leaf', color: '#9e9e9e' };
@@ -170,15 +190,57 @@ function BTNodeComponent({ data, selected }: NodeProps): React.ReactElement {
                 </div>
             )}
 
-            {nodeData.action && (
+            {/* intent supersedes action for HMTA-generated BTs; show both if present */}
+            {(nodeData.intent || nodeData.action) && (
                 <div style={{ fontSize: '10px', color: '#90caf9' } as any}>
-                    {nodeData.action}
+                    {nodeData.intent || nodeData.action}
                 </div>
             )}
 
-            {nodeData.type === 'condition' && nodeData.condition && (
+            {/* entity assignment from HMTA LangGraph output + allocation score */}
+            {nodeData.entity && nodeData.entity !== nodeData.executorId && (
+                <div style={{ fontSize: '10px', color: '#80cbc4', display: 'flex', alignItems: 'center', gap: 4 } as any}>
+                    <span>{'\u2192'} {nodeData.entity}</span>
+                    {nodeData.allocation_score !== undefined && (
+                        <span style={{
+                            fontSize: 9, padding: '0 4px', borderRadius: 3,
+                            background: nodeData.allocation_score > 0.7 ? '#1b5e20' : nodeData.allocation_score > 0.4 ? '#e65100' : '#b71c1c',
+                            color: '#fff',
+                        } as any} title={nodeData.allocation_breakdown ? JSON.stringify(nodeData.allocation_breakdown) : undefined}>
+                            {nodeData.allocation_score.toFixed(2)}
+                        </span>
+                    )}
+                </div>
+            )}
+
+            {/* Intervention state markers */}
+            {nodeData.intervention_state === 'paused' && (
+                <div style={{ fontSize: '10px', color: '#ffb74d', display: 'flex', alignItems: 'center', gap: 3, marginTop: 2 } as any}>
+                    <span className="codicon codicon-debug-pause" style={{ fontSize: 10 } as any} />
+                    已暂停
+                </div>
+            )}
+            {nodeData.intervention_state === 'takeover' && (
+                <div style={{ fontSize: '10px', color: '#e040fb', display: 'flex', alignItems: 'center', gap: 3, marginTop: 2 } as any}>
+                    <span className="codicon codicon-person" style={{ fontSize: 10 } as any} />
+                    人工接管
+                </div>
+            )}
+
+            {/* parallel policy (wait_all / wait_any) */}
+            {nodeData.type === 'parallel' && nodeData.policy && (
+                <div style={{ fontSize: '10px', color: '#80deea' } as any}>
+                    {nodeData.policy === 'wait_all' ? 'ALL' : nodeData.policy === 'wait_any' ? 'ANY' : nodeData.policy}
+                </div>
+            )}
+
+            {nodeData.type === 'condition' && (nodeData.condition || nodeData.key) && (
                 <div style={{ fontSize: '10px', color: '#ffcc80' } as any}>
-                    {formatCondition(nodeData.condition)}
+                    {/* HMTA ZenohCondition: key + expected fields */}
+                    {nodeData.key
+                        ? <span>{nodeData.key}{nodeData.expected !== undefined ? ` = ${JSON.stringify(nodeData.expected)}` : ''}</span>
+                        : formatCondition(nodeData.condition)
+                    }
                     {nodeData.abortMode && nodeData.abortMode !== 'none' && (
                         <span style={{ color: '#ef5350', marginLeft: 4 } as any}>{'\u26A1'}{nodeData.abortMode}</span>
                     )}
@@ -188,6 +250,19 @@ function BTNodeComponent({ data, selected }: NodeProps): React.ReactElement {
             {nodeData.type === 'humanGate' && (
                 <div style={{ fontSize: '10px', color: isRunning ? '#ffab40' : '#ff7043' } as any}>
                     {isRunning ? '\u{1F6A8} ' : '\u{1F9D1} '}{nodeData.gateDescription || '\u7B49\u5F85\u4EBA\u5DE5\u5BA1\u6279'}
+                    {nodeData.options && Array.isArray(nodeData.options) && nodeData.options.length > 0 && (
+                        <div style={{ marginTop: 3, display: 'flex', flexWrap: 'wrap', gap: 3 } as any}>
+                            {nodeData.options.map((opt: string, i: number) => (
+                                <span key={i} style={{
+                                    fontSize: 9, padding: '1px 5px', borderRadius: 3,
+                                    background: '#2a2a3e', border: '1px solid #555', color: '#bbb',
+                                } as any}>{opt}</span>
+                            ))}
+                        </div>
+                    )}
+                    {isRunning && nodeData.timeout_sec && (
+                        <HumanGateCountdown timeoutSec={nodeData.timeout_sec} startedAt={nodeData.startedAt} />
+                    )}
                 </div>
             )}
 

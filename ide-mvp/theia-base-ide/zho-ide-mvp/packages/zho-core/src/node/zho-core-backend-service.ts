@@ -43,6 +43,40 @@ export interface SpatialPointMessage {
 const MACHINE_TYPES_SET = new Set(['machine', 'robot', 'uav', 'ugv', 'vehicle', 'mech', 'MT_ROBOT', 'MT_UAV', 'MT_VEHICLE', 'MT_MECH', 'robot_dog']);
 
 /**
+ * 将 UE5/ZEP Protobuf 枚举字符串归一化为标准 category 值。
+ * ENTITY_HUMAN → human, ENTITY_MACHINE → machine, ENTITY_OBJECT → object。
+ * 若无法识别则原样返回（供 toEntityCategory 兜底处理）。
+ */
+function normalizeEntityCategory(raw: string | undefined): string {
+    if (!raw) return 'unknown';
+    switch (raw.toLowerCase()) {
+        case 'entity_human':
+        case 'human':
+        case 'character':
+        case 'player':
+        case 'npc':
+            return 'human';
+        case 'entity_machine':
+        case 'machine':
+        case 'robot':
+        case 'uav':
+        case 'ugv':
+        case 'drone':
+        case 'vehicle':
+        case 'mech':
+            return 'machine';
+        case 'entity_object':
+        case 'object':
+        case 'prop':
+        case 'item':
+        case 'obstacle':
+            return 'object';
+        default:
+            return raw;
+    }
+}
+
+/**
  * Zho Core 后端服务
  * 负责管理 Zenoh 连接、节点注册和 WebSocket 服务
  */
@@ -87,6 +121,7 @@ export class ZhoCoreBackendService implements BackendApplicationContribution {
     private _planExpectationCalc?: import('./plan-expectation-calculator').PlanExpectationCalculator;
     private _activePlanExpectation?: import('../common/plan-expectation').PlanExpectation;
     private btWaypointTracker = new Map<string, { treeId: string; nodeId: string; total: number; reached: number; waypoints: { x: number; y: number; z: number }[] }>();
+    private directiveEntityCache = new Map<string, string>();
 
     private currentSession?: ScenarioSession;
     private ueClientId?: string;
@@ -98,6 +133,29 @@ export class ZhoCoreBackendService implements BackendApplicationContribution {
     // 空间打点事件 — 供 PlanModeOrchestrator 等外部模块订阅
     private readonly onSpatialPointEmitter = new Emitter<SpatialPointMessage>();
     readonly onSpatialPoint: Event<SpatialPointMessage> = this.onSpatialPointEmitter.event;
+
+    /**
+     * 向所有前端客户端发送统一的消息流转追踪事件。
+     * @param channel  传输通道: zenoh / websocket / http / internal
+     * @param direction 流向: inbound（外部→后端）/ outbound（后端→外部）
+     * @param source   消息来源标识，如 'ue5' / 'hmta' / 'coze' / 'frontend'
+     * @param msgType  消息类型标识（WS type 或 Zenoh topic）
+     * @param summary  一行摘要
+     * @param detail   可选的完整 payload（前端可展开查看）
+     */
+    private emitTrace(
+        channel: 'zenoh' | 'websocket' | 'http' | 'internal',
+        direction: 'inbound' | 'outbound',
+        source: string,
+        msgType: string,
+        summary?: string,
+        detail?: any,
+    ): void {
+        this.wsServer.broadcast({
+            type: 'message_trace',
+            data: { channel, direction, source, msgType, summary, detail },
+        });
+    }
 
     constructor() {
         this.zenohClient = new ZenohClient();
@@ -253,8 +311,7 @@ export class ZhoCoreBackendService implements BackendApplicationContribution {
                             capabilities: message.capabilities || [],
                             displayName: hbDisplayName,
                         });
-                    } else {
-                        this.nodeRegistry.updateHeartbeat(message.nodeId);
+                        this.emitTrace('zenoh', 'inbound', 'ue5', 'heartbeat', `新节点注册 ${message.nodeId} (${message.nodeType || 'unknown'})`);
                     }
                 }
             } catch (error) {
@@ -266,11 +323,13 @@ export class ZhoCoreBackendService implements BackendApplicationContribution {
         // 格式1: zho/register/{nodeId}
         await this.zenohClient.subscribe('zho/register/**', async (data) => {
             this.handleNodeRegistration(data);
+            try { const m = this.parseZenohMessage(data); if (m?.nodeId) this.emitTrace('zenoh', 'inbound', 'ue5', 'register', `节点注册 ${m.nodeId}`); } catch { /* skip */ }
         });
         
         // 格式2: zho/node/{nodeId}/register (UAV 模拟器使用的格式)
         await this.zenohClient.subscribe('zho/node/**/register', async (data) => {
             this.handleNodeRegistration(data);
+            try { const m = this.parseZenohMessage(data); if (m?.nodeId) this.emitTrace('zenoh', 'inbound', 'ue5', 'node_register', `UAV节点注册 ${m.nodeId}`); } catch { /* skip */ }
         });
 
         // 订阅日志消息 (JSON 格式)
@@ -295,6 +354,8 @@ export class ZhoCoreBackendService implements BackendApplicationContribution {
                 const json = new TextDecoder().decode(data);
                 this.navMeshCache = JSON.parse(json);
                 console.log('[ZhoCore] Received NavMesh data, broadcasting to clients');
+                const obstCount = this.navMeshCache?.obstacles?.length ?? 0;
+                this.emitTrace('zenoh', 'inbound', 'ue5', 'navmesh', `NavMesh 数据 (${obstCount} 障碍物)`);
 
                 if (this.navMeshCache.obstacles && Array.isArray(this.navMeshCache.obstacles)) {
                     for (const obs of this.navMeshCache.obstacles) {
@@ -347,19 +408,28 @@ export class ZhoCoreBackendService implements BackendApplicationContribution {
             try {
                 const json = new TextDecoder().decode(data);
                 const msg = JSON.parse(json);
-                const entityId = msg.entityId;
-                const action = msg.action || 'register';
-                const category = msg.category;
+                // Support both camelCase (entityId) and snake_case (entity_id) from UE5
+                const entityId = msg.entityId || msg.entity_id;
+                const rawAction = (msg.action || 'register').toString().toLowerCase();
+                const action = rawAction.replace(/^reg_/, '');
+                // 归一化 UE5/ZEP Protobuf 枚举字符串（如 ENTITY_HUMAN → human）
+                const category = normalizeEntityCategory(msg.category);
                 const displayName = msg.displayName || msg.display_name || entityId;
 
                 if (action === 'register' && entityId) {
                     if (!this.evictStaleByDisplayName(entityId, displayName)) return;
+
+                    // Extract device ownership from metadata (UE registers devices as ENTITY_OBJECT)
+                    const owner = msg.metadata?.owner as string | undefined;
+                    const deviceType = (msg.metadata?.device_type || msg.metadata?.deviceType) as string | undefined;
 
                     this.nodeRegistry.register({
                         nodeId: entityId,
                         nodeType: category || 'unknown',
                         capabilities: msg.capabilities || [],
                         displayName,
+                        owner,
+                        deviceType,
                     });
 
                     const regPartial: any = {
@@ -407,9 +477,12 @@ export class ZhoCoreBackendService implements BackendApplicationContribution {
                             displayName,
                             capabilities: msg.capabilities,
                             structuredCapabilities: msg.structuredCapabilities,
+                            owner,
+                            deviceType,
                         }
                     });
-                    console.log(`[ZhoCore] ZEP entity registered: ${entityId} [${category}]`);
+                    console.log(`[ZhoCore] ZEP entity registered: ${entityId} [${category}]${owner ? ` (device of ${owner})` : ''}`);
+                    this.emitTrace('zenoh', 'inbound', 'ue5', 'entity_register', `实体注册 ${displayName} (${category})${owner ? ` → ${owner}` : ''}`);
                 } else if (action === 'unregister' && entityId) {
                     this.nodeRegistry.unregister(entityId);
                     this.wsServer.broadcast({
@@ -417,6 +490,7 @@ export class ZhoCoreBackendService implements BackendApplicationContribution {
                         data: { entityId }
                     });
                     console.log(`[ZhoCore] ZEP entity unregistered: ${entityId}`);
+                    this.emitTrace('zenoh', 'inbound', 'ue5', 'entity_unregister', `实体注销 ${entityId}`);
                 }
             } catch (error) {
                 console.warn('[ZhoCore] Failed to parse ZEP entity registry:', error);
@@ -424,10 +498,24 @@ export class ZhoCoreBackendService implements BackendApplicationContribution {
         });
 
         // ZEP: 订阅实体事件 (新协议)
-        await this.zenohClient.subscribe('zho/entity/*/event', async (data) => {
+        await this.zenohClient.subscribe('zho/entity/*/event', async (data, keyexpr) => {
             try {
                 const json = new TextDecoder().decode(data);
                 const msg = JSON.parse(json);
+
+                if (!msg.entityId && !msg.entity_id) {
+                    const key = typeof keyexpr === 'string' ? keyexpr : String(keyexpr);
+                    const parts = key.split('/');
+                    if (parts.length >= 4) {
+                        msg.entityId = parts[2];
+                    }
+                }
+                if (!msg.entityId) msg.entityId = msg.entity_id;
+
+                if (!msg.entityId) {
+                    console.warn('[ZhoCore] entity event missing entityId, skipping:', JSON.stringify(msg).slice(0, 200));
+                    return;
+                }
 
                 // 用 UAID 映射表将 entityId 转为稳定 ID
                 const stableId = this.contextIndexer.resolveUaid(msg.entityId);
@@ -440,6 +528,7 @@ export class ZhoCoreBackendService implements BackendApplicationContribution {
                     data: msg
                 });
                 console.log(`[ZhoCore] ZEP entity event: ${msg.entityId} -> ${msg.eventType}`);
+                this.emitTrace('zenoh', 'inbound', 'ue5', 'entity_event', `${msg.entityId} → ${msg.eventType}`);
 
                 const resolvedId = this.resolveEntityId(msg.entityId);
 
@@ -524,6 +613,184 @@ export class ZhoCoreBackendService implements BackendApplicationContribution {
                 }
             });
         });
+
+        // ── HMTA Service bridge (Zenoh → WebSocket) ──────────────────────────
+        // 1. LangGraph 多 Agent 生成进度 + 结果
+        await this.zenohClient.subscribe('zho/bt/generate/**', async (data, key) => {
+            try {
+                const topic = typeof key === 'string' ? key : String(key);
+                const msg = JSON.parse(new TextDecoder().decode(data));
+                const taskId = msg.task_id;
+                if (topic.endsWith('/progress')) {
+                    if (taskId) this.cancelHmtaTimeout(taskId);
+                    this.wsServer.broadcast({ type: 'generation_progress', data: msg });
+                    this.emitTrace('zenoh', 'inbound', 'hmta', 'generation_progress', `[${msg.step ?? ''}] ${msg.status ?? ''}${msg.message ? ': ' + msg.message : ''}`);
+                } else if (topic.endsWith('/result')) {
+                    if (taskId) this.cancelHmtaTimeout(taskId);
+                    if (msg.behavior_tree) {
+                        this.persistLastBT(msg.behavior_tree, msg.task_context?.objective ?? '');
+                        this.activeBehaviorTree = msg.behavior_tree;
+                    }
+                    this.wsServer.broadcast({
+                        type: 'bt_plan_result',
+                        data: { success: true, tree: msg.behavior_tree, ...msg },
+                    });
+                    if (msg.allocation_trace) {
+                        this.wsServer.broadcast({ type: 'allocation_trace', data: msg.allocation_trace });
+                    }
+                    if (msg.capability_graph) {
+                        this.wsServer.broadcast({ type: 'capability_graph_snapshot', data: msg.capability_graph });
+                    }
+                    const nodeCount = msg.behavior_tree ? Object.keys(msg.behavior_tree.nodes || {}).length : 0;
+                    this.emitTrace('zenoh', 'inbound', 'hmta', 'bt_result', `BT 生成完成 (${nodeCount} 节点)`);
+                } else if (topic.endsWith('/error')) {
+                    if (taskId) this.cancelHmtaTimeout(taskId);
+                    this.wsServer.broadcast({
+                        type: 'bt_plan_result',
+                        data: { success: false, error: msg.message },
+                    });
+                    this.emitTrace('zenoh', 'inbound', 'hmta', 'bt_error', `BT 生成失败: ${msg.message ?? 'unknown'}`);
+                }
+            } catch (err) {
+                console.warn('[ZhoCore] HMTA generation message parse error:', err);
+            }
+        });
+
+        // 2. py_trees tick 快照 → 前端节点高亮
+        await this.zenohClient.subscribe('zho/bt/execution/tick', async (data) => {
+            try {
+                const msg = JSON.parse(new TextDecoder().decode(data));
+                this.wsServer.broadcast({ type: 'bt_tick_snapshot', data: msg });
+                this.emitTrace('zenoh', 'inbound', 'hmta', 'bt_tick', `tick #${msg.tick_count ?? '?'}`);
+            } catch (err) {
+                console.warn('[ZhoCore] bt_tick_snapshot parse error:', err);
+            }
+        });
+
+        // 3. HMTA 执行状态
+        await this.zenohClient.subscribe('zho/bt/execution/status', async (data) => {
+            try {
+                const msg = JSON.parse(new TextDecoder().decode(data));
+                this.emitTrace('zenoh', 'inbound', 'hmta', 'bt_execution_status', `BT 执行 → ${msg.status ?? 'unknown'}`);
+                if (msg.status === 'completed' || msg.status === 'failed' || msg.status === 'stopped') {
+                    this.wsServer.broadcast({
+                        type: 'bt_completed',
+                        data: { status: msg.status, detail: msg.detail, treeId: this.activeBehaviorTree?.id },
+                    });
+                    console.log(`[ZhoCore] BT execution terminal status broadcast: ${msg.status}`);
+                }
+            } catch (err) {
+                console.warn('[ZhoCore] bt execution status parse error:', err);
+            }
+        });
+
+        // 4. Human Directive 卡片 → 前端
+        await this.zenohClient.subscribe('zho/directive/**', async (data) => {
+            try {
+                const msg = JSON.parse(new TextDecoder().decode(data));
+                if (msg.directive_id && msg.entity_id) {
+                    this.directiveEntityCache.set(msg.directive_id, msg.entity_id);
+                }
+                this.wsServer.broadcast({ type: 'human_directive', data: msg });
+                this.emitTrace('zenoh', 'inbound', 'hmta', 'human_directive', `指令 ${msg.directive_id ?? ''} → ${msg.entity_id ?? ''}`);
+            } catch (err) {
+                console.warn('[ZhoCore] human_directive parse error:', err);
+            }
+        });
+
+        // 5. Task Profiler 甘特图 + 瓶颈分析
+        await this.zenohClient.subscribe('zho/bt/profiler/gantt', async (data) => {
+            try {
+                const parsed = JSON.parse(new TextDecoder().decode(data));
+                this.wsServer.broadcast({ type: 'profiler_gantt', data: parsed });
+                this.emitTrace('zenoh', 'inbound', 'hmta', 'profiler_gantt', 'Profiler 甘特图数据');
+            } catch (err) {
+                console.warn('[ZhoCore] profiler_gantt parse error:', err);
+            }
+        });
+
+        await this.zenohClient.subscribe('zho/bt/profiler/bottlenecks', async (data) => {
+            try {
+                const parsed = JSON.parse(new TextDecoder().decode(data));
+                this.wsServer.broadcast({ type: 'profiler_bottlenecks', data: parsed });
+                this.emitTrace('zenoh', 'inbound', 'hmta', 'profiler_bottlenecks', 'Profiler 瓶颈分析');
+            } catch (err) {
+                console.warn('[ZhoCore] profiler_bottlenecks parse error:', err);
+            }
+        });
+        // ── Hypergraph / Build / Runtime bridge ─────────────────────────────
+
+        await this.zenohClient.subscribe('zho/capability/snapshot', async (data) => {
+            try {
+                const parsed = JSON.parse(new TextDecoder().decode(data));
+                this.wsServer.broadcast({ type: 'capability_graph_snapshot', data: parsed });
+                this.emitTrace('zenoh', 'inbound', 'hmta', 'capability_graph_snapshot', '能力超图快照');
+            } catch (err) {
+                console.warn('[ZhoCore] capability_graph_snapshot parse error:', err);
+            }
+        });
+
+        await this.zenohClient.subscribe('zho/build/progress', async (data) => {
+            try {
+                const parsed = JSON.parse(new TextDecoder().decode(data));
+                this.wsServer.broadcast({ type: 'build_progress', data: parsed });
+                this.emitTrace('zenoh', 'inbound', 'hmta', 'build_progress', 'Build 编译进度');
+            } catch (err) {
+                console.warn('[ZhoCore] build_progress parse error:', err);
+            }
+        });
+
+        await this.zenohClient.subscribe('zho/build/result', async (data) => {
+            try {
+                const parsed = JSON.parse(new TextDecoder().decode(data));
+                this.wsServer.broadcast({ type: 'build_result', data: parsed });
+                this.emitTrace('zenoh', 'inbound', 'hmta', 'build_result', 'Build 编译结果');
+            } catch (err) {
+                console.warn('[ZhoCore] build_result parse error:', err);
+            }
+        });
+
+        await this.zenohClient.subscribe('zho/runtime/status', async (data) => {
+            try {
+                const parsed = JSON.parse(new TextDecoder().decode(data));
+                this.wsServer.broadcast({ type: 'runtime_status', data: parsed });
+                this.emitTrace('zenoh', 'inbound', 'runtime', 'runtime_status', 'Runtime 状态');
+            } catch (err) {
+                console.warn('[ZhoCore] runtime_status parse error:', err);
+            }
+        });
+
+        await this.zenohClient.subscribe('zho/runtime/alert', async (data) => {
+            try {
+                const parsed = JSON.parse(new TextDecoder().decode(data));
+                this.wsServer.broadcast({ type: 'runtime_alert', data: parsed });
+                this.emitTrace('zenoh', 'inbound', 'runtime', 'runtime_alert', 'Runtime 告警');
+            } catch (err) {
+                console.warn('[ZhoCore] runtime_alert parse error:', err);
+            }
+        });
+
+        await this.zenohClient.subscribe('zho/human/intervention/ack', async (data) => {
+            try {
+                const parsed = JSON.parse(new TextDecoder().decode(data));
+                this.wsServer.broadcast({ type: 'intervention_ack', data: parsed });
+                this.emitTrace('zenoh', 'inbound', 'hmta', 'intervention_ack', '干预响应');
+            } catch (err) {
+                console.warn('[ZhoCore] intervention_ack parse error:', err);
+            }
+        });
+
+        await this.zenohClient.subscribe('zho/bt/edit/ack', async (data) => {
+            try {
+                const parsed = JSON.parse(new TextDecoder().decode(data));
+                this.wsServer.broadcast({ type: 'edit_ack', data: parsed });
+                this.emitTrace('zenoh', 'inbound', 'hmta', 'edit_ack', 'BT 编辑响应');
+            } catch (err) {
+                console.warn('[ZhoCore] edit_ack parse error:', err);
+            }
+        });
+
+        // ── end HMTA bridge ────────────────────────────────────────────────────
 
         console.log('[ZhoCore] Zenoh subscriptions set up');
     }
@@ -663,7 +930,15 @@ export class ZhoCoreBackendService implements BackendApplicationContribution {
     /**
      * 处理 WebSocket 消息
      */
+    private static readonly WS_TRACE_SKIP = new Set(['ping', 'get_nodes', 'get_entities', 'get_navmesh', 'get_workflows', 'get_workflow_catalog', 'get_capability_status']);
+
     private async handleWebSocketMessage(clientId: string, message: WsMessage): Promise<void> {
+        if (!ZhoCoreBackendService.WS_TRACE_SKIP.has(message.type)) {
+            const isUE = message.type === 'register' || message.type === 'spatial_point';
+            this.emitTrace('websocket', 'inbound', isUE ? 'ue5' : 'frontend', message.type,
+                message.type + (message.data?.entityId ? ` (${message.data.entityId})` : '')
+                    + (message.data?.objective ? `: ${(message.data.objective as string).substring(0, 60)}` : ''));
+        }
         switch (message.type) {
             case 'get_nodes':
                 // 获取节点列表
@@ -720,6 +995,7 @@ export class ZhoCoreBackendService implements BackendApplicationContribution {
                         console.warn('[ZhoCore] Failed to publish camera focus:', err);
                     });
                     console.log(`[ZhoCore] Focus entity: ${message.data.entityId}`);
+                    this.emitTrace('zenoh', 'outbound', 'ue5', 'camera_focus', `聚焦 ${message.data.entityId}`);
                 }
                 break;
 
@@ -812,6 +1088,10 @@ export class ZhoCoreBackendService implements BackendApplicationContribution {
                 this.handleBTReplan(clientId, message.data);
                 break;
 
+            case 'bt_stop':
+                this.handleBTStop(clientId, message.data);
+                break;
+
             case 'gantt_task_decision':
             case 'bt_human_decision':
                 this.handleBTHumanDecision(clientId, message.data);
@@ -821,6 +1101,40 @@ export class ZhoCoreBackendService implements BackendApplicationContribution {
                 this.handleTaskFeedback(clientId, message.data);
                 break;
 
+            // ── HMTA Service: forward human response to Zenoh ─────────────────
+            case 'human_response':
+                if (message.data?.directive_id) {
+                    const directiveId = message.data.directive_id;
+                    const cachedEntityId = this.directiveEntityCache.get(directiveId) || '';
+                    const hmtaPayload: Record<string, unknown> = {
+                        response_id: directiveId,
+                        entity_id: message.data.entity_id || cachedEntityId,
+                        selected_option: message.data.decision || message.data.selected_option || 'approve',
+                        reason: message.data.reason,
+                        conditions: message.data.conditions,
+                        waypoints: message.data.waypoints,
+                        response_data: message.data.response_data,
+                        timestamp: Date.now() / 1000,
+                    };
+                    try {
+                        this.zenohClient.publish(
+                            `zho/response/${directiveId}`,
+                            JSON.stringify(hmtaPayload)
+                        );
+                        this.directiveEntityCache.delete(directiveId);
+
+                        if (hmtaPayload.waypoints && Array.isArray(hmtaPayload.waypoints)) {
+                            this.storeWaypointsInTaskContext(directiveId, hmtaPayload.waypoints as any[]);
+                        }
+
+                        console.log(`[ZhoCore] Human response forwarded to Zenoh: directive=${directiveId} option=${hmtaPayload.selected_option}`);
+                        this.emitTrace('zenoh', 'outbound', 'frontend', 'human_response', `人工回复 → zho/response/${directiveId}`);
+                    } catch (err) {
+                        console.warn('[ZhoCore] Failed to publish human_response to Zenoh:', err);
+                    }
+                }
+                break;
+
             case 'get_capability_status':
                 this.handleGetCapabilityStatus(clientId);
                 break;
@@ -828,6 +1142,41 @@ export class ZhoCoreBackendService implements BackendApplicationContribution {
             case 'reset_session':
                 console.log(`[ZhoCore] Manual session reset requested by ${clientId}`);
                 this.startNewSession('manual_reset', message.data?.scenarioName);
+                break;
+
+            // ── Build / Runtime / Intervention commands from frontend ─────────
+            case 'build_scenario':
+                try {
+                    this.zenohClient.publish('zho/build/request', JSON.stringify(message.data || {}));
+                    console.log('[ZhoCore] Build request forwarded to Zenoh');
+                    this.emitTrace('zenoh', 'outbound', 'frontend', 'build_request', 'Build 编译请求');
+                } catch (err) {
+                    console.warn('[ZhoCore] Failed to publish build_request:', err);
+                }
+                break;
+
+            case 'intervention':
+                if (message.data) {
+                    try {
+                        this.zenohClient.publish('zho/human/intervention', JSON.stringify(message.data));
+                        console.log(`[ZhoCore] Intervention forwarded: ${message.data.intervention_type}`);
+                        this.emitTrace('zenoh', 'outbound', 'frontend', 'intervention', `干预指令: ${message.data.intervention_type}`);
+                    } catch (err) {
+                        console.warn('[ZhoCore] Failed to publish intervention:', err);
+                    }
+                }
+                break;
+
+            case 'bt_edit':
+                if (message.data) {
+                    try {
+                        this.zenohClient.publish('zho/bt/edit', JSON.stringify(message.data));
+                        console.log(`[ZhoCore] BT edit forwarded: ${message.data.edit_type}`);
+                        this.emitTrace('zenoh', 'outbound', 'frontend', 'bt_edit', `BT 编辑: ${message.data.edit_type}`);
+                    } catch (err) {
+                        console.warn('[ZhoCore] Failed to publish bt_edit:', err);
+                    }
+                }
                 break;
 
             default:
@@ -2905,20 +3254,15 @@ export class ZhoCoreBackendService implements BackendApplicationContribution {
                 };
             }
 
-            const contextJson = JSON.stringify(planningContext);
-            console.log(`[ZhoCore] Planning context for LLM: ${contextJson.length} chars`);
+            // ── 后端路由：HMTA Service（默认）或 Coze ─────────────────────────
+            const config = this.loadCozeConfig();
+            const btBackend: string = config.btBackend ?? 'hmta';
 
-            const tree = await this.generateBTFromLLM(objective, planningContext, contextJson);
-
-            if (tree) {
-                this.activeBehaviorTree = tree;
-                this.persistLastBT(tree, objective);
-                console.log(`[ZhoCore] BehaviorTree saved: ${tree.id}, ${Object.keys(tree.nodes).length} nodes`);
+            if (btBackend === 'hmta') {
+                await this.generateBTViaHMTA(clientId, objective, planningContext);
+            } else {
+                await this.generateBTViaCoze(clientId, objective, planningContext);
             }
-            this.wsServer.broadcast({
-                type: 'bt_plan_result',
-                data: { success: !!tree, tree, planningContext, error: tree ? undefined : 'Failed to parse BehaviorTree from LLM output' },
-            });
         } catch (err) {
             console.error('[ZhoCore] BT plan generation failed:', err);
             this.wsServer.sendToClient(clientId, {
@@ -2926,6 +3270,130 @@ export class ZhoCoreBackendService implements BackendApplicationContribution {
                 data: { success: false, error: String(err) },
             });
         }
+    }
+
+    /**
+     * 通过 HMTA Service（Zenoh）生成行为树。
+     * 将生成请求发布到 zho/bt/generate/request，结果由 Zenoh→WebSocket 桥接
+     * 自动转发给所有前端客户端（progress / result / error）。
+     */
+    private hmtaResponseTimers = new Map<string, NodeJS.Timeout>();
+    private static readonly HMTA_RESPONSE_TIMEOUT_MS = 15000;
+
+    private async generateBTViaHMTA(clientId: string, objective: string, planningContext: any): Promise<void> {
+        if (!this.zenohClient.isConnected()) {
+            console.error('[ZhoCore] Cannot generate BT: Zenoh not connected');
+            this.wsServer.sendToClient(clientId, {
+                type: 'bt_plan_result',
+                data: {
+                    success: false,
+                    error: 'Zenoh 未连接，无法与 HMTA Service 通信。请检查 zenohd 是否已启动。',
+                },
+            });
+            this.wsServer.sendToClient(clientId, {
+                type: 'generation_progress',
+                data: { step: 'pipeline', status: 'error', message: 'Zenoh 未连接' },
+            });
+            return;
+        }
+
+        const taskId = `bt_${Date.now()}`;
+
+        const entities: any[] = [
+            ...(planningContext.executors?.machines ?? [])
+                .map((m: any) => ({
+                    entity_id: m.entityId,
+                    type: 'robot',
+                    display_name: m.displayName ?? m.entityId,
+                    status: m.state === 'offline' || m.state === 'DEAD' ? 'offline' : 'online',
+                    capabilities: (m.capabilities ?? []).map((c: any) =>
+                        typeof c === 'string'
+                            ? { id: c, name: c }
+                            : { id: c.id ?? c.name ?? String(c), name: c.name ?? c.id ?? String(c) }
+                    ),
+                }))
+                .filter((e: any) => e.capabilities.length > 0),
+            ...(planningContext.executors?.humans ?? []).map((h: any) => ({
+                entity_id: h.entityId,
+                type: 'human',
+                display_name: h.displayName ?? h.entityId,
+                status: 'online',
+                capabilities: h.abilities ?? ['approve', 'report'],
+            })),
+        ];
+
+        const request = {
+            task_id: taskId,
+            task_description: objective,
+            entities,
+            environment: { scene: planningContext.scene ?? {} },
+            task_context: { objective },
+        };
+
+        for (const e of entities) {
+            console.log(`[ZhoCore] HMTA entity: ${e.entity_id} caps=[${(e.capabilities || []).map((c: any) => typeof c === 'string' ? c : `${c.id}(${c.name})`).join(', ')}]`);
+        }
+        console.log(`[ZhoCore] Routing BT generation to HMTA Service: task_id=${taskId}, entities=${entities.length}`);
+
+        this.wsServer.sendToClient(clientId, {
+            type: 'generation_progress',
+            data: { task_id: taskId, step: 'pipeline', status: 'started', message: '已发送请求到 HMTA Service，等待响应...' },
+        });
+
+        // 超时检测：如果 HMTA Service 未启动，不会有 progress/result 回来
+        const timer = setTimeout(() => {
+            this.hmtaResponseTimers.delete(taskId);
+            console.warn(`[ZhoCore] HMTA Service response timeout for task ${taskId}`);
+            this.wsServer.sendToClient(clientId, {
+                type: 'generation_progress',
+                data: {
+                    task_id: taskId, step: 'pipeline', status: 'error',
+                    message: 'HMTA Service 无响应（超时 15s）。请检查 hmta-service 是否已启动。',
+                },
+            });
+            this.wsServer.sendToClient(clientId, {
+                type: 'bt_plan_result',
+                data: {
+                    success: false,
+                    error: 'HMTA Service 无响应。请确认 hmta-service 已启动（cd hmta-service && python -m app.main）。',
+                },
+            });
+        }, ZhoCoreBackendService.HMTA_RESPONSE_TIMEOUT_MS);
+        this.hmtaResponseTimers.set(taskId, timer);
+
+        await this.zenohClient.publish('zho/bt/generate/request', JSON.stringify(request));
+        this.emitTrace('zenoh', 'outbound', 'hmta', 'bt_generate_request', `BT 生成请求 task_id=${taskId}, ${entities.length} 实体`);
+    }
+
+    /**
+     * 当收到 HMTA 进度/结果消息时取消超时计时器
+     */
+    private cancelHmtaTimeout(taskId: string): void {
+        const timer = this.hmtaResponseTimers.get(taskId);
+        if (timer) {
+            clearTimeout(timer);
+            this.hmtaResponseTimers.delete(taskId);
+        }
+    }
+
+    /**
+     * 通过 Coze Workflow 生成行为树（旧路径，btBackend = "coze" 时使用）。
+     */
+    private async generateBTViaCoze(clientId: string, objective: string, planningContext: any): Promise<void> {
+        const contextJson = JSON.stringify(planningContext);
+        console.log(`[ZhoCore] Routing BT generation to Coze: context ${contextJson.length} chars`);
+
+        const tree = await this.generateBTFromLLM(objective, planningContext, contextJson);
+
+        if (tree) {
+            this.activeBehaviorTree = tree;
+            this.persistLastBT(tree, objective);
+            console.log(`[ZhoCore] BehaviorTree saved: ${tree.id}, ${Object.keys(tree.nodes).length} nodes`);
+        }
+        this.wsServer.broadcast({
+            type: 'bt_plan_result',
+            data: { success: !!tree, tree, planningContext, error: tree ? undefined : 'Failed to parse BehaviorTree from LLM output' },
+        });
     }
 
     private async handleRequestBTPlan(clientId: string, data: any): Promise<void> {
@@ -2943,18 +3411,15 @@ export class ZhoCoreBackendService implements BackendApplicationContribution {
 
             const serializer = this.getOrCreateSerializer();
             const planningContext = serializer.serializeForLLM(objective, 10);
-            const contextJson = JSON.stringify(planningContext);
 
-            const tree = await this.generateBTFromLLM(objective, planningContext, contextJson);
+            const config = this.loadCozeConfig();
+            const btBackend: string = config.btBackend ?? 'hmta';
 
-            if (tree) {
-                this.activeBehaviorTree = tree;
-                this.persistLastBT(tree, objective);
+            if (btBackend === 'hmta') {
+                await this.generateBTViaHMTA(clientId, objective, planningContext);
+            } else {
+                await this.generateBTViaCoze(clientId, objective, planningContext);
             }
-            this.wsServer.broadcast({
-                type: 'bt_plan_result',
-                data: { success: !!tree, tree, error: tree ? undefined : 'Failed to parse BehaviorTree from LLM output' },
-            });
         } catch (err) {
             console.error('[ZhoCore] BT plan generation failed:', err);
             this.wsServer.sendToClient(clientId, {
@@ -3014,7 +3479,8 @@ export class ZhoCoreBackendService implements BackendApplicationContribution {
             if (!fs.existsSync(filePath)) return null;
             const raw = fs.readFileSync(filePath, 'utf-8');
             const parsed = JSON.parse(raw);
-            if (parsed?.tree?.nodes && parsed?.tree?.rootId) {
+            const tree = parsed?.tree;
+            if (tree?.nodes && (tree.rootId || tree.root_id || Object.keys(tree.nodes).length > 0)) {
                 return parsed;
             }
             return null;
@@ -3099,6 +3565,7 @@ export class ZhoCoreBackendService implements BackendApplicationContribution {
                 payload: { workflowId, params: this.truncateForLog(params) },
             },
         });
+        this.emitTrace('http', 'outbound', 'coze', endpoint, `Coze Workflow 请求 ${workflowId}`);
 
         const startMs = Date.now();
         try {
@@ -3114,6 +3581,7 @@ export class ZhoCoreBackendService implements BackendApplicationContribution {
                     durationMs,
                 },
             });
+            this.emitTrace('http', 'inbound', 'coze', endpoint, `Coze 响应 (${durationMs}ms)`);
             return result;
         } catch (err: any) {
             const durationMs = Date.now() - startMs;
@@ -3127,6 +3595,7 @@ export class ZhoCoreBackendService implements BackendApplicationContribution {
                     error: String(err),
                 },
             });
+            this.emitTrace('http', 'inbound', 'coze', endpoint, `Coze 错误 (${durationMs}ms): ${String(err).substring(0, 100)}`);
             throw err;
         }
     }
@@ -3241,6 +3710,13 @@ export class ZhoCoreBackendService implements BackendApplicationContribution {
         const tree = data?.tree || data?.plan || this.activeBehaviorTree;
         if (!treeId) return;
 
+        if (tree && !tree.rootId && tree.root_id) {
+            tree.rootId = tree.root_id;
+        }
+        if (tree && !tree.id && tree.tree_id) {
+            tree.id = tree.tree_id;
+        }
+
         if (!tree || !tree.nodes || !tree.rootId) {
             console.warn(`[ZhoCore] BT approve received but no valid tree data (treeId=${treeId})`);
             return;
@@ -3302,6 +3778,18 @@ export class ZhoCoreBackendService implements BackendApplicationContribution {
             type: 'bt_approved',
             data: { treeId, timestamp: Date.now() },
         });
+
+        try {
+            this.zenohClient.publish('zho/bt/execute/start', JSON.stringify({
+                tree_id: treeId,
+                tick_period_ms: 200,
+                timestamp: Date.now(),
+            }));
+            console.log(`[ZhoCore] Sent execution start command to HMTA: ${treeId}`);
+            this.emitTrace('zenoh', 'outbound', 'hmta', 'bt_execute_start', `BT 执行启动命令 treeId=${treeId}`);
+        } catch (err) {
+            console.warn('[ZhoCore] Failed to send execution start to HMTA:', err);
+        }
     }
 
     /**
@@ -3393,7 +3881,7 @@ export class ZhoCoreBackendService implements BackendApplicationContribution {
 
     private handleBTActionStarted(event: { treeId: string; nodeId: string; node: any }): void {
         const { node } = event;
-        const NAVIGATION_ACTIONS = new Set(['PATROL', 'MOVE', 'NAVIGATE', 'patrol', 'move', 'navigate']);
+        const NAVIGATION_ACTIONS = new Set(['PATROL', 'MOVE', 'NAVIGATE', 'FOLLOW_BY_PATH', 'patrol', 'move', 'navigate', 'follow_by_path']);
 
         if (node.executorType === 'machine') {
             const actionParams = node.params || {};
@@ -3466,6 +3954,7 @@ export class ZhoCoreBackendService implements BackendApplicationContribution {
                         timestamp: Date.now(),
                     })
                 ).catch(err => console.warn('[ZhoCore] Failed to dispatch action:', err));
+                this.emitTrace('zenoh', 'outbound', 'ue5', 'control_action', `${node.executorId} → ${node.action}`);
             }
         }
     }
@@ -3486,6 +3975,29 @@ export class ZhoCoreBackendService implements BackendApplicationContribution {
         }
 
         await this.handleRequestBTPlan(clientId, { objective });
+    }
+
+    private handleBTStop(_clientId: string, data: any): void {
+        const treeId = data?.treeId;
+        console.log(`[ZhoCore] BT stop requested for: ${treeId}`);
+
+        // Deactivate the JS-side ticker
+        if (this.btTicker?.isActive()) {
+            this.btTicker.deactivate();
+            console.log('[ZhoCore] BT ticker deactivated');
+        }
+
+        // Publish stop command to HMTA via Zenoh
+        try {
+            this.zenohClient.publish(
+                'zho/bt/execute/stop',
+                JSON.stringify({ tree_id: treeId, timestamp: Date.now() })
+            );
+            this.emitTrace('zenoh', 'outbound', 'hmta', 'bt_execute_stop', `BT 停止命令 treeId=${treeId}`);
+            console.log(`[ZhoCore] BT stop command sent to HMTA via Zenoh: ${treeId}`);
+        } catch (err) {
+            console.warn('[ZhoCore] Failed to publish bt_execute_stop to Zenoh:', err);
+        }
     }
 
     private handleBTHumanDecision(_clientId: string, data: any): void {
@@ -3731,6 +4243,26 @@ export class ZhoCoreBackendService implements BackendApplicationContribution {
 
             store.append(report);
             this.adjustCapabilitiesForEntity(entityId, adjuster, store);
+        }
+    }
+
+    private storeWaypointsInTaskContext(directiveId: string, waypoints: { x: number; y: number; z: number }[]): void {
+        if (!this.taskContextManager) return;
+        try {
+            const allTasks = (this.taskContextManager as any).tasks as Map<string, any> | undefined;
+            if (!allTasks) return;
+            for (const [, task] of allTasks) {
+                if (task.phase === 'executing' || task.phase === 'awaiting_approval') {
+                    task.contextFeatures = task.contextFeatures || {};
+                    task.contextFeatures.waypoints = waypoints;
+                    task.contextFeatures.waypointSource = 'minimap';
+                    task.contextFeatures.waypointDirectiveId = directiveId;
+                    console.log(`[ZhoCore] Stored ${waypoints.length} waypoints in TaskContext ${task.id}`);
+                    break;
+                }
+            }
+        } catch (err) {
+            console.warn('[ZhoCore] Failed to store waypoints in TaskContext:', err);
         }
     }
 

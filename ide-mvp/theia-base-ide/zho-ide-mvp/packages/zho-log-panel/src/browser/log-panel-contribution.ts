@@ -2,7 +2,7 @@ import { inject, injectable } from '@theia/core/shared/inversify';
 import { AbstractViewContribution, FrontendApplicationContribution } from '@theia/core/lib/browser';
 import { Command, CommandRegistry } from '@theia/core/lib/common';
 import { LogPanelWidget } from './log-panel-widget';
-import { LOG_PANEL_ID, LOG_PANEL_LABEL, LogPanelCommands } from '../common/protocol';
+import { LOG_PANEL_ID, LOG_PANEL_LABEL, LogPanelCommands, MessageChannel, MessageDirection } from '../common/protocol';
 import { LogAggregator } from './log-aggregator';
 import { NodePanelService } from 'zho-node-panel/lib/browser/node-panel-service';
 
@@ -57,6 +57,8 @@ export class LogPanelContribution extends AbstractViewContribution<LogPanelWidge
 
     async onStart(): Promise<void> {
         this.bridgeCozeApiLogs();
+        this.bridgeHMTALogs();
+        this.bridgeMessageTrace();
     }
 
     protected bridgeCozeApiLogs(): void {
@@ -76,6 +78,110 @@ export class LogPanelContribution extends AbstractViewContribution<LogPanelWidge
                     : (typeof clean === 'string' ? clean : JSON.stringify(clean, null, 2));
                 this.logAggregator.addLog('coze-api', level, `[RES] ${endpoint}${durStr}\n${body}`, 'coze');
             }
+        });
+    }
+
+    /**
+     * 桥接 HMTA Service 日志：将 Zenoh→WebSocket→NodePanelService 中的
+     * generation_progress / bt_tick_snapshot / human_directive / bt_completed
+     * 事件转发到日志聚合器，以 'hmta-service' 作为节点 ID 显示。
+     */
+    protected bridgeHMTALogs(): void {
+        this.logAggregator.addLog('hmta-service', 'info', 'HMTA Service 日志桥接已建立', 'hmta');
+
+        // LangGraph 多 Agent 生成进度
+        this.nodePanelService.onGenerationProgress(event => {
+            const { task_id, step, status, message, detail } = event as any;
+            const stepStr = step ? `[${step}]` : '';
+            const statusStr = status ? ` ${status}` : '';
+            const msgStr = message ? `: ${message}` : '';
+            const detailStr = detail ? `\n${typeof detail === 'string' ? detail : JSON.stringify(detail, null, 2)}` : '';
+            const level = status === 'failed' || status === 'error' ? 'error'
+                : status === 'completed' ? 'info' : 'debug';
+            this.logAggregator.addLog(
+                'hmta-service',
+                level,
+                `[GEN] ${task_id ?? ''}${stepStr}${statusStr}${msgStr}${detailStr}`,
+                'hmta'
+            );
+        });
+
+        // py_trees 每次 tick 的节点状态快照（精简摘要，避免刷屏）
+        this.nodePanelService.onBTTickSnapshot(event => {
+            const { tick_count, nodes } = event as any;
+            const nodeCount = Array.isArray(nodes) ? nodes.length : 0;
+            const running = Array.isArray(nodes)
+                ? nodes.filter((n: any) => n.status === 'RUNNING').map((n: any) => n.name ?? n.id).join(', ')
+                : '';
+            const summary = running ? `running: [${running}]` : `${nodeCount} nodes`;
+            this.logAggregator.addLog(
+                'hmta-service',
+                'debug',
+                `[TICK] #${tick_count ?? '?'} ${summary}`,
+                'hmta'
+            );
+        });
+
+        // Human Directive 卡片（需要人工响应的任务）
+        this.nodePanelService.onHumanDirective(event => {
+            const { directive_id, entity_id, directive_type, content } = event as any;
+            const contentStr = content ? `: ${typeof content === 'string' ? content : JSON.stringify(content)}` : '';
+            this.logAggregator.addLog(
+                'hmta-service',
+                'warn',
+                `[DIRECTIVE] ${directive_id ?? ''} → ${entity_id ?? ''} (${directive_type ?? 'unknown'})${contentStr}`,
+                'hmta'
+            );
+        });
+
+        // BT 执行完成
+        this.nodePanelService.onBTCompleted(event => {
+            const { treeId, status } = event as any;
+            const level = status === 'failed' ? 'error' : 'info';
+            this.logAggregator.addLog(
+                'hmta-service',
+                level,
+                `[DONE] BT ${treeId ?? ''} → ${status ?? 'completed'}`,
+                'hmta'
+            );
+        });
+    }
+
+    private static readonly CHANNEL_LABELS: Record<string, string> = {
+        zenoh: 'Zenoh',
+        websocket: 'WS',
+        http: 'HTTP',
+        internal: 'Internal',
+    };
+
+    private static readonly DIRECTION_ARROWS: Record<string, string> = {
+        inbound: '→',
+        outbound: '←',
+    };
+
+    /**
+     * 桥接统一消息流转追踪事件（message_trace）。
+     * 每条追踪包含 channel / direction / source / msgType / summary，
+     * 写入日志时附带元数据，供 UI 按维度过滤。
+     */
+    protected bridgeMessageTrace(): void {
+        this.logAggregator.addLog('msg-trace', 'info', '消息流转追踪已建立', 'trace');
+
+        this.nodePanelService.onMessageTrace(event => {
+            const { channel, direction, source, msgType, summary } = event as {
+                channel: MessageChannel;
+                direction: MessageDirection;
+                source: string;
+                msgType: string;
+                summary?: string;
+            };
+
+            const ch = LogPanelContribution.CHANNEL_LABELS[channel] || channel;
+            const arrow = LogPanelContribution.DIRECTION_ARROWS[direction] || '?';
+            const header = `[${ch}] ${source} ${arrow} ${msgType}`;
+            const msg = summary ? `${header}: ${summary}` : header;
+
+            this.logAggregator.addLog(source, 'info', msg, 'trace', channel, direction, msgType);
         });
     }
 

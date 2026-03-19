@@ -1,0 +1,95 @@
+syntax = "proto3";
+package zho;
+
+// =============================================
+// 指令领域 — 三层指令体系
+// L1: 抽象指令（AbstractCommand）
+// L2: 机器指令（RobotCommand）/ 人工指令（HumanDirective）
+// L3: 人工响应（HumanResponse）
+// 对应 hmta-service/app/schemas/command.py
+// =============================================
+
+// 指令执行状态
+enum CommandStatus {
+    CMD_PENDING = 0;
+    CMD_DISPATCHED = 1;
+    CMD_EXECUTING = 2;
+    CMD_COMPLETED = 3;
+    CMD_FAILED = 4;
+    CMD_CANCELLED = 5;
+    CMD_TIMEOUT = 6;
+}
+
+// L1：抽象指令（任务分解输出，与实体类型无关）
+// 对应 command.py: AbstractCommand
+message AbstractCommand {
+    string command_id = 1;
+    string task_id = 2;
+    string step_id = 3;
+    string action = 4;              // "MOVE", "SCAN", "PATROL", "INSPECT", "WAIT"
+    map<string, string> params = 5; // 动作参数（位置、距离、时长等）
+    repeated string required_capabilities = 6;  // 所需能力列表
+    int64 deadline_ms = 7;          // 截止时间戳
+    int32 priority = 8;             // 优先级 1-10
+    int64 created_at = 9;
+}
+
+// L2a：机器人指令（分配给机器实体）
+// 对应 command.py: RobotCommand
+message RobotCommand {
+    string command_id = 1;
+    string abstract_command_id = 2; // 来源抽象指令
+    string target_entity_id = 3;
+    string action_type = 4;         // "NAVIGATE", "SCAN_360", "PICK_OBJECT" 等
+    map<string, string> params = 5;
+    CommandStatus status = 6;
+    string protocol = 7;            // "zenoh", "ros2", "mqtt"（路由用）
+    int64 dispatched_at = 8;
+    int64 completed_at = 9;
+    string error_msg = 10;
+}
+
+// L2b：人工指令（分配给人类实体）
+// 对应 command.py: HumanDirective
+message HumanDirective {
+    string directive_id = 1;
+    string abstract_command_id = 2;
+    string target_operator_id = 3;
+    string instruction_text = 4;    // 自然语言指令
+    repeated string options = 5;    // 可选操作列表（用于 HumanGate）
+    bool requires_ack = 6;
+    int64 timeout_sec = 7;
+    int64 issued_at = 8;
+    CommandStatus status = 9;
+}
+
+// L3：人工响应（HumanGate 结果上报）
+// 对应 command.py: HumanResponse
+message HumanResponse {
+    string response_id = 1;
+    string directive_id = 2;
+    string operator_id = 3;
+    string selected_option = 4;     // 选择的操作
+    string comment = 5;             // 可选备注
+    int64 responded_at = 6;
+    int64 latency_ms = 7;           // 从指令下发到响应的延迟
+}
+
+// 指令分发批次（用于 BT 执行时批量下发）
+message CommandBatch {
+    string batch_id = 1;
+    string task_id = 2;
+    repeated RobotCommand robot_commands = 3;
+    repeated HumanDirective human_directives = 4;
+    int64 created_at = 5;
+}
+
+// Zenoh: zho/command/{entityId}/dispatch — 指令下发
+// Zenoh: zho/command/{entityId}/status — 指令状态反馈
+message CommandStatusUpdate {
+    string command_id = 1;
+    string entity_id = 2;
+    CommandStatus status = 3;
+    string message = 4;
+    int64 timestamp = 5;
+}

@@ -128,6 +128,44 @@
     opacity: 0.5;
 }
 
+/* ── Message trace entries ─────────────────────────────────────────── */
+
+.log-entry.trace-entry {
+    background-color: rgba(100, 100, 255, 0.04);
+}
+
+.log-direction {
+    flex-shrink: 0;
+    width: 22px;
+    font-size: 13px;
+    margin-right: 4px;
+    text-align: center;
+}
+
+.log-direction.inbound  { color: #4fc3f7; }
+.log-direction.outbound { color: #ce93d8; }
+
+.log-channel {
+    flex-shrink: 0;
+    padding: 1px 5px;
+    border-radius: 3px;
+    font-size: 9px;
+    font-weight: 600;
+    text-transform: uppercase;
+    margin-right: 6px;
+    letter-spacing: 0.3px;
+}
+
+.log-channel.ch-zenoh     { background: rgba(76, 175, 80, 0.18); color: #66bb6a; }
+.log-channel.ch-websocket { background: rgba(33, 150, 243, 0.18); color: #42a5f5; }
+.log-channel.ch-http      { background: rgba(255, 152, 0, 0.18);  color: #ffa726; }
+.log-channel.ch-internal  { background: rgba(158, 158, 158, 0.18); color: #bdbdbd; }
+
+.source-filter,
+.direction-filter {
+    min-width: 90px;
+}
+
 /* ── Empty state ───────────────────────────────────────────────────── */
 
 .log-empty {
@@ -326,4 +364,17 @@
 
 .md-rendered .md-break {
     height: 8px;
+}
+
+/* Runtime alert & allocator log highlight */
+.log-entry.runtime-entry {
+    border-left: 3px solid #ff9800;
+}
+.log-entry.runtime-entry .log-level.error {
+    color: #ef5350;
+    font-weight: 700;
+}
+.log-entry.runtime-entry .log-level.warn {
+    color: #ffb74d;
+    font-weight: 700;
 }

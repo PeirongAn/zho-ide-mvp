@@ -1,0 +1,404 @@
+syntax = "proto3";
+package zho;
+
+import "sub/common.proto";
+import "sub/human.proto";
+import "sub/machine.proto";
+
+// =============================================
+// 任务的描述 — 任务生命周期 / 计划 / 工作流 / Agent / 分配
+// 新增: 设计态 vs 运行态标记（ProtocolContext）
+// =============================================
+
+// ── 任务基础 ──────────────────────────────────
+
+enum TaskState {
+    TASK_PENDING = 0;
+    TASK_RUNNING = 1;
+    TASK_SUCCESS = 2;
+    TASK_FAILED = 3;
+    TASK_CANCELLED = 4;
+}
+
+message TaskInfo {
+    string task_id = 1;
+    string task_name = 2;
+    string node_id = 3;
+    TaskState state = 4;
+    int64 created_at = 5;
+    int64 started_at = 6;
+    int64 finished_at = 7;
+    string error_msg = 8;
+    ProtocolContext context = 9;        // DESIGN_TIME=编辑态, RUNTIME=执行中
+}
+
+message TaskExecuteRequest {
+    string task_id = 1;
+    string task_name = 2;
+    string target_node_id = 3;
+    map<string, string> parameters = 4;
+}
+
+message TaskExecuteResponse {
+    bool success = 1;
+    string task_id = 2;
+    string message = 3;
+}
+
+// ── 意图解析与计划生成 ────────────────────────
+
+enum MissionType {
+    MISSION_IMMEDIATE = 0;   // 即时指令
+    MISSION_PLANNING = 1;    // 规划指令
+}
+
+// A: Intent Resolver 输出
+message MissionGoal {
+    string id = 1;
+    MissionType type = 2;
+    string action = 3;              // "patrol", "move", "inspect"
+    repeated EntityRef targets = 4;
+    GeoPoint location = 5;
+    map<string, string> params = 6;
+    float confidence = 7;           // 0.0 ~ 1.0
+    string raw_input = 8;
+    int64 timestamp = 9;
+}
+
+// B: Context Indexer 输出（实体运行时上下文快照）
+message EntityContext {
+    string entity_id = 1;
+    string entity_type = 2;
+
+    message Pose {
+        double x = 1;
+        double y = 2;
+        double z = 3;
+        float yaw = 4;
+    }
+    Pose pose = 3;
+
+    float battery = 4;
+
+    enum EntityState {
+        IDLE = 0;
+        WORKING = 1;
+        ERROR = 2;
+        CHARGING = 3;
+    }
+    EntityState state = 5;
+
+    EntityVelocityVec velocity = 6;
+    repeated string capabilities = 7;
+    EntityConstraints constraints = 8;
+    map<string, string> sensor_status = 9;
+    int64 last_updated = 10;
+}
+
+// C: Generative Planner 输出 — 原子动作
+message AtomicAction {
+    int32 seq = 1;
+    string type = 2;                // "MOVE", "SCAN", "WAIT", "PICK"
+    string target_entity = 3;
+    map<string, string> params = 4;
+    int64 expected_duration = 5;    // ms
+    repeated string preconditions = 6;
+    repeated string postconditions = 7;
+}
+
+// 约束校验结果
+message ConstraintCheck {
+    string name = 1;
+    bool passed = 2;
+    string message = 3;
+    enum Severity {
+        INFO = 0;
+        WARNING = 1;
+        CRITICAL = 2;
+    }
+    Severity severity = 4;
+}
+
+// 影子推演结果
+message ShadowSimResult {
+    bool passed = 1;
+    int32 collisions = 2;
+    repeated string warnings = 3;
+    repeated GeoPoint estimated_path = 4;
+}
+
+// 计划状态
+enum PlanState {
+    PLAN_PROPOSED = 0;
+    PLAN_PENDING_APPROVAL = 1;
+    PLAN_APPROVED = 2;
+    PLAN_REJECTED = 3;
+    PLAN_MODIFIED = 4;
+    PLAN_EXECUTING = 5;
+    PLAN_COMPLETED = 6;
+    PLAN_FAILED = 7;
+}
+
+// C → D: 提议的计划
+message ProposedPlan {
+    string id = 1;
+    string mission_goal_id = 2;
+    float confidence = 3;
+    repeated AtomicAction steps = 4;
+    repeated ConstraintCheck constraints = 5;
+    ShadowSimResult shadow_sim_result = 6;
+    int64 estimated_duration = 7;
+    float estimated_energy_cost = 8;
+    PlanState state = 9;
+    int64 created_at = 10;
+    int64 modified_at = 11;
+}
+
+// ── Agent 编排引擎 ────────────────────────────
+
+enum AgentRequestSource {
+    SOURCE_UI = 0;
+    SOURCE_ZENOH = 1;
+    SOURCE_WEBSOCKET = 2;
+    SOURCE_API = 3;
+    SOURCE_MINIMAP = 4;
+}
+
+message StructuredIntent {
+    string action = 1;
+    map<string, string> params = 2;
+    string entity_id = 3;
+}
+
+message AgentContext {
+    repeated string selected_entities = 1;
+    map<string, string> scene_state = 2;
+    string source = 3;
+    string entity_id = 4;
+}
+
+// Zenoh: zho/agent/request
+message AgentRequest {
+    string id = 1;
+    AgentRequestSource source = 2;
+    string natural_language = 3;
+    StructuredIntent intent = 4;
+    AgentContext context = 5;
+    int64 timestamp = 6;
+}
+
+enum AgentEventType {
+    AGENT_THINKING = 0;
+    AGENT_WORKFLOW_SELECTED = 1;
+    AGENT_WORKFLOW_GENERATED = 2;
+    AGENT_NODE_STARTED = 3;
+    AGENT_NODE_COMPLETED = 4;
+    AGENT_APPROVAL_NEEDED = 5;
+    AGENT_COMPLETED = 6;
+    AGENT_FAILED = 7;
+}
+
+// Zenoh: zho/agent/event
+message AgentEvent {
+    string request_id = 1;
+    AgentEventType event_type = 2;
+    string message = 3;
+    string workflow_id = 4;
+    string node_id = 5;
+    string node_status = 6;
+    int64 timestamp = 7;
+}
+
+// ── 任务上下文全生命周期 ──────────────────────
+
+enum TaskPhase {
+    PHASE_CREATED = 0;
+    PHASE_PLANNING = 1;             // 设计态：流水线运行中
+    PHASE_AWAITING_APPROVAL = 2;    // 设计态：等待人工审批
+    PHASE_APPROVED = 3;             // 设计态：已审批，可 Build
+    PHASE_EXECUTING = 4;            // 运行态：任务执行中
+    PHASE_COMPLETED = 5;
+    PHASE_FAILED = 6;
+    PHASE_REJECTED = 7;
+}
+
+enum AllocationTarget {
+    ALLOC_HUMAN = 0;          // 全人工执行，机器辅助
+    ALLOC_MACHINE = 1;        // 全自动执行，人工监督
+    ALLOC_COLLABORATIVE = 2;  // 人机协同
+}
+
+message TaskEntity {
+    string entity_id = 1;
+    enum TaskRole {
+        ROLE_PRIMARY = 0;
+        ROLE_SECONDARY = 1;
+        ROLE_OBSERVER = 2;
+    }
+    TaskRole role = 2;
+    EntityCategory category = 3;
+    string display_name = 4;
+}
+
+message TaskExecutionState {
+    int64 started_at = 1;
+    int64 completed_at = 2;
+    int64 estimated_duration_sec = 3;
+    int64 actual_duration_sec = 4;
+    float progress = 5;              // 0.0 ~ 1.0
+    enum ExecutionOutcome {
+        EXEC_SUCCESS = 0;
+        EXEC_PARTIAL = 1;
+        EXEC_FAILED = 2;
+    }
+    ExecutionOutcome outcome = 6;
+}
+
+message StepRecord {
+    string step_id = 1;
+    string step_name = 2;
+    int64 started_at = 3;
+    int64 completed_at = 4;
+    bool success = 5;
+}
+
+message AllocationRecord {
+    AllocationTarget overall_allocation = 1;
+    repeated InterventionRecord human_interventions = 2;
+    repeated StepRecord machine_steps = 3;
+}
+
+// 任务上下文 — 从创建到完成的全生命周期数据容器
+message TaskContextProto {
+    string id = 1;
+    string template_id = 2;
+    string task_type = 3;
+    string task_name = 4;
+    TaskPhase phase = 5;
+    ProtocolContext protocol_context = 6;  // 区分设计态/运行态
+    int64 created_at = 7;
+    int64 updated_at = 8;
+    repeated TaskEntity entities = 9;
+    map<string, string> input = 10;
+    map<string, string> plan_result = 11;
+    TaskDecisionRecord decision = 12;
+    TaskExecutionState execution = 13;
+    AllocationRecord allocation = 14;
+    map<string, string> context_features = 15;
+}
+
+enum TaskContextEventType {
+    TC_CREATED = 0;
+    TC_PHASE_CHANGED = 1;
+    TC_DECISION_MADE = 2;
+    TC_EXECUTION_STARTED = 3;
+    TC_PROGRESS_UPDATED = 4;
+    TC_COMPLETED = 5;
+}
+
+message TaskContextEvent {
+    string task_context_id = 1;
+    TaskContextEventType event_type = 2;
+    TaskContextProto task_context = 3;
+    int64 timestamp = 4;
+}
+
+// ── 工作流执行 ────────────────────────────────
+
+message WorkflowNodeEvent {
+    string execution_id = 1;
+    string node_id = 2;
+    string node_name = 3;
+    enum WorkflowNodeStatus {
+        WN_STARTED = 0;
+        WN_COMPLETED = 1;
+        WN_FAILED = 2;
+    }
+    WorkflowNodeStatus status = 4;
+    string output = 5;
+    string workflow_name = 6;
+    string entity_display_name = 7;
+    string task_context_id = 8;
+}
+
+message WorkflowInterrupt {
+    string execution_id = 1;
+    string workflow_name = 2;
+    string entity_id = 3;
+    string entity_display_name = 4;
+    string interrupt_data = 5;      // JSON 序列化
+    string task_context_id = 6;
+}
+
+message WorkflowCompleteEvent {
+    string execution_id = 1;
+    enum WorkflowFinalStatus {
+        WF_DONE = 0;
+        WF_ERROR = 1;
+    }
+    WorkflowFinalStatus status = 2;
+    string output = 3;
+    string task_context_id = 4;
+}
+
+// ── 绩效与分配反馈 ────────────────────────────
+
+message SubTaskAssignment {
+    string step_id = 1;
+    enum StepAssignee {
+        SA_HUMAN = 0;
+        SA_MACHINE = 1;
+    }
+    StepAssignee assignee = 2;
+    string entity_id = 3;
+    string reason = 4;
+}
+
+// Zenoh: zho/allocation/{taskId}/decision（兼容旧版）
+message AllocationDecision {
+    AllocationTarget overall_target = 1;
+    repeated SubTaskAssignment assignments = 2;
+    string suggested_approval_mode = 3;  // "always" | "never" | "auto"
+    float confidence = 4;
+    string reasoning = 5;
+    string strategy = 6;                 // "rule_based" | "constraint_optimization" | "rl" | "llm"
+    int64 latency_ms = 7;
+}
+
+message PerformanceMetrics {
+    float human_avg_latency_ms = 1;
+    float human_max_latency_ms = 2;
+    int32 intervention_count = 3;
+    float machine_completion_rate = 4;
+    float machine_avg_step_duration_ms = 5;
+    int32 deviation_count = 6;
+    float overall_success_rate = 7;
+    float task_duration_sec = 8;
+}
+
+// Zenoh: zho/allocation/{taskId}/feedback
+message AllocationFeedback {
+    string task_context_id = 1;
+    enum FeedbackOutcome {
+        FB_SUCCESS = 0;
+        FB_PARTIAL = 1;
+        FB_FAILED = 2;
+    }
+    FeedbackOutcome outcome = 2;
+    AllocationRecord actual_allocation = 3;
+    PerformanceMetrics metrics = 4;
+    int64 timestamp = 5;
+}
+
+// 自动化等级变更事件
+message AutomationEvent {
+    string workflow_id = 1;
+    enum AutomationTransition {
+        AT_GRADUATED = 0;    // HITL → HOTL
+        AT_DEMOTED = 1;      // HOTL → HITL
+    }
+    AutomationTransition event_type = 2;
+    string automation_level = 3;      // "hitl" | "hotl"
+    int32 consecutive_successes = 4;
+    int64 timestamp = 5;
+}

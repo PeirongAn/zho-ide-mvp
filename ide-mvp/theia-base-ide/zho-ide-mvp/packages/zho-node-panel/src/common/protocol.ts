@@ -103,6 +103,10 @@ export interface NodeInfo {
     extent?: { x: number; y: number; z: number };
     /** "物"类实体的结构化元数据 */
     objectMeta?: ObjectMeta;
+    /** 所属实体 ID（UE 注册设备时 metadata.owner 透传） */
+    owner?: string;
+    /** 设备类型（UE 注册设备时 metadata.device_type 透传） */
+    deviceType?: string;
 }
 
 export type EntityCategory = 'human' | 'machine' | 'object';
@@ -117,6 +121,22 @@ export interface EntityMeta {
     capabilities?: EntityCapabilityInfo[];
     /** "物"类实体的结构化元数据 */
     objectMeta?: ObjectMeta;
+    /** FSM 当前状态（来自 HMTA Service py_trees tick 快照） */
+    fsmState?: string;
+    /** 约束信息（来自 HMTA Service 实体注册） */
+    constraints?: {
+        maxSpeed?: number;
+        maxPayload?: number;
+        maxRange?: number;
+        maxClimb?: number;
+        [key: string]: any;
+    };
+    /** 所属实体 ID（UE 注册设备时 metadata.owner 透传） */
+    owner?: string;
+    /** 设备类型（如 ring / xr_glasses / glove） */
+    deviceType?: string;
+    /** 从属设备列表（swimlane-view 运行时填充，不来自 UE） */
+    devices?: EntityMeta[];
 }
 
 export type ApprovalStatus = 'pending' | 'approved' | 'rejected' | 'auto_approved';
@@ -170,20 +190,28 @@ export function toEntityCategory(typeStr: string | undefined): EntityCategory | 
     if (isSystemNode(typeStr)) return null;
     if (isValidCategory(typeStr)) return typeStr;
     switch (typeStr.toLowerCase()) {
+        // ZEP / Protobuf 枚举字符串（UE5 发出的 ENTITY_* 格式）
+        case 'entity_human':
         case 'character':
         case 'player':
         case 'npc':
             return 'human';
+        case 'entity_machine':
+        case 'entity_robot':
         case 'robot':
+        case 'robot_dog':
+        case 'dog':
         case 'uav':
         case 'ugv':
         case 'drone':
         case 'vehicle':
         case 'mech':
             return 'machine';
+        case 'entity_object':
         case 'prop':
         case 'item':
         case 'pickup':
+        case 'obstacle':
             return 'object';
         default:
             return null;
@@ -211,9 +239,16 @@ export function nodeToEntityMeta(node: NodeInfo): EntityMeta | null {
         state: node.entityState,
         lastUpdated: node.lastHeartbeat,
     };
+    if (node.owner) {
+        meta.owner = node.owner;
+    }
+    if (node.deviceType) {
+        meta.deviceType = node.deviceType;
+    }
     if (category === 'object' && node.objectMeta) {
         meta.objectMeta = node.objectMeta;
-    } else if (category === 'object') {
+    } else if (category === 'object' && !node.owner) {
+        // Only attach objectMeta for real standalone objects, not owned devices
         meta.objectMeta = {
             objectType: node.nodeType !== 'object' ? node.nodeType : undefined,
             extent: node.extent,

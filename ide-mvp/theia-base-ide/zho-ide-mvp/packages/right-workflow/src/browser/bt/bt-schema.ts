@@ -105,7 +105,7 @@ export interface BTNode {
 
 // ===== BehaviorTree =====
 
-export type BehaviorTreeStatus = 'draft' | 'approved' | 'running' | 'completed' | 'failed';
+export type BehaviorTreeStatus = 'draft' | 'approved' | 'running' | 'completed' | 'failed' | 'stopped';
 
 export interface BehaviorTree {
     id: string;
@@ -156,6 +156,92 @@ export function genBTNodeId(): string {
 
 export function genBTId(): string {
     return `bt_${Date.now()}_${++_btSeq}`;
+}
+
+// ===== Normalization (HMTA → frontend) =====
+
+/**
+ * HMTA service uses snake_case fields (tree_id, root_id, node_id).
+ * This function normalizes any raw tree object into the frontend BehaviorTree format.
+ */
+export function normalizeBehaviorTree(raw: any): BehaviorTree | null {
+    if (!raw || typeof raw !== 'object') return null;
+
+    const rawNodes: Record<string, any> = raw.nodes;
+    if (!rawNodes || typeof rawNodes !== 'object') return null;
+
+    const treeId: string = raw.id || raw.tree_id || genBTId();
+    const rootId: string = raw.rootId || raw.root_id || findRootId(rawNodes);
+    const now = new Date().toISOString();
+
+    const nodes: Record<string, BTNode> = {};
+    for (const [key, rawNode] of Object.entries(rawNodes)) {
+        const n = rawNode as any;
+        const nodeId: string = n.id || n.node_id || key;
+        nodes[nodeId] = {
+            id: nodeId,
+            type: n.type || 'action',
+            name: n.name || nodeId,
+            description: n.description,
+            children: n.children,
+            parallelPolicy: n.parallelPolicy || n.parallel_policy || (n.policy === 'wait_all' ? 'require_all' : n.policy === 'wait_any' ? 'require_one' : undefined),
+            executorType: n.executorType || n.executor_type,
+            executorId: n.executorId || n.executor_id,
+            action: n.action || n.intent,
+            params: n.params,
+            estimatedDurationSec: n.estimatedDurationSec || n.estimated_duration_sec,
+            condition: n.condition,
+            abortMode: n.abortMode || n.abort_mode,
+            observeKeys: n.observeKeys || n.observe_keys,
+            decoratorConfig: n.decoratorConfig || n.decorator_config,
+            waitDurationSec: n.waitDurationSec || n.wait_duration_sec,
+            waitCondition: n.waitCondition || n.wait_condition,
+            gateDescription: n.gateDescription || n.gate_description,
+            canModifySubtree: n.canModifySubtree ?? n.can_modify_subtree,
+            status: n.status || 'idle',
+            startedAt: n.startedAt || n.started_at,
+            completedAt: n.completedAt || n.completed_at,
+            tickCount: n.tickCount || n.tick_count,
+            failureReason: n.failureReason || n.failure_reason,
+            // pass-through HMTA-specific fields used by bt-node-types rendering
+            ...(n.entity ? { entity: n.entity } : {}),
+            ...(n.allocation_score !== undefined ? { allocation_score: n.allocation_score } : {}),
+            ...(n.allocation_breakdown ? { allocation_breakdown: n.allocation_breakdown } : {}),
+            ...(n.intervention_state ? { intervention_state: n.intervention_state } : {}),
+            ...(n.timeout_sec !== undefined ? { timeout_sec: n.timeout_sec } : {}),
+            ...(n.options ? { options: n.options } : {}),
+            ...(n.key ? { key: n.key } : {}),
+            ...(n.expected !== undefined ? { expected: n.expected } : {}),
+        } as BTNode;
+    }
+
+    const rootNode = nodes[rootId];
+
+    return {
+        id: treeId,
+        version: raw.version || 1,
+        name: raw.name || rootNode?.name || 'BehaviorTree',
+        description: raw.description,
+        rootId,
+        nodes,
+        status: raw.status || 'draft',
+        createdAt: raw.createdAt || raw.created_at || now,
+        updatedAt: raw.updatedAt || raw.updated_at || now,
+    };
+}
+
+function findRootId(nodes: Record<string, any>): string {
+    const childIds = new Set<string>();
+    for (const n of Object.values(nodes)) {
+        if (Array.isArray(n.children)) {
+            for (const c of n.children) childIds.add(c);
+        }
+    }
+    for (const key of Object.keys(nodes)) {
+        const nodeId = (nodes[key] as any).node_id || (nodes[key] as any).id || key;
+        if (!childIds.has(nodeId)) return nodeId;
+    }
+    return Object.keys(nodes)[0] || 'root';
 }
 
 // ===== Helpers =====

@@ -1,0 +1,27 @@
+# Declarative generation pipeline configuration.
+# Each entry defines a LangGraph node. Set `enabled: false` to skip a node.
+# Nodes are wired in the order listed; `retry_target` creates a conditional
+# back-edge from a validator node to the specified repair node.
+
+pipeline:
+  - name: task_planner
+    type: llm
+    enabled: true
+
+  - name: allocator
+    type: quantitative
+    enabled: true
+
+  - name: bt_builder
+    type: llm
+    enabled: true
+
+  - name: validator
+    type: rule
+    enabled: true
+    retry_target: bt_builder
+    max_iterations: 3
+
+  - name: fsm_bb_init
+    type: template
+    enabled: true

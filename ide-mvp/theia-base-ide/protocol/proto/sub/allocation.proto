@@ -1,0 +1,78 @@
+syntax = "proto3";
+package zho;
+
+import "sub/capability.proto";
+
+// =============================================
+// 分配领域 — 量化分配结果
+// 扩展现有 AllocationDecision（task.proto），
+// 增加 allocation_trace 候选列表、评分、breakdown
+// =============================================
+
+// 单项评分分解（量化分配器打分明细）
+message AllocationScoreBreakdown {
+    float proficiency_score = 1;    // 能力熟练度得分
+    float availability_score = 2;   // 可用性得分（电量/负载/认知负担）
+    float latency_score = 3;        // 延迟期望得分
+    float mode_match_score = 4;     // 操作模式匹配得分（autonomous/supervised/remote）
+    float composite_score = 5;      // 综合加权得分
+}
+
+// 单个候选实体的分配评估结果
+message AllocationCandidate {
+    string entity_id = 1;
+    string display_name = 2;
+    CapabilityMode assigned_mode = 3;
+    float utility_score = 4;            // 总效用分 0.0~1.0
+    AllocationScoreBreakdown breakdown = 5;
+    bool selected = 6;                  // 是否为最终选中
+    string rejection_reason = 7;        // 若未选中，说明原因
+}
+
+// 单个子任务的分配溯源条目
+message AllocationEntry {
+    string step_id = 1;
+    string subtask_name = 2;
+    string capability_id = 3;
+    CapabilityMode required_mode = 4;
+    repeated AllocationCandidate candidates = 5;    // 所有候选（含未选中）
+    string selected_entity_id = 6;
+    float final_score = 7;
+    string strategy = 8;        // "utility_max", "rule_based", "rl", "llm"
+    int64 latency_ms = 9;       // 分配耗时
+}
+
+// 分配溯源完整记录（Zenoh: zho/allocation/{taskId}/trace）
+// 前端展示：allocation_trace 面板
+message AllocationTrace {
+    string task_id = 1;
+    string plan_id = 2;
+    repeated AllocationEntry entries = 3;
+    float overall_confidence = 4;
+    string pipeline_config_id = 5;
+    int64 timestamp = 6;
+}
+
+// 简化版分配决策（向后兼容 task.proto AllocationDecision）
+// Zenoh: zho/allocation/{taskId}/decision
+message AllocationDecisionV2 {
+    string task_id = 1;
+    repeated AllocationEntry assignments = 2;
+    string suggested_approval_mode = 3;     // "always" | "never" | "auto"
+    float confidence = 4;
+    string reasoning = 5;
+    string strategy = 6;
+    int64 latency_ms = 7;
+    AllocationTrace trace = 8;              // 附带完整溯源数据
+}
+
+// 分配结果反馈（运行态）
+message AllocationFeedbackV2 {
+    string task_id = 1;
+    string step_id = 2;
+    string entity_id = 3;
+    bool outcome_success = 4;
+    float actual_duration_ms = 5;
+    string failure_reason = 6;
+    int64 timestamp = 7;
+}
