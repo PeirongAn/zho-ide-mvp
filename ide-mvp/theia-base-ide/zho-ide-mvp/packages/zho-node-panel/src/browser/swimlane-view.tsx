@@ -8,6 +8,8 @@ import {
 } from "../common/protocol";
 import { EntityCard } from "./entity-card";
 import StatusCard from "./status-card";
+import { HumanProfile, MachineProfile, ObjectProfile } from "./proto-types";
+import { useEffect } from "react";
 // import humanStatus from "./human.json";
 // import machineStatus from "./machine.json";
 // import objectStatus from "./object.json";
@@ -114,39 +116,104 @@ export const SwimLaneView: React.FC<SwimLaneViewProps> = ({
   const isRewinding = rewindTimestamp != null;
 
   const recordCard = (entry: any) => {
-    if ("humanProfile" in entry) {
-      return (
-        <StatusCard key={entry.id} category="human" status={entry}></StatusCard>
-      );
-    }
-    if ("task_type" in entry) {
-      <StatusCard key={entry.id} category="task" status={entry}></StatusCard>;
-    }
-    if ("meta" in entry) {
-      <StatusCard key={entry.id} category="object" status={entry}></StatusCard>;
-    }
-    if ("battery" in entry) {
-      <StatusCard
-        key={entry.id}
-        category="machine"
-        status={entry}
-      ></StatusCard>;
-    }
     const dotColor = entry.approvalStatus
       ? APPROVAL_DOT_COLORS[entry.approvalStatus as ApprovalStatus]
       : CATEGORY_COLORS[entry.category as EntityCategory];
-    return (
-      <div key={entry.id} className="gantt-event">
-        <span className="gantt-dot" style={{ backgroundColor: dotColor }} />
-        <span className="gantt-event-text">{entry.description}</span>
-        {entry.approvalStatus === "pending" && (
-          <span className="timeline-approval-badge pending">待审批</span>
-        )}
-        {entry.approvalStatus === "auto_approved" && (
-          <span className="timeline-approval-badge auto">自动</span>
-        )}
-      </div>
-    );
+    try {
+      const result = JSON.parse(entry?.description);
+      if (result["category"] === "ENTITY_HUMAN") {
+        const human_data: HumanProfile = {
+          entity_id: result?.entity_id || "",
+          display_name: result?.display_name || "",
+          human_role: result?.human_role || "",
+          action: result?.action || "",
+          capabilities: result?.capabilities || [],
+          structured_capabilities: result?.structured_capabilities || [],
+          metadata: result?.metadata,
+          pose: result?.pose,
+          state: result?.state,
+          device_status: result?.device_status,
+          current_task_count: result?.current_task_count,
+          fatigue_level: result?.fatigue_level,
+          skill_level: result?.skill_level,
+          cognitive_load: result?.cognitive_load
+        };
+        return (
+          <StatusCard
+            key={entry.id}
+            category="human"
+            status={human_data}
+          ></StatusCard>
+        );
+      } else if (result["category"] === "ENTITY_MACHINE") {
+        const machine_data: MachineProfile = {
+          entity_id: result?.entity_id,
+          display_name: result?.display_name,
+          action: result?.action,
+          capabilities: result?.capabilities,
+          structured_capabilities: result?.structured_capabilities,
+          constraints: result?.constraints,
+          metadata: result?.metadata,
+          pose: result?.pose,
+          state: result?.state,
+          battery: result?.battery,
+          sensor_status: result?.sensor_status,
+        };
+        return (
+          <StatusCard
+            key={entry.id}
+            category="machine"
+            status={machine_data}
+          ></StatusCard>
+        );
+      } else if (result["category"] === "ENTITY_OBJECT") {
+        const object_data: ObjectProfile = {
+          entity_id: result?.entity_id,
+          display_name: result?.display_name,
+          action: result?.action,
+          capabilities: result?.capabilities,
+          structured_capabilities: result?.structured_capabilities,
+          constraints: result?.constraints,
+          metadata: result?.metadata,
+          state: result?.state,
+          pose: result?.pose,
+          battery: result?.battery
+        };
+        return (
+          <StatusCard
+            key={entry.id}
+            category="object"
+            status={object_data}
+          ></StatusCard>
+        );
+      } else {
+        return (
+          <div key={entry.id} className="gantt-event">
+            <span className="gantt-dot" style={{ backgroundColor: dotColor }} />
+            <span className="gantt-event-text">{entry.description}</span>
+            {entry.approvalStatus === "pending" && (
+              <span className="timeline-approval-badge pending">待审批</span>
+            )}
+            {entry.approvalStatus === "auto_approved" && (
+              <span className="timeline-approval-badge auto">自动</span>
+            )}
+          </div>
+        );
+      }
+    } catch (error) {
+      return (
+        <div key={entry.id} className="gantt-event">
+          <span className="gantt-dot" style={{ backgroundColor: dotColor }} />
+          <span className="gantt-event-text">{entry.description}</span>
+          {entry.approvalStatus === "pending" && (
+            <span className="timeline-approval-badge pending">待审批</span>
+          )}
+          {entry.approvalStatus === "auto_approved" && (
+            <span className="timeline-approval-badge auto">自动</span>
+          )}
+        </div>
+      );
+    }
   };
   return (
     <div className="swimlane-view">

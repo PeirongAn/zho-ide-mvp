@@ -42,10 +42,7 @@ const categoryColors = {
   task: "#4F39F6",
 };
 
-const StatusCard: React.FC<StatusCardProps> = ({
-  category,
-  status,
-}) => {
+const StatusCard: React.FC<StatusCardProps> = ({ category, status }) => {
   const getIcon = () => {
     if (category === "human") {
       return (
@@ -100,8 +97,7 @@ const StatusCard: React.FC<StatusCardProps> = ({
     }
   };
   const humanData = {
-    ...(status?.humanProfile || {}),
-    pose: status?.humanStateUpdate?.pose || {},
+    ...status,
   };
   const machineData = {
     ...status,

@@ -3512,6 +3512,7 @@ export const zho = $root.zho = (() => {
          * @property {zho.EntityLifecycleState|null} [state] HumanStateUpdate state
          * @property {number|null} [cognitiveLoad] HumanStateUpdate cognitiveLoad
          * @property {number|Long|null} [timestamp] HumanStateUpdate timestamp
+         * @property {string|null} [name] HumanStateUpdate name
          */
 
         /**
@@ -3578,6 +3579,14 @@ export const zho = $root.zho = (() => {
         HumanStateUpdate.prototype.timestamp = $util.Long ? $util.Long.fromBits(0,0,false) : 0;
 
         /**
+         * HumanStateUpdate name.
+         * @member {string} name
+         * @memberof zho.HumanStateUpdate
+         * @instance
+         */
+        HumanStateUpdate.prototype.name = "";
+
+        /**
          * Creates a new HumanStateUpdate instance using the specified properties.
          * @function create
          * @memberof zho.HumanStateUpdate
@@ -3613,6 +3622,8 @@ export const zho = $root.zho = (() => {
                 writer.uint32(/* id 5, wireType 5 =*/45).float(message.cognitiveLoad);
             if (message.timestamp != null && Object.hasOwnProperty.call(message, "timestamp"))
                 writer.uint32(/* id 6, wireType 0 =*/48).int64(message.timestamp);
+            if (message.name != null && Object.hasOwnProperty.call(message, "name"))
+                writer.uint32(/* id 7, wireType 2 =*/58).string(message.name);
             return writer;
         };
 
@@ -3671,6 +3682,10 @@ export const zho = $root.zho = (() => {
                     }
                 case 6: {
                         message.timestamp = reader.int64();
+                        break;
+                    }
+                case 7: {
+                        message.name = reader.string();
                         break;
                     }
                 default:
@@ -3740,6 +3755,9 @@ export const zho = $root.zho = (() => {
             if (message.timestamp != null && message.hasOwnProperty("timestamp"))
                 if (!$util.isInteger(message.timestamp) && !(message.timestamp && $util.isInteger(message.timestamp.low) && $util.isInteger(message.timestamp.high)))
                     return "timestamp: integer|Long expected";
+            if (message.name != null && message.hasOwnProperty("name"))
+                if (!$util.isString(message.name))
+                    return "name: string expected";
             return null;
         };
 
@@ -3819,6 +3837,8 @@ export const zho = $root.zho = (() => {
                     message.timestamp = object.timestamp;
                 else if (typeof object.timestamp === "object")
                     message.timestamp = new $util.LongBits(object.timestamp.low >>> 0, object.timestamp.high >>> 0).toNumber();
+            if (object.name != null)
+                message.name = String(object.name);
             return message;
         };
 
@@ -3846,6 +3866,7 @@ export const zho = $root.zho = (() => {
                     object.timestamp = options.longs === String ? long.toString() : options.longs === Number ? long.toNumber() : long;
                 } else
                     object.timestamp = options.longs === String ? "0" : 0;
+                object.name = "";
             }
             if (message.entityId != null && message.hasOwnProperty("entityId"))
                 object.entityId = message.entityId;
@@ -3862,6 +3883,8 @@ export const zho = $root.zho = (() => {
                     object.timestamp = options.longs === String ? String(message.timestamp) : message.timestamp;
                 else
                     object.timestamp = options.longs === String ? $util.Long.prototype.toString.call(message.timestamp) : options.longs === Number ? new $util.LongBits(message.timestamp.low >>> 0, message.timestamp.high >>> 0).toNumber() : message.timestamp;
+            if (message.name != null && message.hasOwnProperty("name"))
+                object.name = message.name;
             return object;
         };
 
@@ -6761,6 +6784,7 @@ export const zho = $root.zho = (() => {
          * @property {zho.IEntityConstraints|null} [constraints] MachineStateUpdate constraints
          * @property {Object.<string,string>|null} [sensorStatus] MachineStateUpdate sensorStatus
          * @property {number|Long|null} [timestamp] MachineStateUpdate timestamp
+         * @property {string|null} [name] MachineStateUpdate name
          */
 
         /**
@@ -6852,6 +6876,14 @@ export const zho = $root.zho = (() => {
         MachineStateUpdate.prototype.timestamp = $util.Long ? $util.Long.fromBits(0,0,false) : 0;
 
         /**
+         * MachineStateUpdate name.
+         * @member {string} name
+         * @memberof zho.MachineStateUpdate
+         * @instance
+         */
+        MachineStateUpdate.prototype.name = "";
+
+        /**
          * Creates a new MachineStateUpdate instance using the specified properties.
          * @function create
          * @memberof zho.MachineStateUpdate
@@ -6894,6 +6926,8 @@ export const zho = $root.zho = (() => {
                     writer.uint32(/* id 8, wireType 2 =*/66).fork().uint32(/* id 1, wireType 2 =*/10).string(keys[i]).uint32(/* id 2, wireType 2 =*/18).string(message.sensorStatus[keys[i]]).ldelim();
             if (message.timestamp != null && Object.hasOwnProperty.call(message, "timestamp"))
                 writer.uint32(/* id 9, wireType 0 =*/72).int64(message.timestamp);
+            if (message.name != null && Object.hasOwnProperty.call(message, "name"))
+                writer.uint32(/* id 10, wireType 2 =*/82).string(message.name);
             return writer;
         };
 
@@ -6985,6 +7019,10 @@ export const zho = $root.zho = (() => {
                         message.timestamp = reader.int64();
                         break;
                     }
+                case 10: {
+                        message.name = reader.string();
+                        break;
+                    }
                 default:
                     reader.skipType(tag & 7);
                     break;
@@ -7070,6 +7108,9 @@ export const zho = $root.zho = (() => {
             if (message.timestamp != null && message.hasOwnProperty("timestamp"))
                 if (!$util.isInteger(message.timestamp) && !(message.timestamp && $util.isInteger(message.timestamp.low) && $util.isInteger(message.timestamp.high)))
                     return "timestamp: integer|Long expected";
+            if (message.name != null && message.hasOwnProperty("name"))
+                if (!$util.isString(message.name))
+                    return "name: string expected";
             return null;
         };
 
@@ -7166,6 +7207,8 @@ export const zho = $root.zho = (() => {
                     message.timestamp = object.timestamp;
                 else if (typeof object.timestamp === "object")
                     message.timestamp = new $util.LongBits(object.timestamp.low >>> 0, object.timestamp.high >>> 0).toNumber();
+            if (object.name != null)
+                message.name = String(object.name);
             return message;
         };
 
@@ -7197,6 +7240,7 @@ export const zho = $root.zho = (() => {
                     object.timestamp = options.longs === String ? long.toString() : options.longs === Number ? long.toNumber() : long;
                 } else
                     object.timestamp = options.longs === String ? "0" : 0;
+                object.name = "";
             }
             if (message.entityId != null && message.hasOwnProperty("entityId"))
                 object.entityId = message.entityId;
@@ -7223,6 +7267,8 @@ export const zho = $root.zho = (() => {
                     object.timestamp = options.longs === String ? String(message.timestamp) : message.timestamp;
                 else
                     object.timestamp = options.longs === String ? $util.Long.prototype.toString.call(message.timestamp) : options.longs === Number ? new $util.LongBits(message.timestamp.low >>> 0, message.timestamp.high >>> 0).toNumber() : message.timestamp;
+            if (message.name != null && message.hasOwnProperty("name"))
+                object.name = message.name;
             return object;
         };
 

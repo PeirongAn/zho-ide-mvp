@@ -48,16 +48,32 @@ export enum SkillLevel {
   SKILL_EXPERT = "EXPERT",
 }
 
+export interface DeviceStatus {
+  device_id: string;
+  status: string;
+  battery: number;
+  category?: "human" | "machine" | "object";
+  display_name?: string;
+  owner?: string;
+}
+
 export interface HumanProfile {
-  entity_id: string;
+  entity_id?: string;
   display_name: string;
-  role: HumanRole;
-  skill_level: SkillLevel;
-  cognitive_load: number; // 0.0 ~ 1.0
-  supervised_entities: string[];
-  properties: Record<string, string>;
+  human_role?: HumanRole;
+  skill_level?: SkillLevel;
+  cognitive_load?: number; // 0.0 ~ 1.0
+  supervised_entities?: string[];
   pose?: GeoPoint;
   state?: EntityLifecycleState;
+  action?: string;
+  capabilities?: string[];
+  structured_capabilities?: MachineCapability[];
+  metadata?: Record<string, string>;
+  fatigue_level?: number;
+  current_task_count?: number;
+  device_status?: DeviceStatus[];
+  
 }
 
 // =============================================
@@ -90,20 +106,23 @@ export interface MachineCapability {
   type: string;
   name: string;
   params: Record<string, string>;
+  enabled: boolean;
 }
 
 export interface MachineProfile {
   entity_id: string;
   display_name: string;
-  machine_type: string;
-  state: EntityLifecycleState;
-  battery: number; // 0.0 ~ 1.0
-  pose: GeoPoint;
+  machine_type?: string;
+  action: string;
+  state?: EntityLifecycleState;
+  battery?: number; // 0.0 ~ 1.0
+  pose?: GeoPoint;
   velocity?: EntityVelocityVec;
-  capabilities: MachineCapability[];
+  capabilities: string[];
+  structured_capabilities: MachineCapability[];
   constraints: EntityConstraints;
-  sensor_status: Record<string, string>;
-  properties: Record<string, string>;
+  metadata: Record<string, string>;
+  sensor_status?: Record<string, string>;
 }
 
 // =============================================
@@ -111,21 +130,28 @@ export interface MachineProfile {
 // =============================================
 
 export interface ObjectMeta {
-  object_type: string; // building, wall, tree, rock, vehicle_wreck, sensor, supply_point
+  objectType: string; // building, wall, tree, rock, vehicle_wreck, sensor, supply_point
   extent: GeoPoint; // half-extent
-  is_static: boolean;
+  isStatic: boolean;
   traversable: boolean;
   material: string; // concrete, grass, metal, wood, water
-  ue_class?: string;
+  ueClass?: string;
   properties: Record<string, string>;
+  owner?: string;
 }
 
 export interface ObjectProfile {
   entity_id: string;
   display_name: string;
-  meta: ObjectMeta;
-  position: GeoPoint;
-  state: EntityLifecycleState;
+  objectMeta?: ObjectMeta;
+  pose?: GeoPoint;
+  state?: EntityLifecycleState;
+  action?: string;
+  capabilities?: string[];
+  structured_capabilities?: MachineCapability[];
+  metadata?: Record<string, string>;
+  constraints?: EntityConstraints;
+  battery?: number;
 }
 
 // =============================================

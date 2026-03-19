@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-03-06T14:37:45.999Z",
+  "generatedAt": "2026-03-18T06:30:01.347Z",
   "protoVersion": "proto3",
   "nodeCount": 14,
   "nodes": [
@@ -131,6 +131,12 @@
           "name": "timestamp",
           "id": 6,
           "type": "int64",
+          "repeated": false
+        },
+        {
+          "name": "name",
+          "id": 7,
+          "type": "string",
           "repeated": false
         }
       ]
@@ -374,6 +380,12 @@
           "id": 9,
           "type": "int64",
           "repeated": false
+        },
+        {
+          "name": "name",
+          "id": 10,
+          "type": "string",
+          "repeated": false
         }
       ]
     },
@@ -552,7 +564,7 @@
       "protoType": "zho.ObjectRegistration",
       "zenohTopic": "zho/entity/registry",
       "topicParams": [],
-      "source": "env.proto",
+      "source": "object.proto",
       "description": "物体实体注册",
       "fields": [
         {
@@ -708,7 +720,7 @@
       "topicParams": [
         "id"
       ],
-      "source": "env.proto",
+      "source": "object.proto",
       "description": "物体状态（低频，仅动态物体需要）",
       "fields": [
         {
@@ -774,7 +786,7 @@
       "protoType": "zho.NavMeshData",
       "zenohTopic": "zho/scene/navmesh",
       "topicParams": [],
-      "source": "env.proto",
+      "source": "object.proto",
       "description": "导航网格（一次性上报）",
       "fields": [
         {
