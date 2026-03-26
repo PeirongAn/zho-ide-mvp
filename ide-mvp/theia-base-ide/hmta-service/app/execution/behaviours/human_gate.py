@@ -22,6 +22,11 @@ class HumanGate(py_trees.behaviour.Behaviour):
     - On first timeout, re-dispatches the directive and resets the clock
       (up to ``max_retries`` times).
     - Only returns FAILURE after all retries are exhausted.
+
+    Navigation fallback retry:
+    - For path_planning intents, if follow_by_path failed (signalled via
+      Blackboard ``follow_by_path_failed/{entity_id}``), the directive is
+      re-dispatched automatically so the operator can try a different route.
     """
 
     def __init__(
@@ -56,6 +61,13 @@ class HumanGate(py_trees.behaviour.Behaviour):
     def initialise(self) -> None:
         self._retry_count = 0
         self._reminders_sent = set()
+        # If this humanGate is a navigation fallback, enrich params with the
+        # failure reason from the Blackboard (written by the sibling action node)
+        if self.intent == "path_planning" and "reason" not in self.params:
+            bb = py_trees.blackboard.Blackboard.storage
+            last_fail = bb.get("last_navigation_failure_reason")
+            if last_fail:
+                self.params = {**self.params, "reason": last_fail}
         self._dispatch_directive()
 
     def _dispatch_directive(self) -> None:
@@ -117,6 +129,15 @@ class HumanGate(py_trees.behaviour.Behaviour):
             )
             return py_trees.common.Status.FAILURE
 
+        # For path_planning gates (navigation failure fallback), the operator
+        # must actually submit waypoints via the minimap — DO NOT trust
+        # CommandResolver status, which can be auto-completed by UE ack messages.
+        node_suffix = self.id.hex[:8]
+        if self.intent in ("path_planning", "plan_path", "plan_route",
+                           "remote_control", "remote_operate"):
+            return self._poll_waypoint_response(node_suffix)
+
+        # For other directive types (approve/reject), CommandResolver status is fine.
         status = self._command_resolver.get_status(self._directive_id)
         if status.state == "completed":
             logger.info("[%s] approved", self.name)
@@ -128,6 +149,68 @@ class HumanGate(py_trees.behaviour.Behaviour):
 
         remaining = max(0, self.timeout_sec - elapsed)
         self.feedback_message = f"waiting ({remaining:.0f}s left)"
+        return py_trees.common.Status.RUNNING
+
+    def _poll_waypoint_response(self, node_suffix: str) -> py_trees.common.Status:
+        """Poll Blackboard param_response for operator-provided waypoints.
+
+        For path_planning humanGates, we ONLY complete when the operator
+        explicitly submits waypoints via the minimap directive card — UE
+        auto-acks must not trigger completion.
+
+        On success, writes the waypoints to ``pending_waypoints/{entity_id}``
+        so the follow_by_path action node can pick them up.
+
+        If follow_by_path subsequently failed (signalled via
+        ``follow_by_path_failed/{entity_id}``), the directive is re-dispatched
+        so the operator can try a different route.
+        """
+        bb = py_trees.blackboard.Blackboard.storage
+
+        # Check if follow_by_path already tried and failed with our waypoints.
+        # If so, clear the failure flag and re-dispatch to ask operator for new route.
+        fail_key = f"follow_by_path_failed/{self.entity_id}"
+        if bb.get(fail_key):
+            bb.pop(fail_key, None)
+            self._retry_count += 1
+            if self._retry_count <= self.max_retries:
+                logger.warning(
+                    "[%s] follow_by_path failed — re-dispatching directive (retry %d/%d)",
+                    self.name, self._retry_count, self.max_retries,
+                )
+                self._dispatch_directive()
+                return py_trees.common.Status.RUNNING
+            else:
+                self.feedback_message = "reroute failed after maximum retries"
+                logger.warning("[%s] all reroute retries exhausted", self.name)
+                return py_trees.common.Status.FAILURE
+
+        response_key = f"param_response/{node_suffix}"
+        response = bb.get(response_key)
+
+        if response and isinstance(response, dict):
+            waypoints = (
+                response.get("waypoints")
+                or response.get("params", {}).get("waypoints")
+            )
+            if waypoints:
+                # Write to a stable key so follow_by_path can find them
+                bb[f"pending_waypoints/{self.entity_id}"] = waypoints
+                bb.pop(response_key, None)
+                logger.info(
+                    "[%s] operator provided %d waypoints → pending_waypoints/%s",
+                    self.name, len(waypoints), self.entity_id,
+                )
+                return py_trees.common.Status.SUCCESS
+            # Response exists but no waypoints — treat as reject
+            decision = response.get("decision", "")
+            if decision in ("reject", "rejected"):
+                self.feedback_message = "operator rejected the reroute request"
+                logger.info("[%s] operator rejected", self.name)
+                return py_trees.common.Status.FAILURE
+
+        remaining = max(0, self.timeout_sec - (time.monotonic() - self._start_time))
+        self.feedback_message = f"等待操作员在地图上规划绕行路线 ({remaining:.0f}s)"
         return py_trees.common.Status.RUNNING
 
     def _send_reminder(self, remaining_sec: float) -> None:

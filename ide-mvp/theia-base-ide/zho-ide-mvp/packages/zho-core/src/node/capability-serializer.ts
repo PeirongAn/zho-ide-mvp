@@ -29,12 +29,35 @@ export interface SceneObstacle {
     extent?: { x: number; y: number; z: number };
 }
 
+export interface ZoneSummary {
+    id: string;
+    display_name: string;
+    type: string;
+    floor: number;
+    shape: string;
+    center: { x: number; y: number; z?: number };
+    radius?: number;
+    navigable: boolean;
+    tags?: string[];
+}
+
+export interface TopologyEdge {
+    from: string;
+    to: string;
+    type?: string;
+    connects_floors?: boolean;
+}
+
 export interface SceneInfo {
     bounds: { minX: number; minY: number; maxX: number; maxY: number };
     patrolPoints: ScenePoint[];
     obstacles: SceneObstacle[];
     hasNavMesh: boolean;
     navMeshSummary?: string;
+    zones?: ZoneSummary[];
+    topology?: TopologyEdge[];
+    floors?: { floor: number; name: string; z_range?: [number, number] }[];
+    sceneName?: string;
 }
 
 export interface BayesianInfo {
@@ -131,6 +154,7 @@ export class CapabilitySerializer {
     protected contextIndexer?: ContextIndexer;
 
     protected navMeshCache?: any;
+    protected sceneMapCache?: any;
     protected patrolPoints: ScenePoint[] = [];
     protected humanMetadata: Map<string, { role: string; skillLevel: string; cognitiveLoad: number; abilities: string[] }> = new Map();
     protected machineCapabilities: Map<string, { id: string; type: string; name: string; params: Record<string, string> }[]> = new Map();
@@ -148,6 +172,10 @@ export class CapabilitySerializer {
 
     setNavMeshData(navMesh: any): void {
         this.navMeshCache = navMesh;
+    }
+
+    setSceneMapData(sceneMap: any): void {
+        this.sceneMapCache = sceneMap;
     }
 
     setPatrolPoints(points: ScenePoint[]): void {
@@ -244,6 +272,15 @@ export class CapabilitySerializer {
 
         if (context.scene.obstacles.length === 0 && !context.scene.hasNavMesh) {
             warnings.push('无障碍物数据且无 NavMesh');
+        }
+
+        const hasNavKeywords = ['导航', '移动', 'navigate', 'move', 'go to', '前往', '到达'].some(k => lower.includes(k));
+        const hasZones = (context.scene.zones?.length ?? 0) > 0;
+        if (!hasZones && (hasNavKeywords || hasPatrolKeywords)) {
+            warnings.push('无场景区域数据（scene_map 未加载），导航将缺少坐标信息');
+        }
+        if (hasZones && !context.scene.topology?.length) {
+            warnings.push('有区域数据但无拓扑关系，跨区域导航可能受限');
         }
 
         const { humans } = context.executors;
@@ -470,12 +507,59 @@ export class CapabilitySerializer {
             navMeshSummary = `NavMesh 可用: ${vCount} 顶点, ${tCount} 三角面, 定义了可通行区域`;
         }
 
-        return {
+        const sceneInfo: SceneInfo = {
             bounds: { minX: bounds.min_x ?? bounds.minX ?? -5000, minY: bounds.min_y ?? bounds.minY ?? -5000, maxX: bounds.max_x ?? bounds.maxX ?? 5000, maxY: bounds.max_y ?? bounds.maxY ?? 5000 },
             patrolPoints: this.patrolPoints,
             obstacles,
             hasNavMesh,
             navMeshSummary,
         };
+
+        if (this.sceneMapCache) {
+            sceneInfo.sceneName = this.sceneMapCache.scene_name;
+
+            const sssgZones = this.sceneMapCache.zones;
+            if (Array.isArray(sssgZones) && sssgZones.length > 0) {
+                sceneInfo.zones = sssgZones.map((z: any) => {
+                    const center = z.center ?? {};
+                    const zRange = z.z_range;
+                    const zVal = center.z ?? (Array.isArray(zRange) && zRange.length === 2
+                        ? (zRange[0] + zRange[1]) / 2
+                        : undefined);
+                    return {
+                        id: z.id ?? '',
+                        display_name: z.display_name ?? z.id ?? '',
+                        type: z.type ?? 'unknown',
+                        floor: z.floor ?? 0,
+                        shape: z.shape ?? 'unknown',
+                        center: { x: center.x ?? 0, y: center.y ?? 0, ...(zVal !== undefined ? { z: zVal } : {}) },
+                        radius: z.radius,
+                        navigable: z.navigable ?? true,
+                        tags: z.tags,
+                    } as ZoneSummary;
+                });
+            }
+
+            const topology = this.sceneMapCache.topology;
+            if (Array.isArray(topology) && topology.length > 0) {
+                sceneInfo.topology = topology.map((e: any) => ({
+                    from: e.from,
+                    to: e.to,
+                    type: e.type,
+                    connects_floors: e.connects_floors,
+                } as TopologyEdge));
+            }
+
+            const floors = this.sceneMapCache.floors;
+            if (Array.isArray(floors) && floors.length > 0) {
+                sceneInfo.floors = floors.map((f: any) => ({
+                    floor: f.floor ?? 0,
+                    name: f.name ?? `Floor ${f.floor}`,
+                    z_range: f.z_range,
+                }));
+            }
+        }
+
+        return sceneInfo;
     }
 }

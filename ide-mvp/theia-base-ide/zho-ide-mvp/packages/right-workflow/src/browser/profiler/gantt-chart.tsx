@@ -53,6 +53,27 @@ const STATUS_COLORS: Record<GanttTask['status'], { bar: string; border: string }
     timeout: { bar: '#e65100', border: '#ffa726' },
 };
 
+const INTERVENTION_COLORS = { bar: '#bf360c', border: '#ff6e40' };
+const INTERVENTION_BG = `repeating-linear-gradient(
+    -45deg,
+    ${INTERVENTION_COLORS.bar},
+    ${INTERVENTION_COLORS.bar} 4px,
+    #d84315 4px,
+    #d84315 8px
+)`;
+
+function isIntervention(task: GanttTask): boolean {
+    return task.intent === 'human_intervention';
+}
+
+function getTaskColors(task: GanttTask): { bar: string; border: string; background: string } {
+    if (isIntervention(task)) {
+        return { bar: INTERVENTION_COLORS.bar, border: INTERVENTION_COLORS.border, background: INTERVENTION_BG };
+    }
+    const c = STATUS_COLORS[task.status];
+    return { bar: c.bar, border: c.border, background: c.bar };
+}
+
 const ENTITY_TYPE_COLOR: Record<string, string> = {
     machine: '#1565c0',
     human: '#6a1b9a',
@@ -77,26 +98,44 @@ function TaskTooltip({ task, x, y }: TooltipState): React.ReactElement {
         : task.ended_at
             ? `${((task.ended_at - task.started_at) / 1000).toFixed(2)}s`
             : '进行中';
+    const intervention = isIntervention(task);
     return (
         <div style={{
             position: 'fixed', left: x + 12, top: y - 8,
-            background: '#1a1a2e', border: '1px solid #444',
+            background: '#1a1a2e',
+            border: `1px solid ${intervention ? INTERVENTION_COLORS.border : '#444'}`,
             borderRadius: 6, padding: '8px 12px', fontSize: 12,
-            color: '#e0e0e0', zIndex: 9999, maxWidth: 260,
+            color: '#e0e0e0', zIndex: 9999, maxWidth: 280,
             pointerEvents: 'none', boxShadow: '0 4px 12px rgba(0,0,0,0.5)',
         } as any}>
-            <div style={{ fontWeight: 700, marginBottom: 4, color: '#90caf9' } as any}>{task.node_name}</div>
-            {(task.intent || task.action) && (
+            {intervention && (
+                <div style={{
+                    display: 'inline-block', padding: '1px 6px', borderRadius: 3,
+                    background: 'rgba(255,110,64,0.2)', border: `1px solid ${INTERVENTION_COLORS.border}`,
+                    color: INTERVENTION_COLORS.border, fontSize: 10, fontWeight: 700, marginBottom: 4,
+                } as any}>
+                    人工介入
+                </div>
+            )}
+            <div style={{ fontWeight: 700, marginBottom: 4, color: intervention ? INTERVENTION_COLORS.border : '#90caf9' } as any}>
+                {task.node_name}
+            </div>
+            {!intervention && (task.intent || task.action) && (
                 <div style={{ color: '#80cbc4', marginBottom: 2 } as any}>{task.intent || task.action}</div>
             )}
             <div style={{ color: '#888', marginBottom: 2 } as any}>{task.entity_id}</div>
             <div style={{ marginBottom: 2 } as any}>
-                <span style={{ color: STATUS_COLORS[task.status].border } as any}>{task.status.toUpperCase()}</span>
+                <span style={{ color: (intervention ? INTERVENTION_COLORS : STATUS_COLORS[task.status]).border } as any}>
+                    {intervention ? '介入中' : task.status.toUpperCase()}
+                </span>
                 {' · '}{dur}
             </div>
             {task.feedback && (
-                <div style={{ color: '#ef5350', fontSize: 11, marginTop: 4, borderTop: '1px solid #333', paddingTop: 4 } as any}>
-                    {task.feedback}
+                <div style={{
+                    fontSize: 11, marginTop: 4, borderTop: '1px solid #333', paddingTop: 4,
+                    color: intervention ? '#ffab91' : '#ef5350',
+                } as any}>
+                    {intervention ? `原因: ${task.feedback}` : task.feedback}
                 </div>
             )}
         </div>
@@ -191,8 +230,9 @@ export function GanttChart({ data, onTaskSelect, highlightedNodeId }: GanttChart
                                     ?? (task.ended_at ? task.ended_at - task.started_at : totalMs - offsetMs);
                                 const leftPct = msToPercent(offsetMs);
                                 const widthPct = Math.max(msToPercent(durationMs), (MIN_BAR_PX / containerWidth) * 100);
-                                const colors = STATUS_COLORS[task.status];
+                                const colors = getTaskColors(task);
                                 const isHighlighted = task.node_id === highlightedNodeId;
+                                const intervention = isIntervention(task);
 
                                 return (
                                     <div
@@ -204,8 +244,9 @@ export function GanttChart({ data, onTaskSelect, highlightedNodeId }: GanttChart
                                             position: 'absolute',
                                             left: `${leftPct}%`,
                                             width: `${widthPct}%`,
-                                            top: 4, height: ROW_HEIGHT - 8,
-                                            background: colors.bar,
+                                            top: intervention ? 2 : 4,
+                                            height: intervention ? ROW_HEIGHT - 4 : ROW_HEIGHT - 8,
+                                            background: colors.background,
                                             border: `2px solid ${isHighlighted ? '#fff' : colors.border}`,
                                             borderRadius: 3,
                                             cursor: 'pointer',
@@ -214,10 +255,11 @@ export function GanttChart({ data, onTaskSelect, highlightedNodeId }: GanttChart
                                             fontSize: 10, color: '#e0e0e0',
                                             boxShadow: isHighlighted ? `0 0 6px ${colors.border}` : undefined,
                                             transition: 'box-shadow 0.2s',
+                                            zIndex: intervention ? 2 : 1,
                                         } as any}
                                     >
                                         <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } as any}>
-                                            {task.intent || task.node_name}
+                                            {intervention ? task.node_name : (task.intent || task.node_name)}
                                         </span>
                                         {task.status === 'running' && (
                                             <span style={{ marginLeft: 4, animation: 'bt-dot-blink 1s infinite' } as any}>…</span>
@@ -265,6 +307,13 @@ export function GanttChart({ data, onTaskSelect, highlightedNodeId }: GanttChart
                         {s === 'success' ? '成功' : s === 'failure' ? '失败' : s === 'running' ? '进行中' : '超时'}
                     </span>
                 ))}
+                <span style={{ display: 'flex', alignItems: 'center', gap: 4 } as any}>
+                    <span style={{
+                        width: 12, height: 10, background: INTERVENTION_BG,
+                        border: `1px solid ${INTERVENTION_COLORS.border}`, borderRadius: 2, display: 'inline-block',
+                    } as any} />
+                    人工介入
+                </span>
             </div>
 
             {tooltip && <TaskTooltip {...tooltip} />}

@@ -14,9 +14,17 @@ export interface BTToolbarProps {
     onReplan: () => void;
     /** Sends bt_stop to backend, then triggers replan */
     onStop?: () => void;
+    /** Proceed to next phase */
+    onNextPhase?: () => void;
+    /** Failure detail from HMTA execution (passed via bt_completed) */
+    failureDetail?: string;
+    failedNode?: string;
+    failureType?: string;
+    /** Phase info */
+    phaseCompleted?: { phase_id: string; status: string; total_phases: number } | null;
 }
 
-export function BTToolbar({ tree, isEditing, onToggleEdit, onApprove, onReplan, onStop }: BTToolbarProps): React.ReactElement {
+export function BTToolbar({ tree, isEditing, onToggleEdit, onApprove, onReplan, onStop, onNextPhase, failureDetail, failedNode, failureType, phaseCompleted }: BTToolbarProps): React.ReactElement {
     const nodeCount = Object.keys(tree.nodes).length;
 
     const STATUS_LABEL: Record<string, string> = {
@@ -89,19 +97,32 @@ export function BTToolbar({ tree, isEditing, onToggleEdit, onApprove, onReplan, 
             {(tree.status === 'completed' || tree.status === 'stopped') && (
                 <>
                     <span style={{ fontSize: 11, color: statusColor, marginRight: 6 }}>
-                        {tree.status === 'stopped' ? '已手动停止' : '执行完成'}
+                        {tree.status === 'stopped' ? '已手动停止' : '阶段完成'}
                     </span>
+                    {onNextPhase && phaseCompleted && phaseCompleted.total_phases > 1 && (
+                        <button className="primary" onClick={onNextPhase}>
+                            ▶ 下一阶段
+                        </button>
+                    )}
                     <button onClick={onReplan}>
-                        ↻ AI 优化重规划
+                        ↻ 重新规划
                     </button>
                 </>
             )}
 
             {tree.status === 'failed' && (
                 <>
-                    <span style={{ fontSize: 11, color: '#ef5350', marginRight: 6 }}>执行失败</span>
+                    <span style={{ fontSize: 11, color: '#ef5350', marginRight: 6 }} title={failureDetail || ''}>
+                        执行失败{failedNode ? ` [${failedNode}]` : ''}
+                        {failureDetail ? `: ${failureDetail.substring(0, 60)}${failureDetail.length > 60 ? '…' : ''}` : ''}
+                    </span>
+                    {onNextPhase && phaseCompleted && phaseCompleted.total_phases > 1 && (
+                        <button onClick={onNextPhase} title="跳过失败阶段，继续下一个">
+                            ▶ 跳过，下一阶段
+                        </button>
+                    )}
                     <button onClick={onReplan}>
-                        ↻ AI 优化重规划
+                        ↻ 重新规划
                     </button>
                 </>
             )}

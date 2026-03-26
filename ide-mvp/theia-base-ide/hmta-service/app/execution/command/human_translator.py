@@ -26,6 +26,9 @@ _INTENT_TO_DIRECTIVE_TYPE = {
     "reconnaissance": "observation",
     "survey": "observation",
     "observation": "observation",
+    # Path planning intents (additional aliases)
+    "remote_control": "path_planning",
+    "remote_operate": "path_planning",
     # Manual override / takeover intents
     "command.override": "override",
     "override": "override",
@@ -33,12 +36,15 @@ _INTENT_TO_DIRECTIVE_TYPE = {
     # Reporting intents
     "system.report": "report",
     "report": "report",
+    # Task assist — EntityWorker human fallback
+    "task.assist": "task_assist",
+    "task_assist": "task_assist",
 }
 
 _AUTHORITY_ALLOWED: dict[str, list[str]] = {
-    "operator": ["approve", "reject", "request_recheck", "submit_waypoints", "submit_observation"],
-    "supervisor": ["approve", "reject", "approve_with_conditions", "request_recheck", "override", "submit_waypoints", "submit_observation"],
-    "commander": ["approve", "reject", "approve_with_conditions", "override", "abort_mission", "submit_waypoints", "submit_observation"],
+    "operator": ["approve", "reject", "request_recheck", "submit_waypoints", "submit_observation", "zone_specified", "skip", "retry_with_params"],
+    "supervisor": ["approve", "reject", "approve_with_conditions", "request_recheck", "override", "submit_waypoints", "submit_observation", "zone_specified", "skip", "retry_with_params"],
+    "commander": ["approve", "reject", "approve_with_conditions", "override", "abort_mission", "submit_waypoints", "submit_observation", "zone_specified", "skip", "retry_with_params"],
 }
 
 _DIRECTIVE_TYPE_OPTIONS: dict[str, list[tuple[str, str, str, bool]]] = {
@@ -58,6 +64,12 @@ _DIRECTIVE_TYPE_OPTIONS: dict[str, list[tuple[str, str, str, bool]]] = {
     ],
     "report": [
         ("approve", "确认接收", "low", False),
+    ],
+    "task_assist": [
+        ("approve", "提供参数并重试", "low", True),
+        ("zone_specified", "指定执行区域", "low", True),
+        ("skip", "跳过此任务", "none", False),
+        ("reject", "拒绝执行", "none", False),
     ],
 }
 
@@ -93,6 +105,20 @@ class HumanTranslator:
 
     def _build_situation_briefing(self, command: AbstractCommand, bb: py_trees.blackboard.Client) -> dict[str, Any]:
         briefing: dict[str, Any] = {}
+
+        # For task.assist directives, pass through the full task context
+        directive_type = _INTENT_TO_DIRECTIVE_TYPE.get(command.intent, "approval")
+        if directive_type == "task_assist":
+            briefing["entity"] = command.params.get("entity", "")
+            briefing["task_id"] = command.params.get("task_id", "")
+            briefing["task_intent"] = command.params.get("task_intent", "")
+            briefing["failing_step"] = command.params.get("failing_step", "")
+            briefing["step_progress"] = command.params.get("step_progress", "")
+            briefing["task_params"] = command.params.get("task_params", {})
+            briefing["required_capabilities"] = command.params.get("required_capabilities", [])
+            briefing["reason"] = command.params.get("reason", "")
+            return briefing
+
         zone_id = command.params.get("zone_id") or command.params.get("target_zone")
         if zone_id:
             try:
@@ -162,6 +188,30 @@ class HumanTranslator:
         zone = command.params.get("zone_id") or command.params.get("target_zone", "")
         target = command.params.get("target") or command.params.get("area", "")
         location = zone or target or "未指定区域"
+        directive_type = _INTENT_TO_DIRECTIVE_TYPE.get(command.intent, "approval")
+        if directive_type == "path_planning":
+            reason = command.params.get("reason", "自动导航路径受阻")
+            return (
+                f"导航受阻: {reason} | "
+                f"机器人 {command.entity_id} 无法自动导航至 {location} | "
+                f"请在地图上规划绕行路线后提交"
+            )
+        if directive_type == "task_assist":
+            entity = command.params.get("entity", command.entity_id)
+            task_intent = command.params.get("task_intent", "unknown")
+            failing_step = command.params.get("failing_step", "")
+            step_progress = command.params.get("step_progress", "")
+            reason = command.params.get("reason", "执行失败")
+            task_params = command.params.get("task_params", {})
+            zone_id = task_params.get("zone_id", "")
+            zone_str = f" → {zone_id}" if zone_id else ""
+            step_info = ""
+            if failing_step and failing_step != task_intent:
+                step_info = f" (步骤 {step_progress}: {failing_step} 失败)"
+            return (
+                f"任务协助: {entity} 的 [{task_intent}{zone_str}] 任务{step_info} | "
+                f"原因: {reason} | 请选择操作"
+            )
         return (
             f"指令类型: {command.intent} | "
             f"执行实体: {command.entity_id} | "
@@ -170,7 +220,8 @@ class HumanTranslator:
 
     def _generate_recommendation(self, command: AbstractCommand, situation: dict, directive_type: str) -> str:
         if directive_type == "path_planning":
-            return "请在地图上选择合理的路径点，确保路线安全可行。"
+            zone = command.params.get("zone_id") or command.params.get("target_zone", "")
+            return f"请在地图上点选路径点为 {command.entity_id} 规划绕行路线到「{zone or '目标区域'}」，确保路线安全可行。"
         if directive_type == "observation":
             return "请仔细观察目标区域并填写详细报告。"
         if directive_type == "override":

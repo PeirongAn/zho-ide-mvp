@@ -17,7 +17,8 @@ import type { Blackboard } from './bt-blackboard';
 
 export type BTNodeType = 'sequence' | 'selector' | 'parallel'
     | 'condition' | 'repeat' | 'timeout' | 'inverter'
-    | 'action' | 'wait' | 'humanGate';
+    | 'action' | 'wait' | 'humanGate'
+    | 'mission_monitor' | 'entity_worker' | 'human_monitor';
 
 export type BTNodeStatus = 'idle' | 'running' | 'success' | 'failure';
 
@@ -261,6 +262,11 @@ export class BehaviorTreeTicker {
             case 'action':    return this.tickAction(node);
             case 'wait':      return this.tickWait(node);
             case 'humanGate': return this.tickHumanGate(node);
+            // Generic HMTA custom nodes — executed by the Python backend;
+            // the frontend ticker just accepts whatever status the snapshot reports.
+            case 'mission_monitor': return this.tickBackendManaged(node);
+            case 'entity_worker':   return this.tickBackendManaged(node);
+            case 'human_monitor':   return this.tickBackendManaged(node);
             default:
                 console.warn(`[BTTicker] Unknown node type: ${node.type}`);
                 return this.setNodeStatus(node, 'failure');
@@ -464,6 +470,16 @@ export class BehaviorTreeTicker {
         }
 
         return this.setNodeStatus(node, 'success');
+    }
+
+    /**
+     * Backend-managed nodes (mission_monitor, entity_worker, human_monitor).
+     * Their real execution happens in Python py_trees; the frontend just
+     * preserves the status reported by the backend snapshot.
+     */
+    private tickBackendManaged(node: BTNodeRef): BTNodeStatus {
+        // Keep the status that the backend snapshot assigned; default to running
+        return node.status || 'running';
     }
 
     private tickHumanGate(node: BTNodeRef): BTNodeStatus {

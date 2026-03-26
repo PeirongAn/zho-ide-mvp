@@ -28,11 +28,12 @@
   },
   "scripts": {
     "clean": "rimraf lib *.tsbuildinfo",
-    "build": "tsc -b && yarn copy:css && yarn copy:designer-css && yarn copy:gantt-css && yarn copy:bt-css",
+    "build": "tsc -b && yarn copy:css && yarn copy:designer-css && yarn copy:gantt-css && yarn copy:bt-css && yarn copy:task-queue-css",
     "copy:css": "xcopy /Y src\\browser\\*.css lib\\browser\\ 2>nul || copy /Y src\\browser\\*.css lib\\browser\\",
     "copy:designer-css": "xcopy /Y src\\browser\\designer\\*.css lib\\browser\\designer\\ 2>nul || (mkdir lib\\browser\\designer 2>nul & copy /Y src\\browser\\designer\\*.css lib\\browser\\designer\\)",
     "copy:gantt-css": "xcopy /Y src\\browser\\gantt\\*.css lib\\browser\\gantt\\ 2>nul || (mkdir lib\\browser\\gantt 2>nul & copy /Y src\\browser\\gantt\\*.css lib\\browser\\gantt\\)",
     "copy:bt-css": "xcopy /Y src\\browser\\bt\\*.css lib\\browser\\bt\\ 2>nul || (mkdir lib\\browser\\bt 2>nul & copy /Y src\\browser\\bt\\*.css lib\\browser\\bt\\)",
+    "copy:task-queue-css": "xcopy /Y src\\browser\\task-queue\\*.css lib\\browser\\task-queue\\ 2>nul || (mkdir lib\\browser\\task-queue 2>nul & copy /Y src\\browser\\task-queue\\*.css lib\\browser\\task-queue\\)",
     "watch": "tsc -w"
   },
   "theiaExtensions": [

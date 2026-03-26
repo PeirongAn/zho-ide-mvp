@@ -17,7 +17,7 @@ import { isSpatialDirective, isBTReviewDirective } from 'zho-node-panel/lib/brow
 import type { TaskContext, TaskContextEvent } from 'zho-core/lib/common/task-context';
 import { WorkflowDesigner } from './designer/workflow-designer';
 import type { WorkflowDefinition } from './designer/workflow-schema';
-import { type BehaviorTree, normalizeBehaviorTree } from './bt/bt-schema';
+import { type BehaviorTree, normalizeBehaviorTree, extractWaypointListFromBtParams } from './bt/bt-schema';
 import type { BTTickSnapshot } from './bt/bt-view';
 import type { GanttData } from './profiler/gantt-chart';
 import type { BottleneckData } from './profiler/bottleneck-panel';
@@ -26,9 +26,14 @@ const LazyGanttChart = React.lazy(() => import('./profiler/gantt-chart').then(m 
 const LazyBottleneckPanel = React.lazy(() => import('./profiler/bottleneck-panel').then(m => ({ default: m.BottleneckPanel })));
 
 const LazyBTView = React.lazy(() => import('./bt/bt-view').then(m => ({ default: m.BTView })));
+const LazyTaskQueuePanel = React.lazy(() => import('./task-queue/task-queue-panel').then(m => ({ default: m.TaskQueuePanel })));
+const LazyEntityWorkerStatePanel = React.lazy(() => import('./task-queue/entity-worker-state-panel').then(m => ({ default: m.EntityWorkerStatePanel })));
 
 import './style.css';
 import './designer/designer-style.css';
+
+/** Browser fetch target for HMTA pipeline import (hmta-service FastAPI). */
+const HMTA_SERVICE_BASE_URL = 'http://127.0.0.1:8000';
 
 @injectable()
 export class RightWorkflowWidget extends ReactWidget implements ExtractableWidget {
@@ -62,6 +67,14 @@ export class RightWorkflowWidget extends ReactWidget implements ExtractableWidge
     protected behaviorTree?: BehaviorTree;
     protected btGenerating = false;
 
+    /** HMTA 最近一次生成的任务分解 + 分配追溯（第一阶段可观测性） */
+    protected lastGenerationPlan?: {
+        task_id?: string;
+        task_plan?: any;
+        allocation_trace?: any[];
+        allocation_quality?: Record<string, unknown>;
+    };
+
     /** py_trees tick snapshot for node status highlighting */
     protected btTickSnapshot: BTTickSnapshot | null = null;
     /** Pending human_directives from HMTA Service (queue — first = active) */
@@ -74,11 +87,22 @@ export class RightWorkflowWidget extends ReactWidget implements ExtractableWidge
     /** Live count of patrol points being selected on minimap (updated via picking events) */
     protected _livePatrolPointCount = 0;
 
+    /** Task queue snapshot (generic HMTA mode) */
+    protected taskQueueUpdate: import('./task-queue/task-queue-panel').TaskQueueUpdate | null = null;
+
     /** Profiler data */
     protected profilerGantt: GanttData | null = null;
     protected profilerBottlenecks: BottleneckData | null = null;
     /** Node highlighted by clicking a gantt bar or bottleneck row */
     protected highlightedNodeId: string | null = null;
+    /** Entity highlighted for BT ↔ TaskQueue ↔ EntityWorkerStatePanel linkage */
+    protected highlightedEntityId: string | null = null;
+
+    /** Mission lifecycle tracking */
+    protected missionStartedAt: number | null = null;
+    protected missionObjective: string = '';
+    protected missionSummary: any | null = null;
+    private _missionTimer: any = null;
 
     protected catalogWorkflows: any[] = [];
     protected zenohConnected = false;
@@ -155,6 +179,26 @@ export class RightWorkflowWidget extends ReactWidget implements ExtractableWidge
                 this.profilerBottlenecks = data;
                 this.update();
             }),
+            (this.nodePanelService as any).onMissionStarted?.((data: any) => {
+                if (!this.missionStartedAt) {
+                    this.missionStartedAt = data.mission_started_at;
+                    this.missionObjective = data.objective || '';
+                    this.missionSummary = null;
+                    if (this._missionTimer) clearInterval(this._missionTimer);
+                    this._missionTimer = setInterval(() => this.update(), 1000);
+                    this.update();
+                }
+            }),
+            (this.nodePanelService as any).onMissionSummary?.((data: any) => {
+                this.missionSummary = data;
+                if (this._missionTimer) { clearInterval(this._missionTimer); this._missionTimer = null; }
+                this.update();
+            }),
+            // ── Generic HMTA task queue ────────────────────────────────────────
+            (this.nodePanelService as any).onTaskQueueUpdate?.((data: any) => {
+                this.taskQueueUpdate = data;
+                this.update();
+            }) ?? { dispose: () => {} },
             // ── Hypergraph/intervention/edit acks ─────────────────────────────
             (this.nodePanelService as any).onInterventionAck?.((data: any) => {
                 if (data?.success === false) {
@@ -178,19 +222,35 @@ export class RightWorkflowWidget extends ReactWidget implements ExtractableWidge
             }) ?? { dispose: () => {} },
             (this.nodePanelService as any).onAllocationTrace?.((data: any) => {
                 if (!Array.isArray(data)) return;
-                // Annotate BT nodes with allocation scores
-                if (!this.behaviorTree) return;
+                this.lastGenerationPlan = {
+                    ...this.lastGenerationPlan,
+                    allocation_trace: data,
+                };
+                if (!this.behaviorTree) {
+                    this.update();
+                    return;
+                }
                 for (const entry of data) {
-                    const topScore = entry.scores?.[0];
+                    const topScore = entry.robot_scores?.[0] ?? entry.scores?.[0];
                     if (!topScore) continue;
                     for (const nodeId of Object.keys(this.behaviorTree.nodes)) {
                         const node = this.behaviorTree.nodes[nodeId] as any;
                         if (node.entity === entry.assigned?.[0] || entry.assigned?.includes(node.executorId)) {
                             node.allocation_score = topScore.total;
-                            node.allocation_breakdown = topScore.breakdown;
+                            node.allocation_breakdown = topScore.breakdown ?? topScore;
                         }
                     }
                 }
+                this.update();
+            }) ?? { dispose: () => {} },
+            (this.nodePanelService as any).onPhaseCompleted?.((data: any) => {
+                if (!data) return;
+                this.lastPhaseCompleted = {
+                    phase_id: data.phase_id || '',
+                    status: data.status || 'completed',
+                    total_phases: data.total_phases || 0,
+                };
+                console.log(`[RightWorkflow] Phase completed: ${data.phase_id} status=${data.status} (${data.total_phases} total)`);
                 this.update();
             }) ?? { dispose: () => {} },
         );
@@ -318,6 +378,10 @@ export class RightWorkflowWidget extends ReactWidget implements ExtractableWidge
         this.profilerGantt = null;
         this.profilerBottlenecks = null;
         this.highlightedNodeId = null;
+        this.missionStartedAt = null;
+        this.missionObjective = '';
+        this.missionSummary = null;
+        if (this._missionTimer) { clearInterval(this._missionTimer); this._missionTimer = null; }
         console.log('[RightWorkflow] Session reset — all state cleared');
         this.update();
     }
@@ -416,17 +480,17 @@ export class RightWorkflowWidget extends ReactWidget implements ExtractableWidge
 
     protected handlePublishResult(result: { success: boolean; workflowId?: string; error?: string }): void {
         if (result.success) {
-            console.log('[RightWorkflow] Published to Coze successfully:', result.workflowId);
+            console.log('[RightWorkflow] Published successfully:', result.workflowId);
         } else {
-            console.warn('[RightWorkflow] Coze publish failed:', result.error);
+            console.warn('[RightWorkflow] Publish failed:', result.error);
         }
         this.update();
     }
 
     protected handleSaveWorkflow = (wf: WorkflowDefinition): void => {
         this.currentWorkflow = wf;
-        this.nodePanelService.publishWorkflowToCoze(wf);
-        console.log('[RightWorkflow] Workflow saved to Coze:', wf.name, wf.id);
+        this.nodePanelService.registerAgentWorkflow(wf);
+        console.log('[RightWorkflow] Workflow saved:', wf.name, wf.id);
         this.update();
     };
 
@@ -435,9 +499,9 @@ export class RightWorkflowWidget extends ReactWidget implements ExtractableWidge
         this.nodePanelService.registerAgentWorkflow(wf);
     };
 
-    protected handlePublishWorkflow = (wf: WorkflowDefinition): void => {
-        console.log('[RightWorkflow] Publish requested for:', wf.name);
-        this.nodePanelService.publishWorkflowToCoze(wf);
+    protected handleImportedFromHmta = (wf: WorkflowDefinition): void => {
+        this.currentWorkflow = wf;
+        this.update();
     };
 
     protected handleNewWorkflow = (): void => {
@@ -534,14 +598,61 @@ export class RightWorkflowWidget extends ReactWidget implements ExtractableWidge
         this.update();
     };
 
+    /** Failure info from the most recent bt_completed event */
+    protected lastFailureDetail?: string;
+    protected lastFailedNode?: string;
+    protected lastFailureType?: string;
+
+    /** Phase transition state */
+    protected lastPhaseCompleted?: { phase_id: string; status: string; total_phases: number } | null;
+    protected allPhases?: Array<{ phase_id: string; name?: string }>;
+
     protected handleBTCompleted = (data: any): void => {
         const status = data?.status;
         if (!this.behaviorTree) return;
         const finalStatus = status === 'stopped' ? 'stopped' :
                             status === 'failed'  ? 'failed'  : 'completed';
+        if (finalStatus === 'failed') {
+            this.lastFailureDetail = data.detail || '';
+            this.lastFailedNode = data.failed_node || '';
+            this.lastFailureType = data.failure_type || '';
+        } else {
+            this.lastFailureDetail = undefined;
+            this.lastFailedNode = undefined;
+            this.lastFailureType = undefined;
+        }
         this.behaviorTree = { ...this.behaviorTree, status: finalStatus as any, updatedAt: new Date().toISOString() };
-        console.log(`[RightWorkflow] BT execution terminal: status=${finalStatus} treeId=${this.behaviorTree.id}`);
+        console.log(`[RightWorkflow] BT execution terminal: status=${finalStatus} detail=${this.lastFailureDetail || '(none)'} treeId=${this.behaviorTree.id}`);
         this.update();
+    };
+
+    protected handleNextPhase = (): void => {
+        if (!this.allPhases || !this.lastPhaseCompleted) return;
+        const currentIdx = this.allPhases.findIndex(
+            p => p.phase_id === this.lastPhaseCompleted?.phase_id,
+        );
+        const nextPhase = this.allPhases[currentIdx + 1];
+        if (!nextPhase) {
+            console.log('[RightWorkflow] No more phases — mission complete');
+            return;
+        }
+        console.log(`[RightWorkflow] Proceeding to next phase: ${nextPhase.phase_id}`);
+        this.btGenerating = true;
+        this.lastPhaseCompleted = null;
+        this.update();
+        this.nodePanelService.sendMessage({
+            type: 'confirm_bt_plan',
+            data: {
+                objective: this.behaviorTree?.description || (this as any)._lastTaskObjective || 'continue mission',
+                contextOverrides: { current_phase_id: nextPhase.phase_id },
+            },
+        });
+        setTimeout(() => {
+            if (this.btGenerating) {
+                this.btGenerating = false;
+                this.update();
+            }
+        }, 60000);
     };
 
     protected handleBTReplan = (): void => {
@@ -615,29 +726,39 @@ export class RightWorkflowWidget extends ReactWidget implements ExtractableWidge
         } else {
             console.warn('[RightWorkflow] BT plan generation failed:', data.error);
         }
+        if (data.success) {
+            this.lastGenerationPlan = {
+                task_id: data.task_id,
+                task_plan: data.task_plan,
+                allocation_trace: data.allocation_trace,
+                allocation_quality: data.allocation_quality,
+            };
+            this.allPhases = data.phases || data.task_plan?.phases || [];
+            this.lastPhaseCompleted = null;
+        } else {
+            this.lastGenerationPlan = undefined;
+        }
         this.update();
     }
 
     protected pushBTWaypointsToMinimap(tree: BehaviorTree): void {
-        const NAVIGATION_ACTIONS = new Set(['PATROL', 'MOVE', 'NAVIGATE', 'patrol', 'move', 'navigate']);
+        const NAVIGATION_ACTIONS = new Set([
+            'PATROL', 'MOVE', 'NAVIGATE', 'FOLLOW_PATH', 'FOLLOW_BY_PATH',
+            'patrol', 'move', 'navigate', 'navigation', 'follow_path', 'follow_by_path',
+        ]);
         const lanes: Array<{ executorId: string; executorName: string; executorType: 'human' | 'machine'; taskName: string; waypoints: { x: number; y: number; z: number }[] }> = [];
 
         for (const node of Object.values(tree.nodes)) {
             if (node.type !== 'action') continue;
-            if (!NAVIGATION_ACTIONS.has(node.action || '')) continue;
-            const raw = node.params?.waypoints;
-            let waypoints: { x: number; y: number; z: number }[] | undefined;
-            if (typeof raw === 'string') {
-                try { waypoints = JSON.parse(raw); } catch { /* ignore */ }
-            } else if (Array.isArray(raw)) {
-                waypoints = raw;
-            }
-            if (waypoints && waypoints.length > 0) {
+            const act = node.action || '';
+            if (!NAVIGATION_ACTIONS.has(act)) continue;
+            const waypoints = extractWaypointListFromBtParams(node.params as Record<string, unknown> | undefined);
+            if (waypoints.length > 0) {
                 lanes.push({
                     executorId: node.executorId || 'unknown',
                     executorName: node.executorId || 'unknown',
                     executorType: (node.executorType || 'machine') as 'human' | 'machine',
-                    taskName: node.name,
+                    taskName: node.name || act,
                     waypoints,
                 });
             }
@@ -682,8 +803,8 @@ export class RightWorkflowWidget extends ReactWidget implements ExtractableWidge
                         title={this.zenohConnected ? `Zenoh 已连接 · ${this.catalogWorkflows.length} 个工作流` : 'Zenoh 未连接'}
                     />
                     {this.activeTab === 'task' && this.behaviorTree && (
-                        <span className='wf-header-badge' data-phase={this.behaviorTree.status === 'running' ? 'running' : this.behaviorTree.status === 'completed' ? 'completed' : this.behaviorTree.status === 'failed' ? 'failed' : 'idle'}>
-                            {this.behaviorTree.status}
+                        <span className='wf-header-badge' data-phase={this.missionSummary ? 'completed' : this.behaviorTree.status === 'running' ? 'running' : this.behaviorTree.status === 'completed' ? 'completed' : this.behaviorTree.status === 'failed' ? 'failed' : 'idle'}>
+                            {this.missionSummary ? '已结束' : this.behaviorTree.status}
                         </span>
                     )}
                 </div>
@@ -734,7 +855,6 @@ export class RightWorkflowWidget extends ReactWidget implements ExtractableWidge
     }
 
     protected renderDesignTab(): React.ReactNode {
-        const cozeWorkflows = this.catalogWorkflows.filter(wf => wf.source === 'coze');
         const otherWorkflows = this.catalogWorkflows.filter(wf => wf.source !== 'coze');
 
         return (
@@ -745,7 +865,7 @@ export class RightWorkflowWidget extends ReactWidget implements ExtractableWidge
                         onClick={() => { this.catalogCollapsed = !this.catalogCollapsed; this.update(); }}
                     >
                         <span className={`codicon ${this.catalogCollapsed ? 'codicon-chevron-right' : 'codicon-chevron-down'}`} />
-                        <span>工作流仓库 ({this.catalogWorkflows.length})</span>
+                        <span>工作流仓库 ({otherWorkflows.length})</span>
                     </div>
                     {!this.catalogCollapsed && (
                         <div className='wfd-catalog-body'>
@@ -758,26 +878,6 @@ export class RightWorkflowWidget extends ReactWidget implements ExtractableWidge
                                     <span className='codicon codicon-add' /> 新建
                                 </button>
                             </div>
-                            {cozeWorkflows.length > 0 && (
-                                <div className='wfd-catalog-section'>
-                                    <div className='wfd-catalog-section-title'>
-                                        <span className='codicon codicon-cloud' /> Coze ({cozeWorkflows.length})
-                                    </div>
-                                    <div className='wfd-catalog-list'>
-                                        {cozeWorkflows.map(wf => (
-                                            <div
-                                                key={wf.id}
-                                                className={`wfd-catalog-item${this.currentWorkflow?.id === wf.id ? ' active' : ''}`}
-                                                title={wf.description || wf.name}
-                                                onClick={() => this.handleLoadFromCatalog(wf.id)}
-                                            >
-                                                <span className='wfd-catalog-name'>{wf.name}</span>
-                                                <span className='wfd-catalog-source'>coze</span>
-                                            </div>
-                                        ))}
-                                    </div>
-                                </div>
-                            )}
                             {otherWorkflows.length > 0 && (
                                 <div className='wfd-catalog-section'>
                                     <div className='wfd-catalog-section-title'>
@@ -806,16 +906,123 @@ export class RightWorkflowWidget extends ReactWidget implements ExtractableWidge
                         workflow={this.currentWorkflow}
                         onSave={this.handleSaveWorkflow}
                         onRegister={this.handleRegisterWorkflow}
-                        onPublish={this.handlePublishWorkflow}
+                        hmtaServiceBaseUrl={HMTA_SERVICE_BASE_URL}
+                        onImportedFromHmta={this.handleImportedFromHmta}
                     />
                 </div>
             </div>
         );
     }
 
+    protected renderAllocationPlanPanel(): React.ReactNode {
+        const plan = this.lastGenerationPlan;
+        const subtasks = plan?.task_plan?.subtasks as any[] | undefined;
+        const trace = plan?.allocation_trace;
+        if (!subtasks?.length && !trace?.length) {
+            return null;
+        }
+        const rows: Array<{ sid: string; desc: string; assigned: string; sup: string; collab: string }> = [];
+        if (subtasks?.length) {
+            (subtasks || []).forEach((st: any, i: number) => {
+                const sid = st.subtask_id || st.task_id || st.id || `st_${i}`;
+                const tr = (trace || []).find((t: any) => t.subtask_id === sid);
+                const assigned = (st.assigned_entity_ids || tr?.assigned || []).join(', ') || '—';
+                const sup = st.interaction?.human_supervisor ?? tr?.human_supervisor ?? '—';
+                const collab = st.interaction?.collaboration ?? tr?.collaboration ?? '—';
+                const desc = st.description || st.name || sid;
+                rows.push({ sid, desc, assigned, sup, collab });
+            });
+        } else if (trace?.length) {
+            trace.forEach((tr: any) => {
+                const sid = tr.subtask_id || '?';
+                rows.push({
+                    sid,
+                    desc: sid,
+                    assigned: (tr.assigned || []).join(', ') || '—',
+                    sup: tr.human_supervisor ?? '—',
+                    collab: tr.collaboration ?? '—',
+                });
+            });
+        }
+        const q = plan?.allocation_quality || {};
+        return (
+            <div
+                style={{
+                    flex: '0 0 auto',
+                    maxHeight: 180,
+                    overflowY: 'auto',
+                    borderBottom: '1px solid #2a2a3a',
+                    padding: '6px 10px',
+                    fontSize: 11,
+                    color: '#ccc',
+                    background: 'var(--theia-editor-background, #1e1e1e)',
+                }}
+            >
+                <div style={{ fontWeight: 600, marginBottom: 6, color: '#8ab4f8' }}>
+                    人机任务分配（HMTA allocator）
+                    {plan?.task_id ? <span style={{ fontWeight: 400, color: '#888', marginLeft: 8 }}>{plan.task_id}</span> : null}
+                </div>
+                {Object.keys(q).length > 0 && (
+                    <div style={{ marginBottom: 6, color: '#888', fontSize: 10 }}>
+                        {Object.entries(q).map(([k, v]) => (
+                            <span key={k} style={{ marginRight: 10 }}>{k}: {String(v)}</span>
+                        ))}
+                    </div>
+                )}
+                <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+                    <thead>
+                        <tr style={{ color: '#888', textAlign: 'left' }}>
+                            <th style={{ padding: '2px 4px' }}>子任务</th>
+                            <th style={{ padding: '2px 4px' }}>执行体</th>
+                            <th style={{ padding: '2px 4px' }}>人监督</th>
+                            <th style={{ padding: '2px 4px' }}>协作</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {rows.map(row => (
+                            <tr key={row.sid} style={{ borderTop: '1px solid #333' }}>
+                                <td style={{ padding: '3px 4px', verticalAlign: 'top' }} title={row.desc}>
+                                    {String(row.desc).slice(0, 42)}{String(row.desc).length > 42 ? '…' : ''}
+                                </td>
+                                <td style={{ padding: '3px 4px', color: '#81c784' }}>{row.assigned}</td>
+                                <td style={{ padding: '3px 4px', color: '#64b5f6' }}>{row.sup}</td>
+                                <td style={{ padding: '3px 4px', color: '#ffb74d' }}>{row.collab}</td>
+                            </tr>
+                        ))}
+                    </tbody>
+                </table>
+            </div>
+        );
+    }
+
+    protected handleEntitySelect = (entityId: string) => {
+        this.highlightedEntityId = this.highlightedEntityId === entityId ? null : entityId;
+        this.update();
+    };
+
     protected renderTaskTab(): React.ReactNode {
+        const hasTaskQueue = this.taskQueueUpdate && (this.taskQueueUpdate.tasks?.length ?? 0) > 0;
+        const entityWorkers = this.taskQueueUpdate?.entity_workers;
+        const hasEntityWorkers = entityWorkers && Object.keys(entityWorkers).length > 0;
         return (
             <div className='wf-body' style={{ display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0, overflow: 'hidden' }}>
+                {hasTaskQueue ? (
+                    <div style={{ flex: '0 0 auto', maxHeight: 280, minHeight: 120, overflow: 'hidden', borderBottom: '1px solid #2a2a3a' }}>
+                        <React.Suspense fallback={<div style={{ padding: 12, color: '#aaa' }}>Loading task queue...</div>}>
+                            <LazyTaskQueuePanel
+                                update={this.taskQueueUpdate!}
+                                onTaskClick={task => {
+                                    this.highlightedEntityId = task.entity;
+                                    this.update();
+                                }}
+                                highlightedEntityId={this.highlightedEntityId}
+                                onEntitySelect={this.handleEntitySelect}
+                            />
+                        </React.Suspense>
+                    </div>
+                ) : (
+                    this.renderAllocationPlanPanel()
+                )}
                 <React.Suspense fallback={<div style={{ padding: 20, color: '#aaa' }}>Loading BT View...</div>}>
                     <LazyBTView
                         tree={this.behaviorTree || null}
@@ -832,8 +1039,26 @@ export class RightWorkflowWidget extends ReactWidget implements ExtractableWidge
                         onHumanResponse={this.handleHumanResponse}
                         onTreeChange={this.handleBTTreeChange}
                         onBTEdit={this.handleBTEdit}
+                        failureDetail={this.lastFailureDetail}
+                        failedNode={this.lastFailedNode}
+                        failureType={this.lastFailureType}
+                        onNextPhase={this.handleNextPhase}
+                        phaseCompleted={this.lastPhaseCompleted}
+                        highlightedEntityId={this.highlightedEntityId}
+                        onEntityWorkerSelect={this.handleEntitySelect}
                     />
                 </React.Suspense>
+                {hasEntityWorkers && (
+                    <div style={{ flex: '0 0 auto', maxHeight: 250, minHeight: 100, overflow: 'hidden', borderTop: '1px solid #2a2a3a' }}>
+                        <React.Suspense fallback={<div style={{ padding: 8, color: '#aaa' }}>Loading...</div>}>
+                            <LazyEntityWorkerStatePanel
+                                entityWorkers={entityWorkers!}
+                                highlightedEntityId={this.highlightedEntityId}
+                                onEntitySelect={this.handleEntitySelect}
+                            />
+                        </React.Suspense>
+                    </div>
+                )}
             </div>
         );
     }
@@ -842,6 +1067,7 @@ export class RightWorkflowWidget extends ReactWidget implements ExtractableWidge
         return (
             <div className='wf-body' style={{ display: 'flex', flexDirection: 'column', height: '100%', overflowY: 'auto' }}>
                 <React.Suspense fallback={<div style={{ padding: 16, color: '#aaa' }}>Loading...</div>}>
+                    {this.renderMissionSummary()}
                     {/* Gantt chart section */}
                     <div style={{ padding: '8px 0 4px', fontSize: 12, color: '#888', paddingLeft: 12 }}>
                         执行甘特图
@@ -868,6 +1094,126 @@ export class RightWorkflowWidget extends ReactWidget implements ExtractableWidge
                         />
                     </div>
                 </React.Suspense>
+            </div>
+        );
+    }
+
+    protected renderMissionSummary(): React.ReactNode {
+        const s = this.missionSummary;
+        const fmtMs = (ms: number) => {
+            if (ms >= 60000) return `${(ms / 60000).toFixed(1)}m`;
+            if (ms >= 1000) return `${(ms / 1000).toFixed(1)}s`;
+            return `${ms}ms`;
+        };
+
+        if (!s && this.missionStartedAt) {
+            const elapsed = Date.now() - this.missionStartedAt;
+            const startTime = new Date(this.missionStartedAt).toLocaleTimeString();
+            return (
+                <div style={{ borderBottom: '1px solid #2a2a3a', padding: '8px 12px' }}>
+                    <div style={{ fontSize: 12, color: '#888', marginBottom: 6 }}>任务生命周期</div>
+                    {this.missionObjective && (
+                        <div style={{ fontSize: 11, color: '#aaa', marginBottom: 4, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                            目标: {this.missionObjective}
+                        </div>
+                    )}
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12, color: '#90caf9' }}>
+                        <span style={{ width: 8, height: 8, borderRadius: '50%', background: '#4caf50', display: 'inline-block', animation: 'bt-dot-blink 1s infinite' }} />
+                        <span>任务进行中</span>
+                        <span style={{ color: '#888' }}>开始于 {startTime}</span>
+                        <span style={{ color: '#ccc', fontFamily: 'monospace' }}>{fmtMs(elapsed)}</span>
+                    </div>
+                </div>
+            );
+        }
+
+        if (!s) {
+            return null;
+        }
+        const endReasonLabel = s.end_reason === 'mission_goal_met'
+            ? '目标达成'
+            : '队列完成';
+        const endTime = s.mission_started_at
+            ? new Date(s.mission_started_at + s.total_duration_ms).toLocaleTimeString()
+            : new Date().toLocaleTimeString();
+
+        const cellStyle = {
+            padding: '3px 8px',
+            borderBottom: '1px solid #2a2a3a',
+            fontSize: 11,
+            whiteSpace: 'nowrap',
+        } as any;
+
+        return (
+            <div style={{ borderBottom: '1px solid #2a2a3a', padding: '8px 12px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
+                    <span style={{
+                        display: 'inline-flex', alignItems: 'center', gap: 4,
+                        padding: '2px 8px', borderRadius: 4, fontSize: 12, fontWeight: 600,
+                        background: s.end_reason === 'mission_goal_met' ? 'rgba(76,175,80,0.15)' : 'rgba(33,150,243,0.15)',
+                        color: s.end_reason === 'mission_goal_met' ? '#4caf50' : '#42a5f5',
+                        border: `1px solid ${s.end_reason === 'mission_goal_met' ? 'rgba(76,175,80,0.3)' : 'rgba(33,150,243,0.3)'}`,
+                    }}>
+                        <span style={{ width: 8, height: 8, borderRadius: '50%', background: 'currentColor', display: 'inline-block' }} />
+                        任务已结束
+                    </span>
+                    <span style={{ fontSize: 11, color: '#888' }}>{endReasonLabel}</span>
+                    <span style={{ fontSize: 11, color: '#666', marginLeft: 'auto' }}>结束于 {endTime}</span>
+                </div>
+                <div style={{ display: 'grid', gridTemplateColumns: 'auto 1fr', gap: '2px 12px', fontSize: 11, color: '#ccc' }}>
+                    <span style={{ color: '#888' }}>总任务时间</span>
+                    <span>{fmtMs(s.total_duration_ms)}</span>
+                    <span style={{ color: '#888' }}>规划耗时</span>
+                    <span>{fmtMs(s.planning_duration_ms)}</span>
+                    <span style={{ color: '#888' }}>执行耗时</span>
+                    <span>{fmtMs(s.execution_duration_ms)}</span>
+                    <span style={{ color: '#888' }}>结束原因</span>
+                    <span>{endReasonLabel}</span>
+                    <span style={{ color: '#888' }}>任务统计</span>
+                    <span>
+                        <span style={{ color: '#4caf50' }}>{s.completed}</span> 完成 / {' '}
+                        <span style={{ color: '#f44336' }}>{s.failed}</span> 失败 / {' '}
+                        <span style={{ color: '#ff9800' }}>{s.skipped}</span> 跳过
+                    </span>
+                    <span style={{ color: '#888' }}>人工介入</span>
+                    <span>{s.human_intervention_count} 次，共 {fmtMs(s.human_intervention_ms)}</span>
+                </div>
+                {s.tasks && s.tasks.length > 0 && (
+                    <div style={{ marginTop: 8 }}>
+                        <div style={{ fontSize: 11, color: '#888', marginBottom: 4 }}>子任务明细</div>
+                        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 11, color: '#ccc' }}>
+                            <thead>
+                                <tr style={{ color: '#888' }}>
+                                    <th style={{ ...cellStyle, textAlign: 'left' }}>ID</th>
+                                    <th style={{ ...cellStyle, textAlign: 'left' }}>意图</th>
+                                    <th style={{ ...cellStyle, textAlign: 'left' }}>实体</th>
+                                    <th style={{ ...cellStyle, textAlign: 'center' }}>状态</th>
+                                    <th style={{ ...cellStyle, textAlign: 'right' }}>耗时</th>
+                                    <th style={{ ...cellStyle, textAlign: 'right' }}>介入</th>
+                                    <th style={{ ...cellStyle, textAlign: 'right' }}>介入时长</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {s.tasks.map((t: any, i: number) => {
+                                    const statusColor = t.status === 'completed' ? '#4caf50'
+                                        : t.status === 'failed' ? '#f44336'
+                                        : t.status === 'skipped' ? '#ff9800' : '#ccc';
+                                    return (
+                                        <tr key={i}>
+                                            <td style={{ ...cellStyle, maxWidth: 80, overflow: 'hidden', textOverflow: 'ellipsis' }}>{t.id}</td>
+                                            <td style={cellStyle}>{t.intent}</td>
+                                            <td style={cellStyle}>{t.entity}</td>
+                                            <td style={{ ...cellStyle, textAlign: 'center', color: statusColor }}>{t.status}</td>
+                                            <td style={{ ...cellStyle, textAlign: 'right' }}>{t.elapsed_ms != null ? fmtMs(t.elapsed_ms) : '-'}</td>
+                                            <td style={{ ...cellStyle, textAlign: 'right' }}>{t.human_intervention_count || 0}</td>
+                                            <td style={{ ...cellStyle, textAlign: 'right' }}>{t.human_intervention_ms ? fmtMs(t.human_intervention_ms) : '-'}</td>
+                                        </tr>
+                                    );
+                                })}
+                            </tbody>
+                        </table>
+                    </div>
+                )}
             </div>
         );
     }

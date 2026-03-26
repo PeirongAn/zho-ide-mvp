@@ -68,6 +68,16 @@ export interface BTViewProps {
     onHumanResponse?: (response: HumanResponsePayload) => void;
     onTreeChange?: (tree: BehaviorTree) => void;
     onBTEdit?: (action: BTEditAction) => void;
+    /** Failure info from HMTA (passed through when tree.status === 'failed') */
+    failureDetail?: string;
+    failedNode?: string;
+    failureType?: string;
+    /** Phase transition */
+    onNextPhase?: () => void;
+    phaseCompleted?: { phase_id: string; status: string; total_phases: number } | null;
+    /** Entity worker linkage */
+    highlightedEntityId?: string | null;
+    onEntityWorkerSelect?: (entityId: string) => void;
 }
 
 interface ContextMenuState {
@@ -77,7 +87,7 @@ interface ContextMenuState {
     nodeId: string | null;
 }
 
-function BTViewInner({ tree, generating, tickSnapshot, activeDirective, patrolPointCount, onSubmitPatrolPoints, availableEntities, onApprove, onReplan, onStop, onHumanDecision, onHumanResponse, onTreeChange, onBTEdit }: BTViewProps): React.ReactElement {
+function BTViewInner({ tree, generating, tickSnapshot, activeDirective, patrolPointCount, onSubmitPatrolPoints, availableEntities, onApprove, onReplan, onStop, onHumanDecision, onHumanResponse, onTreeChange, onBTEdit, failureDetail, failedNode, failureType, onNextPhase, phaseCompleted, highlightedEntityId, onEntityWorkerSelect }: BTViewProps): React.ReactElement {
     const [nodes, setNodes, onNodesChange] = useNodesState<Node>([]);
     const [edges, setEdges, onEdgesChange] = useEdgesState<Edge>([]);
     const [selectedNodeId, setSelectedNodeId] = React.useState<string | null>(null);
@@ -154,10 +164,26 @@ function BTViewInner({ tree, generating, tickSnapshot, activeDirective, patrolPo
         );
     }, [tickSnapshot, setNodes, setEdges]);
 
+    // ── Entity worker highlight: mark matching nodes with a CSS class ──────
+    React.useEffect(() => {
+        if (!highlightedEntityId || !tree) return;
+        setNodes(prev => prev.map(n => {
+            const nodeData = n.data as any;
+            const isTarget = nodeData?.type === 'entity_worker' && nodeData?.entity === highlightedEntityId;
+            const cls = isTarget ? 'bt-node-entity-highlighted' : '';
+            if ((n.className || '') === cls) return n;
+            return { ...n, className: cls };
+        }));
+    }, [highlightedEntityId, tree, setNodes]);
+
     const handleNodeClick = React.useCallback((_: any, node: Node) => {
         setSelectedNodeId(node.id);
         setContextMenu({ visible: false, x: 0, y: 0, nodeId: null });
-    }, []);
+        const nodeData = node.data as any;
+        if (nodeData?.type === 'entity_worker' && nodeData?.entity && onEntityWorkerSelect) {
+            onEntityWorkerSelect(nodeData.entity);
+        }
+    }, [onEntityWorkerSelect]);
 
     const handlePaneClick = React.useCallback(() => {
         setSelectedNodeId(null);
@@ -205,6 +231,11 @@ function BTViewInner({ tree, generating, tickSnapshot, activeDirective, patrolPo
                 onApprove={() => onApprove?.(tree)}
                 onReplan={() => onReplan?.()}
                 onStop={onStop}
+                failureDetail={failureDetail}
+                failedNode={failedNode}
+                failureType={failureType}
+                onNextPhase={onNextPhase}
+                phaseCompleted={phaseCompleted}
             />
             <div style={{ flex: 1, position: 'relative', minHeight: 0, overflow: 'hidden' }}>
                 <ReactFlow

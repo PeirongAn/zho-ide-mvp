@@ -126,6 +126,7 @@
     "zho-ai": "0.1.0",
     "zho-harmonyos": "0.1.0",
     "zho-performance-panel": "0.1.0",
+    "zho-hypergraph-panel": "0.1.0",
     "right-workflow": "0.1.0",
     "zho-zenoh-debugger": "0.1.0",
     "zho-video-panel": "0.1.0"

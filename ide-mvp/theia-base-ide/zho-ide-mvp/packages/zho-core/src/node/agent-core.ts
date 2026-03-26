@@ -252,10 +252,20 @@ ${lines.join('\n')}
                 console.warn(`[AgentCore] workflow_id="${llmResult.workflow_id}" NOT found in catalog. Available IDs:`, allWf.map(w => w.id));
             }
 
-            // Step 4: 无匹配 → 生成新工作流
-            console.log('[AgentCore] No match → generating new workflow');
-            this.emitEvent(requestId, 'thinking', '未找到匹配工作流，正在生成...');
-            return this.generateAndExecute(request);
+            // Step 4: 无匹配 → 仅在 LLM 可用时才生成新工作流
+            if (llmReady) {
+                console.log('[AgentCore] No match → generating new workflow');
+                this.emitEvent(requestId, 'thinking', '未找到匹配工作流，正在生成...');
+                return this.generateAndExecute(request);
+            }
+
+            console.log('[AgentCore] No match and LLM not available → returning guidance');
+            this.emitEvent(requestId, 'completed', '无匹配工作流，且 LLM 不可用');
+            return {
+                type: 'ask_user',
+                message: '当前无可用 LLM 服务。任务分配/巡逻/行为树相关意图请使用关键词（如"任务分配"、"巡逻"、"找炸弹"等），将通过 HMTA 服务处理。',
+                reasoning: 'No LLM configured and no workflow keyword match',
+            };
 
         } catch (err) {
             const msg = err instanceof Error ? err.message : String(err);

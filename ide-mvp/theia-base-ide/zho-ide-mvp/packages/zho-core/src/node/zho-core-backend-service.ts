@@ -99,6 +99,8 @@ export class ZhoCoreBackendService implements BackendApplicationContribution {
     private workflowCatalogService: WorkflowCatalogService;
     private isInitialized = false;
     private navMeshCache: any = null;
+    private sceneMapCache: any = null;
+    private zoneCoverageCache: any = null;
     private actorRegistry = new Map<string, number>();  // entityId → actorId
     private actorIdToEntity = new Map<number, string>(); // actorId → entityId
     private activeTaskByExecution = new Map<string, string>(); // executionId → taskContextId
@@ -122,6 +124,9 @@ export class ZhoCoreBackendService implements BackendApplicationContribution {
     private _activePlanExpectation?: import('../common/plan-expectation').PlanExpectation;
     private btWaypointTracker = new Map<string, { treeId: string; nodeId: string; total: number; reached: number; waypoints: { x: number; y: number; z: number }[] }>();
     private directiveEntityCache = new Map<string, string>();
+    /** Manual control guard: entity → expiry timestamp (ms). While active, suppress HMTA FAILURE forwarding. */
+    private manualControlUntil = new Map<string, number>();
+    private static readonly MANUAL_CONTROL_GUARD_MS = 6000;
 
     private currentSession?: ScenarioSession;
     private ueClientId?: string;
@@ -403,6 +408,67 @@ export class ZhoCoreBackendService implements BackendApplicationContribution {
             }
         });
 
+        // 订阅语义场景图 (SSSG)
+        await this.zenohClient.subscribe('zho/scene/map', async (data) => {
+            try {
+                const json = new TextDecoder().decode(data);
+                this.sceneMapCache = JSON.parse(json);
+                const zoneCount = this.sceneMapCache?.zones?.length ?? 0;
+                const landmarkCount = this.sceneMapCache?.landmarks?.length ?? 0;
+                const floorCount = this.sceneMapCache?.floors?.length ?? 0;
+                console.log(`[ZhoCore] Received Scene Map: ${zoneCount} zones, ${landmarkCount} landmarks, ${floorCount} floors`);
+                this.emitTrace('zenoh', 'inbound', 'ue5', 'scene_map', `语义地图 (${zoneCount} zones)`);
+                this.wsServer.broadcast({
+                    type: 'scene_map',
+                    data: this.sceneMapCache
+                });
+            } catch (error) {
+                console.error('[ZhoCore] Failed to parse Scene Map data:', error);
+            }
+        });
+
+        // 订阅 POI 增删改事件
+        await this.zenohClient.subscribe('zho/scene/map/poi', async (data) => {
+            try {
+                const json = new TextDecoder().decode(data);
+                const msg = JSON.parse(json);
+                const action = msg.action || 'ADD';
+                const poiId = msg.poi?.id || 'unknown';
+                console.log(`[ZhoCore] Scene Map POI event: ${action} ${poiId}`);
+                this.emitTrace('zenoh', 'inbound', 'ue5', 'scene_map_poi', `POI ${action}: ${poiId}`);
+
+                // Update local sceneMapCache POI list
+                if (this.sceneMapCache) {
+                    if (!this.sceneMapCache.pois) {
+                        this.sceneMapCache.pois = [];
+                    }
+                    if (action === 'ADD' && msg.poi) {
+                        this.sceneMapCache.pois = this.sceneMapCache.pois.filter((p: any) => p.id !== msg.poi.id);
+                        this.sceneMapCache.pois.push(msg.poi);
+                    } else if (action === 'REMOVE' && msg.poi?.id) {
+                        this.sceneMapCache.pois = this.sceneMapCache.pois.filter((p: any) => p.id !== msg.poi.id);
+                    } else if (action === 'CONFIRM' && msg.poi?.id) {
+                        const existing = this.sceneMapCache.pois.find((p: any) => p.id === msg.poi.id);
+                        if (existing) {
+                            existing.confirmed = true;
+                        }
+                    } else if (action === 'UPDATE' && msg.poi) {
+                        const idx = this.sceneMapCache.pois.findIndex((p: any) => p.id === msg.poi.id);
+                        if (idx >= 0) {
+                            this.sceneMapCache.pois[idx] = { ...this.sceneMapCache.pois[idx], ...msg.poi };
+                        }
+                    }
+                }
+
+                this.wsServer.broadcast({
+                    type: 'scene_map_poi',
+                    data: msg
+                });
+            } catch (error) {
+                console.error('[ZhoCore] Failed to parse Scene Map POI data:', error);
+            }
+        });
+
         // ZEP: 订阅实体注册 (新协议)
         await this.zenohClient.subscribe('zho/entity/registry', async (data) => {
             try {
@@ -420,8 +486,19 @@ export class ZhoCoreBackendService implements BackendApplicationContribution {
                     if (!this.evictStaleByDisplayName(entityId, displayName)) return;
 
                     // Extract device ownership from metadata (UE registers devices as ENTITY_OBJECT)
-                    const owner = msg.metadata?.owner as string | undefined;
-                    const deviceType = (msg.metadata?.device_type || msg.metadata?.deviceType) as string | undefined;
+                    let owner = (msg.metadata?.owner || msg.owner) as string | undefined;
+                    let deviceType = (msg.metadata?.device_type || msg.metadata?.deviceType || msg.deviceType) as string | undefined;
+
+                    // Auto-infer device ownership from known device ID patterns / display names
+                    // when UE doesn't set metadata.owner (common for wearable devices)
+                    if (!owner) {
+                        const inferResult = this.inferDeviceOwner(entityId, displayName, category);
+                        if (inferResult) {
+                            owner = inferResult.owner;
+                            if (!deviceType) deviceType = inferResult.deviceType;
+                            console.log(`[ZhoCore] Auto-inferred device ownership: ${entityId} → owner=${owner} type=${deviceType}`);
+                        }
+                    }
 
                     this.nodeRegistry.register({
                         nodeId: entityId,
@@ -527,15 +604,68 @@ export class ZhoCoreBackendService implements BackendApplicationContribution {
                     type: 'entity_event',
                     data: msg
                 });
-                console.log(`[ZhoCore] ZEP entity event: ${msg.entityId} -> ${msg.eventType}`);
-                this.emitTrace('zenoh', 'inbound', 'ue5', 'entity_event', `${msg.entityId} → ${msg.eventType}`);
+                const evtType = msg.eventType || msg.event_type || msg.type || '';
+                console.log(`[ZhoCore] ZEP entity event: ${msg.entityId} -> ${evtType}`);
+                this.emitTrace('zenoh', 'inbound', 'ue5', 'entity_event', `${msg.entityId} → ${evtType}`);
 
                 const resolvedId = this.resolveEntityId(msg.entityId);
 
-                if (msg.eventType === 'path_complete') {
+                if (evtType === 'path_complete') {
                     this.handlePathCompleteEvent(resolvedId);
-                } else if (msg.eventType === 'waypoint_reached') {
+                } else if (evtType === 'waypoint_reached') {
                     this.handleWaypointReached(resolvedId);
+                } else if (evtType === 'object_detected') {
+                    // UE nests detection info inside msg.data: { class, confidence, bbox_norm, ... }
+                    const nestedData = msg.data || {};
+                    const detectedClass = (msg.objectType || msg.detectedClass || msg.className || msg.detected_class || nestedData.class || nestedData.objectType || '').toLowerCase();
+                    const isBomb = /bomb|explosive|ied|threat|suspicious/i.test(detectedClass + ' ' + (msg.message || nestedData.message || ''));
+                    if (isBomb) {
+                        console.log(`[ZhoCore] BOMB detected by ${resolvedId}: class="${detectedClass}" confidence=${nestedData.confidence ?? '?'} — forwarding action_result SUCCESS`);
+                        const successPayload = {
+                            entity_id: resolvedId,
+                            actionType: msg.actionType || 'scan',
+                            nodeId: msg.nodeId || '',
+                            result: 'SUCCESS',
+                            event_type: 'bomb_detected',
+                            detected_class: detectedClass,
+                            confidence: nestedData.confidence,
+                            position: msg.position || msg.pose || nestedData.position || {},
+                            message: msg.message || nestedData.message || `bomb detected by ${resolvedId}`,
+                        };
+                        this.zenohClient.publish(
+                            `zho/entity/${resolvedId}/control/action_result`,
+                            JSON.stringify(successPayload)
+                        );
+                    }
+                } else if (!evtType || evtType === 'task_failed' || evtType === 'undefined') {
+                    // When evtType is empty, UE may be sending a plain state-update (IDLE/MOVING)
+                    // rather than a real task failure. Check msg.state to filter non-failure states.
+                    const entityState = (msg.state || '').toUpperCase();
+                    const isStateUpdateOnly = ['IDLE', 'MOVING', 'SCANNING', 'PATROLLING'].includes(entityState);
+                    if (isStateUpdateOnly) {
+                        // Pure state-update broadcast — not a task failure, just ignore.
+                        console.log(`[ZhoCore] State update (not failure): ${resolvedId} state=${entityState}`);
+                    } else {
+                        // STUCK / FAILED / unknown state or empty state → real task failure
+                        // But if manual control guard is active, suppress forwarding to avoid overriding manual navigate
+                        const manualGuardExpiry = this.manualControlUntil.get(resolvedId) ?? 0;
+                        if (Date.now() < manualGuardExpiry) {
+                            console.log(`[ZhoCore] Suppressing FAILURE forward for ${resolvedId} (manual control guard active, ${Math.ceil((manualGuardExpiry - Date.now()) / 1000)}s remaining)`);
+                        } else {
+                            console.warn(`[ZhoCore] Entity ${resolvedId} task failure (evtType="${evtType}" state="${entityState}") — forwarding action_result FAILURE`);
+                            const failPayload = {
+                                entity_id: resolvedId,
+                                actionType: msg.actionType || 'UNKNOWN',
+                                nodeId: msg.nodeId || '',
+                                result: 'FAILURE',
+                                message: msg.message || `entity event: ${evtType || 'unknown'} state=${entityState || 'unknown'}`,
+                            };
+                            this.zenohClient.publish(
+                                `zho/entity/${resolvedId}/control/action_result`,
+                                JSON.stringify(failPayload)
+                            );
+                        }
+                    }
                 }
             } catch (error) {
                 console.warn('[ZhoCore] Failed to parse ZEP entity event:', error);
@@ -675,12 +805,77 @@ export class ZhoCoreBackendService implements BackendApplicationContribution {
                 if (msg.status === 'completed' || msg.status === 'failed' || msg.status === 'stopped') {
                     this.wsServer.broadcast({
                         type: 'bt_completed',
-                        data: { status: msg.status, detail: msg.detail, treeId: this.activeBehaviorTree?.id },
+                        data: {
+                            status: msg.status,
+                            detail: msg.detail,
+                            failed_node: msg.failed_node,
+                            failure_type: msg.failure_type,
+                            treeId: this.activeBehaviorTree?.id,
+                        },
                     });
-                    console.log(`[ZhoCore] BT execution terminal status broadcast: ${msg.status}`);
+                    console.log(`[ZhoCore] BT execution terminal: ${msg.status}${msg.failed_node ? ' node=' + msg.failed_node : ''}${msg.detail ? ' detail=' + msg.detail : ''}`);
                 }
             } catch (err) {
                 console.warn('[ZhoCore] bt execution status parse error:', err);
+            }
+        });
+
+        // 3a. Phase completed → frontend phase transition UI
+        await this.zenohClient.subscribe('zho/bt/execution/phase_completed', async (data) => {
+            try {
+                const msg = JSON.parse(new TextDecoder().decode(data));
+                this.wsServer.broadcast({ type: 'phase_completed', data: msg });
+                this.emitTrace('zenoh', 'inbound', 'hmta', 'phase_completed',
+                    `Phase ${msg.phase_id} → ${msg.status} (${msg.total_phases} total)`);
+                console.log(`[ZhoCore] Phase completed: ${msg.phase_id} status=${msg.status}`);
+            } catch (err) {
+                console.warn('[ZhoCore] phase_completed parse error:', err);
+            }
+        });
+
+        // 3b. Zone coverage update → minimap overlay
+        await this.zenohClient.subscribe('zho/bt/execution/zone_coverage', async (data) => {
+            try {
+                const msg = JSON.parse(new TextDecoder().decode(data));
+                this.zoneCoverageCache = msg;
+                this.wsServer.broadcast({ type: 'zone_coverage_update', data: msg });
+                const summary = msg.summary;
+                this.emitTrace('zenoh', 'inbound', 'hmta', 'zone_coverage',
+                    `Zone coverage: ${summary?.checked ?? '?'}/${summary?.total ?? '?'} checked`);
+            } catch (err) {
+                console.warn('[ZhoCore] zone_coverage parse error:', err);
+            }
+        });
+
+        // 3c. Scan grid updates → minimap cell-by-cell visualization
+        await this.zenohClient.subscribe('zho/bt/execution/scan_grid', async (data) => {
+            try {
+                const msg = JSON.parse(new TextDecoder().decode(data));
+                this.wsServer.broadcast({ type: 'scan_grid_update', data: msg });
+            } catch (err) {
+                console.warn('[ZhoCore] scan_grid parse error:', err);
+            }
+        });
+
+        // 3d. Task queue snapshot → frontend TaskQueuePanel
+        await this.zenohClient.subscribe('zho/bt/task_queue', async (data) => {
+            try {
+                const msg = JSON.parse(new TextDecoder().decode(data));
+                this.wsServer.broadcast({ type: 'task_queue_update', data: msg });
+            } catch (err) {
+                console.warn('[ZhoCore] task_queue parse error:', err);
+            }
+        });
+
+        // 3e. HMTA param_request → 前端参数输入卡片
+        await this.zenohClient.subscribe('zho/bt/execution/param_request', async (data) => {
+            try {
+                const msg = JSON.parse(new TextDecoder().decode(data));
+                this.wsServer.broadcast({ type: 'bt_param_request', data: msg });
+                this.emitTrace('zenoh', 'inbound', 'hmta', 'bt_param_request', `参数请求 node=${msg.node_id}, intent=${msg.intent}`);
+                console.log(`[ZhoCore] BT param_request forwarded to frontend: node=${msg.node_id}, missing=${(msg.missing_params || []).map((p: any) => p.name)}`);
+            } catch (err) {
+                console.warn('[ZhoCore] bt_param_request parse error:', err);
             }
         });
 
@@ -709,6 +904,26 @@ export class ZhoCoreBackendService implements BackendApplicationContribution {
             }
         });
 
+        await this.zenohClient.subscribe('zho/bt/mission_started', async (data) => {
+            try {
+                const parsed = JSON.parse(new TextDecoder().decode(data));
+                this.wsServer.broadcast({ type: 'mission_started', data: parsed });
+                this.emitTrace('zenoh', 'inbound', 'hmta', 'mission_started', '任务开始');
+            } catch (err) {
+                console.warn('[ZhoCore] mission_started parse error:', err);
+            }
+        });
+
+        await this.zenohClient.subscribe('zho/bt/mission_summary', async (data) => {
+            try {
+                const parsed = JSON.parse(new TextDecoder().decode(data));
+                this.wsServer.broadcast({ type: 'mission_summary', data: parsed });
+                this.emitTrace('zenoh', 'inbound', 'hmta', 'mission_summary', `任务总结: ${parsed.end_reason ?? '?'}`);
+            } catch (err) {
+                console.warn('[ZhoCore] mission_summary parse error:', err);
+            }
+        });
+
         await this.zenohClient.subscribe('zho/bt/profiler/bottlenecks', async (data) => {
             try {
                 const parsed = JSON.parse(new TextDecoder().decode(data));
@@ -718,6 +933,47 @@ export class ZhoCoreBackendService implements BackendApplicationContribution {
                 console.warn('[ZhoCore] profiler_bottlenecks parse error:', err);
             }
         });
+
+        await this.zenohClient.subscribe('zho/bt/profiler/capability_proposals', async (data) => {
+            try {
+                const parsed = JSON.parse(new TextDecoder().decode(data));
+                this.wsServer.broadcast({ type: 'proficiency_proposals', data: parsed });
+                this.emitTrace('zenoh', 'inbound', 'hmta', 'proficiency_proposals', '能力评估提案');
+            } catch (err) {
+                console.warn('[ZhoCore] proficiency_proposals parse error:', err);
+            }
+        });
+
+        await this.zenohClient.subscribe('zho/oracle/capability_judgments', async (data) => {
+            try {
+                const parsed = JSON.parse(new TextDecoder().decode(data));
+                this.wsServer.broadcast({ type: 'oracle_judgments', data: parsed });
+                this.emitTrace('zenoh', 'inbound', 'oracle', 'oracle_judgments', `Oracle 判定: ${parsed.judgments?.length ?? 0} 条`);
+            } catch (err) {
+                console.warn('[ZhoCore] oracle_judgments parse error:', err);
+            }
+        });
+
+        await this.zenohClient.subscribe('zho/bt/profiler/proficiency_history', async (data) => {
+            try {
+                const parsed = JSON.parse(new TextDecoder().decode(data));
+                this.wsServer.broadcast({ type: 'proficiency_history', data: parsed });
+                this.emitTrace('zenoh', 'inbound', 'hmta', 'proficiency_history', '能力熟练度历史');
+            } catch (err) {
+                console.warn('[ZhoCore] proficiency_history parse error:', err);
+            }
+        });
+
+        await this.zenohClient.subscribe('zho/bt/profiler/bottleneck_history', async (data) => {
+            try {
+                const parsed = JSON.parse(new TextDecoder().decode(data));
+                this.wsServer.broadcast({ type: 'bottleneck_history', data: parsed });
+                this.emitTrace('zenoh', 'inbound', 'hmta', 'bottleneck_history', '瓶颈历史');
+            } catch (err) {
+                console.warn('[ZhoCore] bottleneck_history parse error:', err);
+            }
+        });
+
         // ── Hypergraph / Build / Runtime bridge ─────────────────────────────
 
         await this.zenohClient.subscribe('zho/capability/snapshot', async (data) => {
@@ -864,6 +1120,14 @@ export class ZhoCoreBackendService implements BackendApplicationContribution {
                 type: 'node_offline',
                 data: event.node
             });
+            if (this.zenohClient?.isConnected()) {
+                const payload = JSON.stringify({
+                    entity_id: event.node.nodeId,
+                    timestamp: Date.now(),
+                });
+                this.zenohClient.publish(`zho/entity/${event.node.nodeId}/offline`, payload);
+                console.log(`[ZhoCore] Published entity offline to Zenoh: ${event.node.nodeId}`);
+            }
         });
 
         // 节点上线事件
@@ -914,6 +1178,20 @@ export class ZhoCoreBackendService implements BackendApplicationContribution {
                     data: this.navMeshCache
                 });
             }
+            // 发送缓存的语义场景图
+            if (this.sceneMapCache) {
+                this.wsServer.sendToClient(client.id, {
+                    type: 'scene_map',
+                    data: this.sceneMapCache
+                });
+            }
+            // 发送缓存的区域覆盖状态（如果已有BT在执行）
+            if (this.zoneCoverageCache) {
+                this.wsServer.sendToClient(client.id, {
+                    type: 'zone_coverage_update',
+                    data: this.zoneCoverageCache
+                });
+            }
             // 发送工作流目录
             if (this.workflowCatalogService.size > 0) {
                 this.wsServer.sendToClient(client.id, {
@@ -930,7 +1208,7 @@ export class ZhoCoreBackendService implements BackendApplicationContribution {
     /**
      * 处理 WebSocket 消息
      */
-    private static readonly WS_TRACE_SKIP = new Set(['ping', 'get_nodes', 'get_entities', 'get_navmesh', 'get_workflows', 'get_workflow_catalog', 'get_capability_status']);
+    private static readonly WS_TRACE_SKIP = new Set(['ping', 'get_nodes', 'get_entities', 'get_navmesh', 'get_scene_map', 'get_workflows', 'get_workflow_catalog', 'get_capability_status']);
 
     private async handleWebSocketMessage(clientId: string, message: WsMessage): Promise<void> {
         if (!ZhoCoreBackendService.WS_TRACE_SKIP.has(message.type)) {
@@ -986,6 +1264,15 @@ export class ZhoCoreBackendService implements BackendApplicationContribution {
                 }
                 break;
 
+            case 'get_scene_map':
+                if (this.sceneMapCache) {
+                    this.wsServer.sendToClient(clientId, {
+                        type: 'scene_map',
+                        data: this.sceneMapCache
+                    });
+                }
+                break;
+
             case 'focus_entity':
                 if (message.data?.entityId && this.zenohClient.isConnected()) {
                     this.zenohClient.publish(
@@ -1009,6 +1296,10 @@ export class ZhoCoreBackendService implements BackendApplicationContribution {
 
             case 'execute_teleport':
                 this.handleExecuteTeleport(clientId, message.data);
+                break;
+
+            case 'entity_command':
+                this.handleEntityCommand(clientId, message.data);
                 break;
 
             case 'get_workflows':
@@ -1097,8 +1388,25 @@ export class ZhoCoreBackendService implements BackendApplicationContribution {
                 this.handleBTHumanDecision(clientId, message.data);
                 break;
 
+            case 'bt_param_response':
+                this.handleBTParamResponse(clientId, message.data);
+                break;
+
             case 'task_feedback':
                 this.handleTaskFeedback(clientId, message.data);
+                break;
+
+            // ── HMTA Service: forward capability proposal confirmation to Zenoh ─
+            case 'capability_proposal_confirm':
+                try {
+                    this.zenohClient.publish(
+                        'zho/bt/profiler/capability_confirm',
+                        JSON.stringify(message.data ?? {})
+                    );
+                    this.emitTrace('zenoh', 'outbound', 'frontend', 'capability_proposal_confirm', '能力提案确认');
+                } catch (err) {
+                    console.warn('[ZhoCore] Failed to publish capability_proposal_confirm to Zenoh:', err);
+                }
                 break;
 
             // ── HMTA Service: forward human response to Zenoh ─────────────────
@@ -1251,6 +1559,8 @@ export class ZhoCoreBackendService implements BackendApplicationContribution {
         this.waypointTracker.clear();
         this.btWaypointTracker.clear();
         this.navMeshCache = null;
+        this.sceneMapCache = null;
+        this.zoneCoverageCache = null;
         this.pendingInterrupts.clear();
         this.activeTaskByExecution.clear();
         this.activeBehaviorTree = undefined;
@@ -1600,61 +1910,35 @@ export class ZhoCoreBackendService implements BackendApplicationContribution {
 
     /**
      * 处理 Agent 请求（统一入口）
+     *
+     * 所有请求统一路由到 HMTA Service：
+     *  - 收集当前实体/场景上下文
+     *  - 发送 bt_context_preview 给前端确认
+     *  - 用户确认后由 handleConfirmBTPlan → generateBTViaHMTA 走 Zenoh 到 hmta-service
      */
     private async handleAgentRequest(clientId: string, data: any): Promise<void> {
-        const nl = (data.naturalLanguage || data.message || '').toLowerCase();
+        const objective = data.naturalLanguage || data.message || '';
 
-        if (this.isBTPlanIntent(nl)) {
-            console.log(`[ZhoCore] Agent detected BT plan intent, routing to context preview`);
-            this.wsServer.sendToClient(clientId, {
-                type: 'agent_event',
-                data: { id: `evt-${Date.now()}`, eventType: 'thinking', message: '检测到任务分配/巡逻意图，正在收集上下文...', timestamp: Date.now() },
-            });
-            await this.handlePreviewBTContext(clientId, { objective: data.naturalLanguage || data.message });
+        if (!objective.trim()) {
             this.wsServer.sendToClient(clientId, {
                 type: 'agent_result',
-                data: { type: 'bt_context_preview', message: '已收集规划上下文，请在左侧面板确认参数后生成行为树方案。' },
+                data: { type: 'ask_user', message: '请描述你想执行的任务。' },
             });
             return;
         }
 
-        if (!this.agentCore) {
-            this.wsServer.sendToClient(clientId, {
-                type: 'agent_result',
-                data: { type: 'error', message: 'AgentCore not initialized' },
-            });
-            return;
-        }
+        console.log(`[ZhoCore] Agent request → routing to HMTA: "${objective}"`);
+        this.wsServer.sendToClient(clientId, {
+            type: 'agent_event',
+            data: { id: `evt-${Date.now()}`, eventType: 'thinking', message: '正在收集上下文，准备通过 HMTA Service 处理...', timestamp: Date.now() },
+        });
 
-        const request = createAgentRequest(
-            data.source || 'ui',
-            {
-                naturalLanguage: data.naturalLanguage || data.message,
-                structuredIntent: data.structuredIntent,
-                context: data.context,
-            },
-        );
-
-        const action = await this.agentCore.process(request);
+        await this.handlePreviewBTContext(clientId, { objective });
 
         this.wsServer.sendToClient(clientId, {
             type: 'agent_result',
-            data: { requestId: request.id, ...action },
+            data: { type: 'bt_context_preview', message: '已收集规划上下文，请在下方确认执行者与参数后点击「确认并生成方案」。' },
         });
-
-        if (action.type === 'use_workflow' && action.workflowId) {
-            console.log(`[ZhoCore] Agent selected workflow: ${action.workflowId}`);
-        }
-    }
-
-    private isBTPlanIntent(input: string): boolean {
-        const btKeywords = [
-            '巡逻', '任务分配', '行为树', '人机协同', '人机分配',
-            '分配任务', '巡逻方案', '任务规划', '编排任务',
-            '甘特图', 'BT',
-            'patrol', 'behavior tree', 'task allocation', 'mission plan',
-        ];
-        return btKeywords.some(kw => input.includes(kw));
     }
 
     private handleRegisterAgentWorkflow(clientId: string, data: any): void {
@@ -2976,6 +3260,86 @@ export class ZhoCoreBackendService implements BackendApplicationContribution {
     }
 
     /**
+     * 遥控指令：将前端下发的 entity_command 直接发布到 Zenoh，绕过 BT
+     */
+    private async handleEntityCommand(clientId: string, data: any): Promise<void> {
+        const { entityId, intent, params } = data || {};
+        if (!entityId || !intent) {
+            console.warn(`[ZhoCore] Invalid entity_command from ${clientId}:`, data);
+            return;
+        }
+
+        if (!this.zenohClient.isConnected()) {
+            console.warn('[ZhoCore] entity_command: Zenoh not connected');
+            return;
+        }
+
+        const NAVIGATE_INTENTS = new Set([
+            'navigation', 'navigation.move_to', 'navigate', 'move', 'move_to',
+        ]);
+
+        if (NAVIGATE_INTENTS.has(intent) && params?.end) {
+            const startPos = params.start || params.end;
+            const endPos = params.end;
+            // Protect manual navigation: suppress BT FAILURE forwarding for this entity for a window
+            const guardExpiry = Date.now() + ZhoCoreBackendService.MANUAL_CONTROL_GUARD_MS;
+            this.manualControlUntil.set(entityId, guardExpiry);
+            console.log(`[ZhoCore] Manual control guard activated for ${entityId} (${ZhoCoreBackendService.MANUAL_CONTROL_GUARD_MS / 1000}s)`);
+            try {
+                const result = await this.pathPlanningService.planPath({
+                    entityId,
+                    startPos,
+                    endPos,
+                    entityType: 'robot',
+                    navMeshBounds: this.navMeshCache?.bounds,
+                });
+                if (result.status === 'success' && result.waypoints?.length >= 2) {
+                    await this.pathPlanningService.executePath(entityId, result.waypoints, {
+                        speed: params.speed ?? 200.0,
+                    });
+                    this.contextIndexer.lockState(entityId, 'MOVING');
+                    console.log(`[ZhoCore] entity_command navigate: ${entityId}, ${result.waypoints.length} waypoints`);
+                } else {
+                    const fallbackWaypoints = [startPos, endPos];
+                    await this.pathPlanningService.executePath(entityId, fallbackWaypoints);
+                    this.contextIndexer.lockState(entityId, 'MOVING');
+                    console.log(`[ZhoCore] entity_command navigate (direct): ${entityId}`);
+                }
+            } catch (err) {
+                console.error(`[ZhoCore] entity_command navigate failed for ${entityId}:`, err);
+            }
+        } else {
+            const INTENT_TO_ACTION: Record<string, string> = {
+                'perception.scan_zone': 'SCAN',
+                'scan': 'SCAN',
+                'detect': 'DETECT',
+                'patrol': 'PATROL',
+                'halt': 'WAIT',
+                'stop': 'WAIT',
+                'wait': 'WAIT',
+                'manipulation.disarm': 'DISARM',
+                'disarm': 'DISARM',
+            };
+            const actionType = INTENT_TO_ACTION[intent] || intent.toUpperCase();
+            try {
+                await this.zenohClient.publish(
+                    `zho/entity/${entityId}/control/action`,
+                    JSON.stringify({
+                        actionType,
+                        params: params || {},
+                        timestamp: Date.now(),
+                        source: 'remote_control',
+                    })
+                );
+                console.log(`[ZhoCore] entity_command: ${entityId} → ${actionType}`, params);
+                this.emitTrace('zenoh', 'outbound', 'ue5', 'entity_command', `遥控 ${entityId} → ${actionType}`);
+            } catch (err) {
+                console.error(`[ZhoCore] entity_command failed for ${entityId}:`, err);
+            }
+        }
+    }
+
+    /**
      * Handle workflow decision from frontend (approve/reject for a pending interrupt)
      */
     private handleWorkflowDecision(_clientId: string, data: any): void {
@@ -3202,6 +3566,9 @@ export class ZhoCoreBackendService implements BackendApplicationContribution {
             if (this.navMeshCache) {
                 serializer.setNavMeshData(this.navMeshCache);
             }
+            if (this.sceneMapCache) {
+                serializer.setSceneMapData(this.sceneMapCache);
+            }
 
             const zenohConnected = this.zenohClient.isConnected();
             const checkResult = serializer.checkContext(objective, zenohConnected);
@@ -3211,7 +3578,9 @@ export class ZhoCoreBackendService implements BackendApplicationContribution {
                 data: checkResult,
             });
 
-            console.log(`[ZhoCore] BT context preview: ready=${checkResult.ready}, machines=${checkResult.context.executors.machines.length}, humans=${checkResult.context.executors.humans.length}`);
+            const zoneCount = checkResult.context?.scene?.zones?.length ?? 0;
+            const topoCount = checkResult.context?.scene?.topology?.length ?? 0;
+            console.log(`[ZhoCore] BT context preview: ready=${checkResult.ready}, machines=${checkResult.context.executors.machines.length}, humans=${checkResult.context.executors.humans.length}, zones=${zoneCount}, topology=${topoCount}, sceneName=${checkResult.context?.scene?.sceneName ?? 'N/A'}, sceneMapCacheHasZones=${Array.isArray(this.sceneMapCache?.zones) ? this.sceneMapCache.zones.length : 'none'}`);
         } catch (err) {
             console.error('[ZhoCore] BT context preview failed:', err);
             this.wsServer.sendToClient(clientId, {
@@ -3224,6 +3593,7 @@ export class ZhoCoreBackendService implements BackendApplicationContribution {
     private async handleConfirmBTPlan(clientId: string, data: any): Promise<void> {
         const objective = data?.objective || '';
         const contextOverrides = data?.contextOverrides;
+        const currentPhaseId: string | undefined = contextOverrides?.current_phase_id || data?.current_phase_id;
 
         if (!objective) {
             this.wsServer.sendToClient(clientId, {
@@ -3235,6 +3605,7 @@ export class ZhoCoreBackendService implements BackendApplicationContribution {
 
         try {
             console.log(`[ZhoCore] BT plan confirmed, generating: "${objective}"`);
+            this._lastTaskObjective = objective;
 
             const serializer = this.getOrCreateSerializer();
 
@@ -3259,7 +3630,7 @@ export class ZhoCoreBackendService implements BackendApplicationContribution {
             const btBackend: string = config.btBackend ?? 'hmta';
 
             if (btBackend === 'hmta') {
-                await this.generateBTViaHMTA(clientId, objective, planningContext);
+                await this.generateBTViaHMTA(clientId, objective, planningContext, currentPhaseId);
             } else {
                 await this.generateBTViaCoze(clientId, objective, planningContext);
             }
@@ -3280,7 +3651,7 @@ export class ZhoCoreBackendService implements BackendApplicationContribution {
     private hmtaResponseTimers = new Map<string, NodeJS.Timeout>();
     private static readonly HMTA_RESPONSE_TIMEOUT_MS = 15000;
 
-    private async generateBTViaHMTA(clientId: string, objective: string, planningContext: any): Promise<void> {
+    private async generateBTViaHMTA(clientId: string, objective: string, planningContext: any, currentPhaseId?: string): Promise<void> {
         if (!this.zenohClient.isConnected()) {
             console.error('[ZhoCore] Cannot generate BT: Zenoh not connected');
             this.wsServer.sendToClient(clientId, {
@@ -3306,6 +3677,8 @@ export class ZhoCoreBackendService implements BackendApplicationContribution {
                     type: 'robot',
                     display_name: m.displayName ?? m.entityId,
                     status: m.state === 'offline' || m.state === 'DEAD' ? 'offline' : 'online',
+                    position: m.currentPosition ?? { x: 0, y: 0, z: 0 },
+                    battery: m.battery ?? 100,
                     capabilities: (m.capabilities ?? []).map((c: any) =>
                         typeof c === 'string'
                             ? { id: c, name: c }
@@ -3322,13 +3695,19 @@ export class ZhoCoreBackendService implements BackendApplicationContribution {
             })),
         ];
 
-        const request = {
+        const scene = planningContext.scene ?? {};
+        const environment = this.buildHMTAEnvironment(scene);
+
+        const request: Record<string, any> = {
             task_id: taskId,
             task_description: objective,
             entities,
-            environment: { scene: planningContext.scene ?? {} },
+            environment,
             task_context: { objective },
         };
+        if (currentPhaseId) {
+            request.current_phase_id = currentPhaseId;
+        }
 
         for (const e of entities) {
             console.log(`[ZhoCore] HMTA entity: ${e.entity_id} caps=[${(e.capabilities || []).map((c: any) => typeof c === 'string' ? c : `${c.id}(${c.name})`).join(', ')}]`);
@@ -3363,6 +3742,165 @@ export class ZhoCoreBackendService implements BackendApplicationContribution {
 
         await this.zenohClient.publish('zho/bt/generate/request', JSON.stringify(request));
         this.emitTrace('zenoh', 'outbound', 'hmta', 'bt_generate_request', `BT 生成请求 task_id=${taskId}, ${entities.length} 实体`);
+    }
+
+    /**
+     * Build HMTA-compatible environment from real UE data.
+     *
+     * Priority:
+     * 1. sceneMapCache (SSSG zones from UE via zho/scene/map) — real zone boundaries & centers
+     * 2. scene.patrolPoints — user-selected or UE-published patrol waypoints
+     * 3. Fallback: generate grid zones from scene bounds
+     */
+    private buildHMTAEnvironment(scene: any): Record<string, any> {
+        const bounds = scene.bounds ?? { minX: -5000, minY: -5000, maxX: 5000, maxY: 5000 };
+        const patrolPoints: any[] = scene.patrolPoints ?? [];
+
+        // ── 1. Build zones from SSSG (real UE zone data) ──────────────────
+        const zones: Record<string, any> = {};
+        const sssgZones = this.sceneMapCache?.zones;
+        const sssgLandmarks = this.sceneMapCache?.landmarks;
+        const sssgPois = this.sceneMapCache?.pois;
+
+        if (sssgZones && Array.isArray(sssgZones) && sssgZones.length > 0) {
+            for (const zone of sssgZones) {
+                const zoneId = (zone.id || zone.display_name || '').replace(/\s+/g, '_').toLowerCase() || `zone_${Object.keys(zones).length}`;
+                const center = zone.center ?? this.computePolygonCenter(zone.boundary_2d);
+                const zRange = zone.z_range;
+
+                zones[zoneId] = {
+                    name: zone.display_name || zoneId,
+                    center: center ? {
+                        x: center.x,
+                        y: center.y,
+                        z: center.z ?? (zRange ? (zRange.min + zRange.max) / 2 : 0),
+                    } : null,
+                    shape: zone.shape || 'polygon',
+                    radius: zone.radius,
+                    boundary_2d: zone.boundary_2d,
+                    z_range: zRange,
+                    floor: zone.floor,
+                    floor_name: zone.floor_name,
+                    type: zone.type,
+                    navigable: zone.navigable ?? true,
+                    connects_floors: zone.connects_floors,
+                    semantics: zone.semantics ?? {},
+                    tags: zone.tags,
+                };
+
+                if (center && patrolPoints.length > 0) {
+                    const zoneRadius = zone.radius ?? this.estimateZoneRadius(zone.boundary_2d, center);
+                    zones[zoneId].patrolPoints = patrolPoints.filter((p: any) => {
+                        if (!p.position) return false;
+                        const dx = p.position.x - center.x;
+                        const dy = p.position.y - center.y;
+                        return Math.sqrt(dx * dx + dy * dy) < zoneRadius;
+                    });
+                }
+            }
+            console.log(`[ZhoCore] Built ${Object.keys(zones).length} HMTA zones from SSSG`);
+        }
+
+        // ── 2. Fallback: grid zones if no SSSG data ───────────────────────
+        if (Object.keys(zones).length === 0) {
+            const midX = (bounds.minX + bounds.maxX) / 2;
+            const midY = (bounds.minY + bounds.maxY) / 2;
+            const quadrants = [
+                { id: 'zone_a', name: 'A区', cx: (bounds.minX + midX) / 2, cy: (bounds.minY + midY) / 2, bMinX: bounds.minX, bMinY: bounds.minY, bMaxX: midX, bMaxY: midY },
+                { id: 'zone_b', name: 'B区', cx: (midX + bounds.maxX) / 2, cy: (bounds.minY + midY) / 2, bMinX: midX, bMinY: bounds.minY, bMaxX: bounds.maxX, bMaxY: midY },
+                { id: 'zone_c', name: 'C区', cx: (bounds.minX + midX) / 2, cy: (midY + bounds.maxY) / 2, bMinX: bounds.minX, bMinY: midY, bMaxX: midX, bMaxY: bounds.maxY },
+                { id: 'zone_d', name: 'D区', cx: (midX + bounds.maxX) / 2, cy: (midY + bounds.maxY) / 2, bMinX: midX, bMinY: midY, bMaxX: bounds.maxX, bMaxY: bounds.maxY },
+            ];
+            for (const q of quadrants) {
+                zones[q.id] = {
+                    name: q.name,
+                    center: { x: q.cx, y: q.cy, z: 0 },
+                    shape: 'rect',
+                    bounds: { minX: q.bMinX, minY: q.bMinY, maxX: q.bMaxX, maxY: q.bMaxY },
+                };
+            }
+            console.log('[ZhoCore] No SSSG zones, generated fallback 2x2 grid');
+        }
+
+        // ── 3. Landmarks & POIs as named locations ────────────────────────
+        const landmarks: any[] = [];
+        if (sssgLandmarks && Array.isArray(sssgLandmarks)) {
+            for (const lm of sssgLandmarks) {
+                landmarks.push({
+                    id: lm.id,
+                    name: lm.display_name ?? lm.id,
+                    position: lm.position ? { x: lm.position.x, y: lm.position.y, z: lm.position.z ?? 0 } : null,
+                    type: lm.type,
+                });
+            }
+        }
+        if (sssgPois && Array.isArray(sssgPois)) {
+            for (const poi of sssgPois) {
+                landmarks.push({
+                    id: poi.id,
+                    name: poi.display_name ?? poi.id,
+                    position: poi.position ? { x: poi.position.x, y: poi.position.y, z: poi.position.z ?? 0 } : null,
+                    type: poi.type,
+                    confirmed: poi.confirmed,
+                });
+            }
+        }
+
+        const result: Record<string, any> = {
+            scene_name: this.sceneMapCache?.scene_name ?? (scene.navMeshSummary ? 'navmesh_map' : 'default_map'),
+            bounds,
+            zones,
+            landmarks,
+            obstacles: scene.obstacles ?? [],
+            has_nav_mesh: scene.hasNavMesh ?? false,
+            patrol_points: patrolPoints.map((p: any) => ({
+                id: p.id,
+                name: p.name,
+                position: p.position,
+            })),
+        };
+
+        // Topology (zone adjacency graph from SSSG)
+        const topology = this.sceneMapCache?.topology;
+        if (topology && Array.isArray(topology) && topology.length > 0) {
+            result.topology = topology;
+        }
+
+        // Floors metadata
+        const floors = this.sceneMapCache?.floors;
+        if (floors && Array.isArray(floors)) {
+            result.floors = floors;
+        }
+
+        // World frame metadata (unit, scale)
+        const worldFrame = this.sceneMapCache?.world_frame;
+        if (worldFrame) {
+            result.unit = worldFrame.unit ?? 'cm';
+            result.scale_factor = worldFrame.scale_factor ?? 100;
+        }
+
+        return result;
+    }
+
+    private computePolygonCenter(boundary: any[] | undefined): { x: number; y: number; z: number } | null {
+        if (!boundary || boundary.length === 0) return null;
+        let sx = 0, sy = 0;
+        for (const p of boundary) {
+            sx += p.x ?? 0;
+            sy += p.y ?? 0;
+        }
+        return { x: sx / boundary.length, y: sy / boundary.length, z: 0 };
+    }
+
+    private estimateZoneRadius(boundary: any[] | undefined, center: { x: number; y: number }): number {
+        if (!boundary || boundary.length === 0) return 1000;
+        let maxDist = 0;
+        for (const p of boundary) {
+            const dx = (p.x ?? 0) - center.x;
+            const dy = (p.y ?? 0) - center.y;
+            maxDist = Math.max(maxDist, Math.sqrt(dx * dx + dy * dy));
+        }
+        return maxDist || 1000;
     }
 
     /**
@@ -3408,6 +3946,7 @@ export class ZhoCoreBackendService implements BackendApplicationContribution {
 
         try {
             console.log(`[ZhoCore] BT plan requested: "${objective}"`);
+            this._lastTaskObjective = objective;
 
             const serializer = this.getOrCreateSerializer();
             const planningContext = serializer.serializeForLLM(objective, 10);
@@ -3798,6 +4337,61 @@ export class ZhoCoreBackendService implements BackendApplicationContribution {
      * @param displayName 为空时跳过驱逐（允许注册）
      * @returns true = 允许注册；false = 该实体已过时，不应注册
      */
+    /**
+     * Infer device ownership when UE doesn't set metadata.owner.
+     * Matches known device ID/name patterns to registered human entities.
+     */
+    private inferDeviceOwner(
+        entityId: string,
+        displayName: string,
+        category: string | undefined,
+    ): { owner: string; deviceType?: string } | null {
+        const DEVICE_PATTERNS: Array<{ pattern: RegExp; deviceType: string }> = [
+            { pattern: /^xr[_-]|xr.*glasses|眼镜/i, deviceType: 'xr_glasses' },
+            { pattern: /^ring[_-]|戒指/i, deviceType: 'ring' },
+            { pattern: /^glove[_-]|手套/i, deviceType: 'glove' },
+            { pattern: /^tablet[_-]|平板/i, deviceType: 'tablet' },
+            { pattern: /^headset[_-]|耳机/i, deviceType: 'headset' },
+        ];
+
+        const idLower = entityId.toLowerCase();
+        const nameLower = displayName.toLowerCase();
+        let detectedType: string | undefined;
+
+        for (const dp of DEVICE_PATTERNS) {
+            if (dp.pattern.test(idLower) || dp.pattern.test(nameLower)) {
+                detectedType = dp.deviceType;
+                break;
+            }
+        }
+        if (!detectedType && category !== 'object' && category !== undefined) {
+            return null;
+        }
+        if (!detectedType) return null;
+
+        const allNodes = this.nodeRegistry.getAllNodes();
+        const humans = allNodes.filter(n => {
+            const cat = (n as any).category || n.nodeType;
+            return cat === 'human' || cat === 'ENTITY_HUMAN' || cat === 'character' || cat === 'player';
+        });
+
+        if (humans.length === 1) {
+            return { owner: humans[0].nodeId, deviceType: detectedType };
+        }
+
+        const idSuffix = entityId.match(/[\-_](\d+)$/)?.[1];
+        if (idSuffix) {
+            const match = humans.find(h => h.nodeId.includes(idSuffix));
+            if (match) return { owner: match.nodeId, deviceType: detectedType };
+        }
+
+        if (humans.length > 0) {
+            return { owner: humans[0].nodeId, deviceType: detectedType };
+        }
+
+        return null;
+    }
+
     private evictStaleByDisplayName(newEntityId: string, displayName: string | undefined): boolean {
         if (!displayName) return true;
 
@@ -3959,12 +4553,14 @@ export class ZhoCoreBackendService implements BackendApplicationContribution {
         }
     }
 
+    private _lastTaskObjective: string = '';
+
     private async handleBTReplan(clientId: string, data: any): Promise<void> {
         const treeId = data?.treeId || data?.planId;
         const currentTree = data?.currentTree || data?.currentPlan;
-        const objective = data?.objective || currentTree?.description || '';
+        const objective = data?.objective || currentTree?.description || this._lastTaskObjective || '';
 
-        console.log(`[ZhoCore] BT replan requested for: ${treeId}`);
+        console.log(`[ZhoCore] BT replan requested for: ${treeId}, objective="${objective}"`);
 
         if (this.planVersionManager && treeId && currentTree) {
             this.planVersionManager.saveVersion(treeId, currentTree, 'Pre-replan snapshot');
@@ -3972,6 +4568,14 @@ export class ZhoCoreBackendService implements BackendApplicationContribution {
 
         if (this.btTicker?.isActive()) {
             this.btTicker.deactivate();
+        }
+
+        if (!objective) {
+            this.wsServer.sendToClient(clientId, {
+                type: 'bt_plan_result',
+                data: { success: false, error: 'No task objective — please enter a new task in the task panel' },
+            });
+            return;
         }
 
         await this.handleRequestBTPlan(clientId, { objective });
@@ -4017,6 +4621,24 @@ export class ZhoCoreBackendService implements BackendApplicationContribution {
                 te.status = decision === 'APPROVE' ? 'completed' : 'failed';
             }
             this.wsServer.broadcast({ type: 'plan_expectation', data: this._activePlanExpectation });
+        }
+    }
+
+    private handleBTParamResponse(_clientId: string, data: any): void {
+        const { node_id, tree_id, params } = data || {};
+        if (!node_id || !params) {
+            console.warn('[ZhoCore] bt_param_response missing node_id or params');
+            return;
+        }
+        console.log(`[ZhoCore] BT param response: node=${node_id}, params=${Object.keys(params).join(', ')}`);
+        try {
+            this.zenohClient.publish(
+                'zho/bt/execution/param_response',
+                JSON.stringify({ node_id, tree_id: tree_id || '', params })
+            );
+            this.emitTrace('zenoh', 'outbound', 'hmta', 'bt_param_response', `参数回传 node=${node_id}`);
+        } catch (err) {
+            console.warn('[ZhoCore] Failed to publish bt_param_response to Zenoh:', err);
         }
     }
 

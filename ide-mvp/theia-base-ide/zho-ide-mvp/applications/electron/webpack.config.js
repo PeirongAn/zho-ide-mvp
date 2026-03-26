@@ -54,6 +54,12 @@ configs.forEach(c => {
 nodeConfig.config.resolve = nodeConfig.config.resolve || {};
 nodeConfig.config.resolve.symlinks = false;
 
+// Theia's generated webpack schema only supports in-memory caching.
+configs.forEach(c => {
+    c.cache = { type: 'memory' };
+});
+nodeConfig.config.cache = { type: 'memory' };
+
 module.exports = [
     ...configs,
     nodeConfig.config

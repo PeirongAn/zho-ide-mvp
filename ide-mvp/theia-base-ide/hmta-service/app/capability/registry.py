@@ -24,6 +24,8 @@ import copy
 import logging
 from typing import Any, Callable
 
+import time as _time
+
 from app.capability.effective_resolver import EffectiveCapabilityResolver
 from app.capability.hypergraph import HEdge, HNode, HyperGraph
 from app.capability.ontology import (
@@ -50,6 +52,10 @@ class CapabilityRegistry:
         self._resolver = EffectiveCapabilityResolver(
             on_capabilities_changed=on_capabilities_changed,
         )
+        # DB-persisted proficiency: {(entity_id, capability_id): float}
+        # Kept in memory so register_entity can override payload defaults
+        # with previously learned values.
+        self._persisted_proficiency: dict[tuple[str, str], float] = {}
 
     # ------------------------------------------------------------------
     # Robot registration
@@ -119,6 +125,11 @@ class CapabilityRegistry:
 
             mode_raw = cap_data.get("mode", "autonomous")
             prof = float(cap_data.get("proficiency", 1.0))
+
+            persisted = self._persisted_proficiency.get((eid, canonical))
+            if persisted is not None:
+                prof = persisted
+
             self._graph.add_edge(HEdge(
                 id=f"hc_{eid}_{canonical}",
                 kind="has_capability",
@@ -208,7 +219,8 @@ class CapabilityRegistry:
                 weight=1.0,
             ))
 
-            # provides edges: device → channels
+            # provides edges: device → channels (weight = channel quality)
+            ch_quality = self._channel_quality(device_node)
             for ch_id in device_data.get("channels", []):
                 if ch_id not in self._graph.nodes:
                     self._graph.add_node(HNode(id=ch_id, kind="channel", attrs={}))
@@ -216,7 +228,7 @@ class CapabilityRegistry:
                     id=f"pv_{did}_{ch_id}",
                     kind="provides",
                     nodes=frozenset([did, ch_id]),
-                    weight=1.0,
+                    weight=ch_quality,
                 ))
 
         # Derive effective capabilities from available channels
@@ -246,18 +258,146 @@ class CapabilityRegistry:
             node = self._graph.nodes[did]
             new_status = ds.get("status", "online")
             old_status = node.attrs.get("status", "online")
+            if "battery" in ds:
+                node.attrs.setdefault("constraints", {})["battery"] = ds["battery"]
             if new_status != old_status:
                 node.attrs["status"] = new_status
-                if "battery" in ds:
-                    node.attrs.setdefault("constraints", {})["battery"] = ds["battery"]
                 changed = True
                 logger.info(
                     "[Registry] device %s of %s: %s → %s",
                     did, entity_id, old_status, new_status,
                 )
 
+            # Refresh provides edge weights based on device quality
+            new_quality = self._channel_quality(node)
+            for edge in list(self._graph.edges_of(did, "provides")):
+                if abs(edge.weight - new_quality) > 0.01:
+                    edge.weight = new_quality
+                    changed = True
+
         if changed:
             self._resolver.resolve_and_apply(self._graph, entity_id)
+
+    # ------------------------------------------------------------------
+    # Proficiency & cognitive profile updates (used by learner / rules)
+    # ------------------------------------------------------------------
+
+    def get_proficiency(self, entity_id: str, capability_id: str) -> float:
+        """Return the ``has_capability`` edge weight for *entity_id* × *capability_id*.
+
+        Uses the same edge id convention as :meth:`register_entity` /
+        :meth:`update_proficiency`. If no edge exists, returns ``1.0`` (registration default).
+        """
+        canonical = resolve_alias(capability_id)
+        edge_id = f"hc_{entity_id}_{canonical}"
+        edge = self._graph.edges.get(edge_id)
+        if edge and edge.kind == "has_capability":
+            return float(edge.weight)
+        return 1.0
+
+    def load_persisted_proficiency(self, values: dict[tuple[str, str], float]) -> None:
+        """Seed has_capability edge weights from ProficiencyStore on startup.
+
+        Stored values are kept in ``_persisted_proficiency`` so that future
+        ``register_entity`` calls automatically use DB values instead of
+        payload defaults.  Any edges that already exist are updated immediately.
+        """
+        # Remember all persisted values for future register_entity calls
+        for (entity_id, capability_id), prof in values.items():
+            from app.capability.ontology import resolve_alias
+            canonical = resolve_alias(capability_id)
+            self._persisted_proficiency[(entity_id, canonical)] = max(0.0, min(1.0, prof))
+
+        # Apply to edges that already exist
+        applied = 0
+        for (entity_id, canonical), prof in self._persisted_proficiency.items():
+            edge_id = f"hc_{entity_id}_{canonical}"
+            edge = self._graph.edges.get(edge_id)
+            if edge and edge.kind == "has_capability":
+                edge.weight = prof
+                applied += 1
+        logger.info(
+            "[Registry] load_persisted_proficiency: %d persisted, %d applied to existing edges",
+            len(self._persisted_proficiency), applied,
+        )
+
+    def update_proficiency(
+        self, entity_id: str, capability_id: str, new_prof: float,
+    ) -> None:
+        """Modify the ``has_capability`` edge weight for a specific entity-capability pair.
+
+        Called by ``BoundaryLearner`` after learning or by runtime rules.
+        Maintains an audit trail in ``edge.attrs["proficiency_history"]``.
+        Also updates ``_persisted_proficiency`` so that subsequent
+        ``register_entity`` calls will use the learned value.
+        """
+        canonical = resolve_alias(capability_id)
+        clamped = max(0.0, min(1.0, new_prof))
+        self._persisted_proficiency[(entity_id, canonical)] = clamped
+
+        edge_id = f"hc_{entity_id}_{canonical}"
+        edge = self._graph.edges.get(edge_id)
+        if edge:
+            old = edge.weight
+            edge.weight = clamped
+            edge.attrs.setdefault("proficiency_history", []).append({
+                "value": old, "updated_at": _time.time(),
+            })
+            logger.info(
+                "[Registry] proficiency updated: %s/%s  %.3f → %.3f",
+                entity_id, canonical, old, edge.weight,
+            )
+        else:
+            logger.warning(
+                "[Registry] update_proficiency: edge %s not found", edge_id,
+            )
+
+    def update_cognitive_profile(
+        self, entity_id: str, updates: dict[str, float],
+    ) -> None:
+        """Update an operator's cognitive baseline values.
+
+        *updates* example: ``{"decision_accuracy": 0.88, "avg_response_sec": 6.5}``
+
+        Values are written both into the nested ``cognitive_profile`` dict
+        and flattened into top-level attrs (for direct access by ``compute_human_utility``).
+        """
+        node = self._graph.nodes.get(entity_id)
+        if node and node.kind == "entity":
+            cog = node.attrs.get("cognitive_profile", {})
+            cog.update(updates)
+            node.attrs["cognitive_profile"] = cog
+            for k, v in updates.items():
+                if v is not None:
+                    node.attrs[k] = v
+            logger.info("[Registry] cognitive profile updated: %s  %s", entity_id, updates)
+        else:
+            logger.warning("[Registry] update_cognitive_profile: entity %s not found", entity_id)
+
+    # ------------------------------------------------------------------
+    # Channel quality (Sprint 4: device degradation)
+    # ------------------------------------------------------------------
+
+    @staticmethod
+    def _channel_quality(device_node: HNode) -> float:
+        """Compute channel quality coefficient from device physical state.
+
+        Returns a value in [0, 1] that modulates the ``provides`` edge weight.
+        """
+        status = device_node.attrs.get("status", "online")
+        if status in ("offline", "dead", "DEAD"):
+            return 0.0
+        battery = device_node.attrs.get("constraints", {}).get("battery", 1.0)
+        if isinstance(battery, str):
+            try:
+                battery = float(battery)
+            except ValueError:
+                battery = 1.0
+        if battery < 0.15:
+            return 0.3
+        if battery < 0.30:
+            return 0.7
+        return 1.0
 
     # ------------------------------------------------------------------
     # Unregistration

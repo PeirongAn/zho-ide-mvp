@@ -86,7 +86,7 @@ if (-not $CssOnly) {
     $t = Get-Date
     Set-Location $ROOT
     # 逐包编译以避免 tsc -b 增量缓存问题
-    $packagesToCompile = @("zho-core", "zho-ai", "zho-node-panel", "zho-task-panel", "zho-performance-panel", "zho-ue-panel", "zho-log-panel")
+    $packagesToCompile = @("zho-core", "zho-ai", "zho-node-panel", "zho-task-panel", "zho-performance-panel", "zho-hypergraph-panel", "zho-ue-panel", "zho-log-panel")
     foreach ($pkg in $packagesToCompile) {
         $pkgDir = "$ROOT\packages\$pkg"
         if (Test-Path "$pkgDir\tsconfig.json") {

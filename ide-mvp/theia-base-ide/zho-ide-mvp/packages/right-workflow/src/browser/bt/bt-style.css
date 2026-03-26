@@ -166,3 +166,15 @@
     border-color: #c62828;
     color: #fff;
 }
+
+/* ── Entity worker node highlight (linkage) ──────────────────────── */
+.bt-node-entity-highlighted .react-flow__node {
+    box-shadow: 0 0 12px rgba(137, 180, 250, 0.6), 0 0 4px rgba(137, 180, 250, 0.3);
+    border: 2px solid #89b4fa !important;
+}
+.react-flow__node.bt-node-entity-highlighted {
+    box-shadow: 0 0 12px rgba(137, 180, 250, 0.6), 0 0 4px rgba(137, 180, 250, 0.3);
+    outline: 2px solid #89b4fa;
+    outline-offset: 2px;
+    border-radius: 6px;
+}

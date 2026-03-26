@@ -35,6 +35,10 @@ ExecutionEngine.load(bt_json, bb_init, fsm_defs)
 
 ---
 
+## 找炸弹演示（第一阶段）
+
+参见 [configs/DEMO-BOMB-SEARCH.md](configs/DEMO-BOMB-SEARCH.md) 与 `configs/demo-bomb-search-entities*.yaml`：2 狗 + 1 操作员、allocator 对照画像、Zenoh/HTTP 结果中的 `task_plan` / `allocation_trace`。
+
 ## Project Structure
 
 ```

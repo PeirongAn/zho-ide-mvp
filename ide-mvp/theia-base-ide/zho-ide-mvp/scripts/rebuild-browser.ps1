@@ -25,6 +25,7 @@ $ALL_PACKAGES = @(
     "zho-node-panel",
     "zho-task-panel",
     "zho-performance-panel",
+    "zho-hypergraph-panel",
     "zho-ue-panel",
     "zho-log-panel",
     "zho-zenoh-debugger",

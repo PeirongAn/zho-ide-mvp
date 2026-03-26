@@ -7,6 +7,8 @@ import logging
 from pathlib import Path
 from typing import Any
 
+import yaml
+
 logger = logging.getLogger(__name__)
 
 
@@ -59,6 +61,8 @@ class ArtifactLoader:
     def _read(self, rel_path: str) -> Any:
         p = self.root / rel_path
         with open(p, encoding="utf-8") as f:
+            if p.suffix in (".yaml", ".yml"):
+                return yaml.safe_load(f) or {}
             return json.load(f)
 
     def _validate(self) -> list[str]:

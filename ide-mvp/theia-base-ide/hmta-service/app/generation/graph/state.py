@@ -13,12 +13,17 @@ class GenerationState(TypedDict, total=False):
     task_context: dict
 
     # ── Intermediate artifacts ────────────────────────────────────────────────
+    mission_goal: dict | None          # Goal Extractor output
     task_plan: dict | None             # Task Planner output
     capability_graph: dict | None      # Allocator: serialised hypergraph snapshot
     allocation_trace: list[dict]       # Allocator: per-subtask scoring & rationale
     behavior_tree: dict | None         # BT Builder output
     validation_report: dict | None     # Constraint Validator output
     violations: list[dict] | None      # Violation list (None = no violations yet)
+
+    # ── Phase control (§11: per-phase BT generation) ────────────────────────
+    current_phase_id: str | None       # Which phase to build BT for (None = all)
+    total_phases: int                  # Total number of phases in task_plan
 
     # ── Iteration control ─────────────────────────────────────────────────────
     iteration_count: int

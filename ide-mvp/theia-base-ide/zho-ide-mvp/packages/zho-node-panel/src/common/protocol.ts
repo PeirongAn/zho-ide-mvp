@@ -280,3 +280,84 @@ export const MinimapCommands = {
         label: 'Toggle Auxiliary Map'
     }
 };
+
+// ===== 语义场景图 (SSSG) 数据结构 =====
+
+export interface SceneMapFloor {
+    id: number;
+    name: string;
+    z_range: { min: number; max: number };
+    is_default?: boolean;
+}
+
+export interface SceneMapZone {
+    id: string;
+    display_name: string;
+    type: string;
+    floor: number;
+    floor_name?: string;
+    shape?: 'polygon' | 'circle';
+    boundary_2d?: Array<{ x: number; y: number }>;
+    z_range?: { min: number; max: number };
+    center?: { x: number; y: number };
+    radius?: number;
+    connects_floors?: number[];
+    semantics?: Record<string, string>;
+    tags?: string[];
+    navigable?: boolean;
+    description?: string;
+}
+
+export interface SceneMapLandmark {
+    id: string;
+    display_name: string;
+    type: string;
+    position: { x: number; y: number; z: number };
+    floor?: number;
+    zone_id?: string;
+    facing_deg?: number;
+    extent?: { x: number; y: number; z: number };
+}
+
+export interface SceneMapPOI {
+    id: string;
+    display_name: string;
+    type: string;
+    sub_type?: string;
+    position: { x: number; y: number; z: number };
+    zone_id?: string;
+    confidence?: number;
+    confirmed?: boolean;
+    source?: string;
+    source_entity?: string;
+    ttl_sec?: number;
+}
+
+export interface SceneMapData {
+    version: string;
+    scene_id?: string;
+    scene_name?: string;
+    timestamp?: number;
+    world_frame: {
+        origin_ue?: { x: number; y: number; z: number };
+        north_axis?: string;
+        north_yaw_offset?: number;
+        up_axis?: string;
+        unit?: string;
+        human_unit?: string;
+        scale_factor?: number;
+        bounds: { min: { x: number; y: number }; max: { x: number; y: number } };
+    };
+    floors?: SceneMapFloor[];
+    zones: SceneMapZone[];
+    landmarks: SceneMapLandmark[];
+    topology?: Array<{
+        from_zone: string;
+        to_zone: string;
+        type: string;
+        vertical_type?: string;
+        via_landmark?: string;
+        distance_m?: number;
+    }>;
+    pois: SceneMapPOI[];
+}

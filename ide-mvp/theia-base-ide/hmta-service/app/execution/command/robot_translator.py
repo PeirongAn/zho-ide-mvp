@@ -27,20 +27,21 @@ _DEFAULT_MAPPINGS: dict[str, dict[str, Any]] = {
     "navigate":           {"command_type": "NAVIGATE", "handler": "_translate_navigate"},
     "move":               {"command_type": "NAVIGATE", "handler": "_translate_navigate"},
     "move_to":            {"command_type": "NAVIGATE", "handler": "_translate_navigate"},
-    "patrol":             {"command_type": "NAVIGATE", "handler": "_translate_navigate"},
-    "follow_by_path":     {"command_type": "FOLLOW_BY_PATH", "handler": "_translate_follow_by_path"},
-    "follow_path":        {"command_type": "FOLLOW_BY_PATH", "handler": "_translate_follow_by_path"},
+    "patrol":             {"command_type": "PATROL", "handler": "_translate_patrol"},
+    "follow_by_path":     {"command_type": "FOLLOW_PATH", "handler": "_translate_follow_by_path"},
+    "follow_path":        {"command_type": "FOLLOW_PATH", "handler": "_translate_follow_by_path"},
     "transport":          {"command_type": "NAVIGATE", "handler": "_translate_navigate"},
     "perception.scan_zone": {"command_type": "SCAN", "handler": "_translate_scan"},
     "scan":               {"command_type": "SCAN", "handler": "_translate_scan"},
-    "detect":             {"command_type": "SCAN", "handler": "_translate_scan"},
+    "detect":             {"command_type": "DETECT", "handler": "_translate_detect"},
     "manipulation.disarm": {"command_type": "DISARM", "handler": "_translate_disarm"},
     "disarm":             {"command_type": "DISARM", "handler": "_translate_disarm"},
     "manipulation.mark_target": {"command_type": "MARK_TARGET", "handler": "_translate_mark"},
     "mark":               {"command_type": "MARK_TARGET", "handler": "_translate_mark"},
-    "system.halt":        {"command_type": "HALT", "handler": "_translate_halt"},
-    "halt":               {"command_type": "HALT", "handler": "_translate_halt"},
-    "stop":               {"command_type": "HALT", "handler": "_translate_halt"},
+    "system.halt":        {"command_type": "WAIT", "handler": "_translate_halt"},
+    "halt":               {"command_type": "WAIT", "handler": "_translate_halt"},
+    "stop":               {"command_type": "WAIT", "handler": "_translate_halt"},
+    "wait":               {"command_type": "WAIT", "handler": "_translate_halt"},
 }
 
 
@@ -213,12 +214,42 @@ class RobotTranslator:
             abort_conditions=[],
         )
 
+    def _translate_patrol(self, cmd: AbstractCommand, ext: dict) -> RobotCommand:
+        return RobotCommand(
+            command_id=cmd.command_id,
+            entity_id=cmd.entity_id,
+            command_type="PATROL",
+            execution_params={
+                "waypoints": cmd.params.get("waypoints", []),
+                "zone_id": cmd.params.get("zone_id", "default"),
+                "pattern": cmd.params.get("pattern", "perimeter"),
+                "speed": cmd.params.get("speed") or ext.get("locomotion", {}).get("max_speed", 200.0),
+            },
+            success_criteria=SuccessCriteria(timeout_sec=cmd.timeout_sec or 300.0),
+            abort_conditions=self._build_abort_conditions(ext),
+            fallback_behavior="standby",
+        )
+
+    def _translate_detect(self, cmd: AbstractCommand, ext: dict) -> RobotCommand:
+        return RobotCommand(
+            command_id=cmd.command_id,
+            entity_id=cmd.entity_id,
+            command_type="DETECT",
+            execution_params={
+                "duration_sec": cmd.params.get("duration_sec", 5),
+                "target_classes": cmd.params.get("target_classes", ""),
+                "min_confidence": cmd.params.get("min_confidence", 0.05),
+            },
+            success_criteria=SuccessCriteria(timeout_sec=cmd.timeout_sec or 60.0),
+            abort_conditions=self._build_abort_conditions(ext),
+        )
+
     def _translate_halt(self, cmd: AbstractCommand, ext: dict) -> RobotCommand:
         return RobotCommand(
             command_id=cmd.command_id,
             entity_id=cmd.entity_id,
-            command_type="HALT",
-            execution_params={"reason": cmd.params.get("reason", "bt_command")},
+            command_type="WAIT",
+            execution_params={},
             success_criteria=SuccessCriteria(timeout_sec=5.0),
             abort_conditions=[],
         )
@@ -229,7 +260,7 @@ class RobotTranslator:
         return RobotCommand(
             command_id=cmd.command_id,
             entity_id=cmd.entity_id,
-            command_type="FOLLOW_BY_PATH",
+            command_type="FOLLOW_PATH",
             execution_params={
                 "waypoints": waypoints,
                 "speed": cmd.params.get("speed") or locomotion.get("max_speed", 200.0),

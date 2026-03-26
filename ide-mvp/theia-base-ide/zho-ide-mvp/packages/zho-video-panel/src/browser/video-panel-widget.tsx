@@ -35,6 +35,8 @@ interface WidgetState {
     expandedActor: string | null;
     statusText: string;
     showTopicBar: boolean;
+    /** 是否在画面上叠加检测框与识别标签 */
+    showDetectionLabels: boolean;
 }
 
 @injectable()
@@ -62,6 +64,7 @@ export class VideoPanelWidget extends ReactWidget {
         expandedActor: null,
         statusText: '等待连接...',
         showTopicBar: false,
+        showDetectionLabels: true,
     };
 
     protected disposables: Disposable[] = [];
@@ -175,6 +178,11 @@ export class VideoPanelWidget extends ReactWidget {
         this.update();
     };
 
+    private handleToggleDetectionLabels = () => {
+        this.state.showDetectionLabels = !this.state.showDetectionLabels;
+        this.update();
+    };
+
     private handleTopicChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         this.state.topicInput = e.target.value;
         this.update();
@@ -205,7 +213,7 @@ export class VideoPanelWidget extends ReactWidget {
     };
 
     protected render(): React.ReactNode {
-        const { feeds, zenohConnected, expandedActor, statusText, showTopicBar, topicInput, topicPattern } = this.state;
+        const { feeds, zenohConnected, expandedActor, statusText, showTopicBar, showDetectionLabels, topicInput, topicPattern } = this.state;
         const feedList = Array.from(feeds.values());
 
         const isExpanded = expandedActor !== null;
@@ -236,6 +244,13 @@ export class VideoPanelWidget extends ReactWidget {
                     )}
 
                     <div className='vp-toolbar-actions'>
+                        <button
+                            className={`vp-toolbar-btn ${showDetectionLabels ? 'active' : ''}`}
+                            onClick={this.handleToggleDetectionLabels}
+                            title={showDetectionLabels ? '隐藏识别标签与检测框' : '显示识别标签与检测框'}
+                        >
+                            <span className={`codicon ${showDetectionLabels ? 'codicon-tag' : 'codicon-eye-closed'}`} />
+                        </button>
                         <button
                             className={`vp-toolbar-btn ${showTopicBar ? 'active' : ''}`}
                             onClick={this.handleToggleTopicBar}
@@ -290,6 +305,7 @@ export class VideoPanelWidget extends ReactWidget {
                                 key={feed.actorId}
                                 feed={feed}
                                 isExpanded={expandedActor === feed.actorId}
+                                showDetectionLabels={showDetectionLabels}
                                 onTogglePause={() => this.handleTogglePause(feed.actorId)}
                                 onExpand={() => this.handleExpand(feed.actorId)}
                             />

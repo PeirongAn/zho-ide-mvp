@@ -39,11 +39,16 @@ def main() -> None:
     from app.runtime.health_monitor import HealthMonitor
     from app.runtime.ide_callback import IDECallback
     from app.runtime.rule_reallocator import RuleReallocator
+    from app.zenoh_bridge import ZenohBridge
 
     # 1. Load artifacts
     loader = ArtifactLoader(scenario_dir)
     loader.load()
     logger.info("Artifacts loaded for scenario: %s", loader.manifest.get("scenario_name"))
+
+    # 1b. Open Zenoh session for runtime communication
+    zenoh_bridge = ZenohBridge(router_url=args.zenoh)
+    zenoh_bridge.open()
 
     # 2. Initialise runtime components
     reallocator = RuleReallocator(
@@ -52,6 +57,7 @@ def main() -> None:
     )
 
     ide_callback = IDECallback(
+        zenoh_bridge=zenoh_bridge,
         ide_url=loader.runtime_config.get("ide_callback_url", ""),
     )
 
@@ -84,6 +90,7 @@ def main() -> None:
         sleep_time = max(tick_interval - elapsed, 0)
         time.sleep(sleep_time)
 
+    zenoh_bridge.close()
     logger.info("Runtime stopped")
 
 

@@ -90,8 +90,52 @@ export class NodePanelWidget extends ReactWidget implements ExtractableWidget {
         });
 
         // ── 超图快照订阅 ────
-        (this.nodePanelService as any).onCapabilityGraphSnapshot?.((data: any) => {
+        this.nodePanelService.onCapabilityGraphSnapshot((data: any) => {
             this.capabilityGraphData = data;
+            this.update();
+        });
+
+        this.nodePanelService.onBTCompleted((data: any) => {
+            if (!data) return;
+            const status = data.status;
+            if (status === 'failed') {
+                const detail: string = data.detail || '未知原因';
+                const failedNode: string = data.failed_node || '';
+                const desc = `执行失败${failedNode ? ` [${failedNode}]` : ''}: ${detail}`;
+                const entry: SwimLaneEntry = {
+                    id: `bt-fail-${Date.now()}-${this.entrySeq++}`,
+                    entityId: 'system',
+                    category: 'machine',
+                    timestamp: Date.now(),
+                    description: desc,
+                    source: 'system',
+                    eventType: 'bt_failure',
+                };
+                this.entries = [...this.entries, entry];
+                this.nodePanelService.historyStore.recordSnapshot(this.nodes);
+                this.update();
+            }
+        });
+
+        this.nodePanelService.onAllocationTrace((trace: any) => {
+            if (!Array.isArray(trace) || trace.length === 0) return;
+            for (const row of trace) {
+                const sid = row.subtask_id || row.subtaskId || '?';
+                const robots = (row.assigned || []).join(', ') || '—';
+                const sup = row.human_supervisor || '—';
+                const collab = row.collaboration || row.collab || '';
+                const entry: SwimLaneEntry = {
+                    id: `alloc-${sid}-${Date.now()}-${this.entrySeq++}`,
+                    entityId: (row.assigned && row.assigned[0]) || 'system',
+                    category: (row.assigned && row.assigned[0]) ? 'machine' : 'human',
+                    timestamp: Date.now(),
+                    description: `人机分配 · ${sid} → 机[${robots}] 人监督[${sup}]${collab ? ` · ${collab}` : ''}`,
+                    source: 'system',
+                    eventType: 'allocation',
+                };
+                this.entries = [...this.entries, entry];
+            }
+            this.nodePanelService.historyStore.recordSnapshot(this.nodes);
             this.update();
         });
 
@@ -144,7 +188,7 @@ export class NodePanelWidget extends ReactWidget implements ExtractableWidget {
         return NodePanelWidget.STATE_LABELS[raw] || raw;
     }
 
-    private static readonly SWIMLANE_CATEGORIES = new Set<EntityCategory>(['human', 'machine']);
+    private static readonly SWIMLANE_CATEGORIES = new Set<EntityCategory>(['human', 'machine', 'object']);
 
     /** 上次记录位置的 pose 快照 (entityId → {x,y,z}) */
     protected previousPoses: Map<string, { x: number; y: number; z: number }> = new Map();
@@ -169,8 +213,8 @@ export class NodePanelWidget extends ReactWidget implements ExtractableWidget {
     protected detectStateChanges(nodes: NodeInfo[]): void {
         let hasChange = false;
         for (const node of nodes) {
-            if (!node.online) continue;
             const category: EntityCategory = node.category || 'object';
+            if (!node.online && category !== 'object') continue;
             if (!NodePanelWidget.SWIMLANE_CATEGORIES.has(category)) continue;
 
             const rawState = node.entityState || 'IDLE';
@@ -238,12 +282,13 @@ export class NodePanelWidget extends ReactWidget implements ExtractableWidget {
     protected handleEntityEvent = (event: any): void => {
         if (!event?.entityId || !event?.eventType) return;
 
+        const et = String(event.eventType);
         const node = this.nodes.find(n => n.nodeId === event.entityId);
-        const category: EntityCategory = node?.category || 'machine';
+        let category: EntityCategory = node?.category || 'machine';
         const displayName = node?.displayName || event.entityId;
 
         let description: string;
-        switch (event.eventType) {
+        switch (et) {
             case 'waypoint_reached': {
                 const idx = event.waypointIndex ?? event.data?.index ?? '?';
                 const total = event.waypointTotal ?? event.data?.total ?? '?';
@@ -259,18 +304,37 @@ export class NodePanelWidget extends ReactWidget implements ExtractableWidget {
             case 'action_complete':
                 description = `${displayName} 动作完成`;
                 break;
+            case 'bomb_detected':
+            case 'explosive_found':
+                category = 'object';
+                description = `物 · 检测到爆炸物威胁（报告者 ${displayName}）`;
+                break;
+            case 'threat_detected':
+            case 'suspicious_object':
+            case 'scan_positive':
+                category = 'object';
+                description = `物 · 可疑目标/扫描命中（${displayName}）`;
+                break;
+            case 'threat_confirmed':
+                category = 'object';
+                description = `物 · 威胁已确认（${displayName}）`;
+                break;
             default:
-                description = `${displayName}: ${event.eventType}`;
+                description = `${displayName}: ${et}`;
         }
+
+        const laneEntityId = (category === 'object' && (event.threatEntityId || event.objectId))
+            ? (event.threatEntityId || event.objectId)
+            : event.entityId;
 
         const entry: SwimLaneEntry = {
             id: `event-${event.entityId}-${Date.now()}-${this.entrySeq++}`,
-            entityId: event.entityId,
+            entityId: laneEntityId,
             category,
             timestamp: event.timestamp || Date.now(),
             description,
             source: 'event',
-            eventType: event.eventType,
+            eventType: et,
         };
         this.entries = [...this.entries, entry];
         this.nodePanelService.historyStore.recordSnapshot(this.nodes);
@@ -503,6 +567,7 @@ export class NodePanelWidget extends ReactWidget implements ExtractableWidget {
 
     protected entityMatchesCapFilter(node: NodeInfo): boolean {
         if (!this.capabilityFilter) return true;
+        if (node.category === 'object') return true;
         if (node.structuredCapabilities) {
             return node.structuredCapabilities.some(
                 c => (c.id || c.name) === this.capabilityFilter
@@ -531,7 +596,7 @@ export class NodePanelWidget extends ReactWidget implements ExtractableWidget {
             });
         } else {
             entities = this.nodes
-                .filter(n => n.online)
+                .filter(n => n.online || n.category === 'object')
                 .filter(n => this.entityMatchesCapFilter(n))
                 .map(node => {
                     const meta = nodeToEntityMeta(node);

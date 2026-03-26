@@ -15,7 +15,7 @@ Key improvements over the naive per-task greedy allocator:
 from __future__ import annotations
 
 import logging
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from app.capability.effective_resolver import EffectiveCapabilityResolver
 from app.generation.graph.progress import publish_step
@@ -34,8 +34,20 @@ from app.capability.utility import (
     compute_human_utility,
     compute_robot_utility,
 )
+from app.capability.allocation_metrics import compute_allocation_quality
+
+if TYPE_CHECKING:
+    from app.experiment.controller import ExperimentController
 
 logger = logging.getLogger(__name__)
+
+_experiment_controller: ExperimentController | None = None
+
+
+def set_experiment_controller(ctrl: ExperimentController | None) -> None:
+    """Inject experiment controller for allocation overrides."""
+    global _experiment_controller
+    _experiment_controller = ctrl
 
 _resolver = EffectiveCapabilityResolver()
 
@@ -197,10 +209,16 @@ def _filter_robot_candidates(
     graph: HyperGraph,
 ) -> list[str]:
     """Return robot entity IDs that satisfy all capability constraints."""
+    raw_caps = subtask.get("required_capabilities", [])
     required = {
         resolve_alias(r if isinstance(r, str) else r.get("name", ""))
-        for r in subtask.get("required_capabilities", [])
+        for r in raw_caps
     }
+    stid = subtask.get("task_id") or subtask.get("id", "?")
+    logger.debug(
+        "robot_candidates(%s): raw_caps=%s → resolved=%s",
+        stid, [r if isinstance(r, str) else r.get("name", "") for r in raw_caps], required,
+    )
     candidates: list[str] = []
     for ent in entities:
         eid = ent.get("entity_id", "")
@@ -220,6 +238,25 @@ def _filter_robot_candidates(
             if nid != eid
         }
         if required <= entity_caps:
+            candidates.append(eid)
+        else:
+            logger.debug(
+                "robot_candidates(%s): %s REJECTED — has %s, needs %s, missing %s",
+                stid, eid, entity_caps, required, required - entity_caps,
+            )
+    if not candidates:
+        logger.warning(
+            "robot_candidates(%s): NO candidates — falling back to all online robots. required=%s",
+            stid, required,
+        )
+        for ent in entities:
+            eid = ent.get("entity_id", "")
+            if not eid or eid not in graph.nodes:
+                continue
+            if ent.get("type") == "human" or ent.get("entity_type") == "human":
+                continue
+            if ent.get("status") in ("offline", "dead", "DEAD"):
+                continue
             candidates.append(eid)
     return candidates
 
@@ -302,6 +339,16 @@ def _score_human(
     return compute_human_utility(e_node, task_node, graph, context)
 
 
+def _x_to_collaboration_mode(x: float) -> tuple[str, str]:
+    """Map continuous involvement degree x to (collaboration, bt_pattern)."""
+    if x < 0.1:
+        return "task_based", "autonomous"
+    elif x < 0.5:
+        return "partner", "human_plan_execute"
+    else:
+        return "proxy", "human_plan_execute"
+
+
 # ------------------------------------------------------------------
 # LangGraph node function
 # ------------------------------------------------------------------
@@ -338,9 +385,15 @@ def allocator_node(state: dict) -> dict:
     )
 
     allocation_trace: list[dict] = []
+    robot_task_count: dict[str, int] = {}
 
     for subtask in subtasks_sorted:
         stid = subtask.get("task_id") or subtask.get("id", "")
+
+        # --- Step 0: experiment override ----------------------------------
+        experiment_override: dict[str, Any] | None = None
+        if _experiment_controller:
+            experiment_override = _experiment_controller.get_override_for_subtask(subtask)
 
         # --- Step 1: find robot candidates --------------------------------
         robot_candidates = _filter_robot_candidates(subtask, entities, graph)
@@ -351,10 +404,26 @@ def allocator_node(state: dict) -> dict:
             allocation_trace.append({"subtask_id": stid, "assigned": [], "reason": "no_candidates"})
             continue
 
-        # --- Step 2: score robots, pick best ------------------------------
+        # --- Step 2: score robots, pick best (with load balancing) --------
         robot_scores = [s for eid in robot_candidates if (s := _score_robot(eid, subtask, graph, context))]
+        # Apply load-balancing penalty: each already-assigned task reduces score by 0.05
+        for score in robot_scores:
+            load_penalty = robot_task_count.get(score.entity_id, 0) * 0.05
+            score.total = round(score.total - load_penalty, 4)
+            if load_penalty > 0:
+                score.breakdown["load_penalty"] = -round(load_penalty, 4)
         robot_scores.sort(key=lambda s: s.total, reverse=True)
         best_robot = robot_scores[0] if robot_scores else None
+
+        # --- Step 2.5: apply forced_robot from experiment override --------
+        if experiment_override and experiment_override.get("forced_robot"):
+            forced_rid = experiment_override["forced_robot"]
+            forced_score = next((s for s in robot_scores if s.entity_id == forced_rid), None)
+            if forced_score:
+                best_robot = forced_score
+            elif forced_rid in [n.id for n in graph.nodes.values() if n.kind == "entity"]:
+                best_robot = AllocationScore(entity_id=forced_rid, total=0.0, breakdown={})
+            logger.info("[%s] experiment forced robot=%s for %s", task_id, forced_rid, stid)
 
         # --- Step 3: determine required collaboration mode ----------------
         required_collab = _required_collab_mode(subtask, entities, graph)
@@ -369,11 +438,39 @@ def allocator_node(state: dict) -> dict:
             needs_human_input(cap, subtask_params) for cap in required_cap_names
         )
 
+        # --- Step 3.7: use learned optimal_x if available on has_capability edge
+        if best_robot and not experiment_override:
+            for cap_name in required_cap_names:
+                edge = graph.edges.get(f"hc_{best_robot.entity_id}_{cap_name}")
+                if edge and "optimal_x" in edge.attrs:
+                    learned_x = edge.attrs["optimal_x"]
+                    confidence = edge.attrs.get("optimal_x_confidence", 0.0)
+                    if confidence > 0.5:
+                        learned_collab, learned_bt = _x_to_collaboration_mode(learned_x)
+                        required_collab = learned_collab
+                        logger.info(
+                            "[%s] allocator: %s using learned optimal_x=%.3f → %s (confidence=%.2f)",
+                            task_id, stid, learned_x, learned_collab, confidence,
+                        )
+                        break
+
         # --- Step 4: find human supervisor (if mode requires one) ---------
         human_supervisor: str | None = None
         actual_collab = required_collab
         bt_pattern = default_bt_pattern(required_collab)
         acost = attention_cost(required_collab)
+
+        # --- Step 4.0: apply experiment override for collaboration/pattern
+        if experiment_override:
+            if "collaboration" in experiment_override:
+                actual_collab = experiment_override["collaboration"]
+                bt_pattern = experiment_override.get("bt_pattern", default_bt_pattern(actual_collab))
+                acost = attention_cost(actual_collab)
+                _needs_human = actual_collab != "task_based"
+                logger.info(
+                    "[%s] experiment forced collaboration=%s bt_pattern=%s for %s",
+                    task_id, actual_collab, bt_pattern, stid,
+                )
 
         if _needs_human and bt_pattern == "autonomous":
             bt_pattern = "human_plan_execute"
@@ -385,36 +482,53 @@ def allocator_node(state: dict) -> dict:
                 task_id, stid, bt_pattern,
             )
 
-        if required_collab != "task_based" or _needs_human:
-            human_candidates = _filter_human_supervisors(
-                entities, graph, required_collab, attention_spent, attention_budget,
-            )
-            # Score humans and pick best
-            human_scores = [
-                s for eid in human_candidates
-                if (s := _score_human(eid, subtask, graph, context))
+        # Always try to assign a human supervisor for failure fallback (HMTA pattern).
+        # For task_based/supervised_fallback, the attention cost of fallback-only
+        # supervision is negligible, so we use the mode's base cost (0 for task_based).
+        human_candidates = _filter_human_supervisors(
+            entities, graph, required_collab, attention_spent, attention_budget,
+        )
+        if not human_candidates and required_collab == "task_based":
+            # Relax channel constraints for fallback-only supervision
+            human_candidates = [
+                ent.get("entity_id", "")
+                for ent in entities
+                if (ent.get("type") == "human" or ent.get("entity_type") == "human")
+                and ent.get("status") not in ("offline", "dead", "DEAD")
+                and ent.get("entity_id")
             ]
-            human_scores.sort(key=lambda s: s.total, reverse=True)
 
-            if human_scores:
-                best_human = human_scores[0]
-                human_supervisor = best_human.entity_id
-                attention_spent[human_supervisor] = (
-                    attention_spent.get(human_supervisor, 0.0) + acost
-                )
-            else:
-                # No eligible human — degrade to task_based if robot supports it
-                logger.warning(
-                    "[%s] allocator: no eligible human supervisor for %s (%s) — degrading to task_based",
-                    task_id, stid, required_collab,
-                )
-                actual_collab = "task_based"
-                bt_pattern = "autonomous"
-                acost = 0.0
+        human_scores = [
+            s for eid in human_candidates
+            if (s := _score_human(eid, subtask, graph, context))
+        ]
+        human_scores.sort(key=lambda s: s.total, reverse=True)
+
+        if human_scores:
+            best_human = human_scores[0]
+            human_supervisor = best_human.entity_id
+            attention_spent[human_supervisor] = (
+                attention_spent.get(human_supervisor, 0.0) + acost
+            )
+        elif required_collab != "task_based":
+            logger.warning(
+                "[%s] allocator: no eligible human supervisor for %s (%s) — degrading to task_based",
+                task_id, stid, required_collab,
+            )
+            actual_collab = "task_based"
+            bt_pattern = "supervised_fallback"
+            acost = 0.0
+
+        # --- Step 4.5: apply forced_human from experiment override --------
+        if experiment_override and experiment_override.get("forced_human"):
+            human_supervisor = experiment_override["forced_human"]
+            logger.info("[%s] experiment forced human=%s for %s", task_id, human_supervisor, stid)
 
         # --- Step 5: write allocation results back into subtask -----------
         assigned = [best_robot.entity_id] if best_robot else []
         subtask["assigned_entity_ids"] = assigned
+        if best_robot:
+            robot_task_count[best_robot.entity_id] = robot_task_count.get(best_robot.entity_id, 0) + 1
         if best_robot:
             subtask["allocation_score"] = round(best_robot.total, 4)
             subtask["allocation_breakdown"] = {
@@ -447,6 +561,9 @@ def allocator_node(state: dict) -> dict:
                 for s in robot_scores[:3]
             ],
         }
+        if experiment_override:
+            trace_entry["experiment_trial_id"] = experiment_override.get("trial_id")
+            trace_entry["experiment_override"] = experiment_override
         allocation_trace.append(trace_entry)
 
         logger.info(
@@ -461,10 +578,21 @@ def allocator_node(state: dict) -> dict:
     publish_step("allocator", "completed",
                  message=f"已分配 {assigned_count}/{len(subtasks)} 个子任务, 注意力预算: {attention_summary}")
 
+    # Compute allocation quality metrics
+    quality = compute_allocation_quality(
+        allocation_trace,
+        attention_summary=attention_summary,
+        attention_budget=attention_budget,
+    )
+
+    # Derive task dependency edges from ontology preconditions/effects
+    derive_task_dependencies(graph, task_plan)
+
     return {
         "task_plan": task_plan,
         "capability_graph": graph.to_dict(),
         "attention_summary": attention_summary,
+        "allocation_quality": quality.to_dict(),
         "allocation_trace": [
             *state.get("allocation_trace", []),
             *allocation_trace,
@@ -481,3 +609,165 @@ def allocator_node(state: dict) -> dict:
             },
         ],
     }
+
+
+# ------------------------------------------------------------------
+# Hypergraph-based task dependency derivation
+# ------------------------------------------------------------------
+
+def derive_task_dependencies(graph: HyperGraph, task_plan: dict[str, Any]) -> None:
+    """Populate precondition/effect/depends_on HEdges on *graph* in-place.
+
+    Algorithm:
+    1. For every capability node in the graph, add precondition and effect edges
+       sourced from the ontology.
+    2. For tasks assigned to the same entity (ordered by subtask list position),
+       find the earliest preceding task whose capability.effects satisfy a
+       precondition of the current task's capability — and create a depends_on edge.
+    3. Also honour explicit ``depends_on`` attrs already present in the task_plan.
+
+    Idempotent: calling multiple times only adds edges that don't already exist.
+    """
+    from app.capability.ontology import get_preconditions, get_effects, resolve_alias
+
+    subtasks: list[dict[str, Any]] = task_plan.get("subtasks", task_plan.get("phases", []))
+
+    # Step 1 — populate precondition/effect edges for all known capabilities
+    for nid, node in list(graph.nodes.items()):
+        if node.kind != "capability":
+            continue
+        for token in get_preconditions(nid):
+            eid = f"pre_{nid}_{token}"
+            if eid not in graph.edges:
+                graph.add_edge(HEdge(
+                    id=eid, kind="precondition",
+                    nodes=frozenset([nid, token]),
+                    attrs={"token": token},
+                ))
+        for token in get_effects(nid):
+            eid = f"eff_{nid}_{token}"
+            if eid not in graph.edges:
+                graph.add_edge(HEdge(
+                    id=eid, kind="effect",
+                    nodes=frozenset([nid, token]),
+                    attrs={"token": token},
+                ))
+
+    # Step 2 — auto-derive depends_on edges
+    # Group tasks by assigned entity (preserving declaration order)
+    from collections import defaultdict
+    entity_task_order: dict[str, list[dict]] = defaultdict(list)
+    for st in subtasks:
+        tid = st.get("task_id") or st.get("id", "")
+        if not tid:
+            continue
+        assigned = st.get("assigned_entity_ids") or st.get("interaction", {}).get("assigned", [])
+        if not assigned and st.get("assigned"):
+            assigned = [st["assigned"]] if isinstance(st["assigned"], str) else st["assigned"]
+        for entity_id in (assigned or []):
+            entity_task_order[entity_id].append(st)
+
+    for entity_id, ordered_tasks in entity_task_order.items():
+        # Track which effect tokens are provided by which task_id (in order)
+        available_effects: dict[str, str] = {}  # effect_token → provider_task_id
+
+        for st in ordered_tasks:
+            tid = st.get("task_id") or st.get("id", "")
+            cap_raw = st.get("intent") or st.get("capability") or ""
+            cap = resolve_alias(str(cap_raw)) if cap_raw else ""
+
+            # Check preconditions of this capability
+            preconds = get_preconditions(cap) if cap else []
+            for token in preconds:
+                if token in available_effects:
+                    provider_tid = available_effects[token]
+                    edge_id = f"dep_{tid}_{provider_tid}"
+                    if edge_id not in graph.edges:
+                        graph.add_edge(HEdge(
+                            id=edge_id,
+                            kind="depends_on",
+                            nodes=frozenset([tid, provider_tid]),
+                            attrs={
+                                "dependent": tid,
+                                "provider": provider_tid,
+                                "condition": token,
+                                "auto_derived": True,
+                            },
+                        ))
+                        logger.debug(
+                            "[deps] %s depends_on %s (condition: %s, entity: %s)",
+                            tid, provider_tid, token, entity_id,
+                        )
+
+            # Register effects produced by this task
+            for token in get_effects(cap) if cap else []:
+                available_effects[token] = tid
+
+    # Step 3 — honour explicit depends_on declared in task_plan subtasks
+    for st in subtasks:
+        tid = st.get("task_id") or st.get("id", "")
+        explicit_dep = st.get("depends_on")
+        if explicit_dep and tid:
+            edge_id = f"dep_{tid}_{explicit_dep}_explicit"
+            if edge_id not in graph.edges:
+                graph.add_edge(HEdge(
+                    id=edge_id,
+                    kind="depends_on",
+                    nodes=frozenset([tid, explicit_dep]),
+                    attrs={
+                        "dependent": tid,
+                        "provider": explicit_dep,
+                        "condition": "explicit",
+                        "auto_derived": False,
+                    },
+                ))
+
+    dep_count = sum(1 for e in graph.edges.values() if e.kind == "depends_on")
+    logger.info("[deps] derive_task_dependencies: %d depends_on edges created", dep_count)
+
+
+# ------------------------------------------------------------------
+# Single-subtask reallocation (Sprint 2: dynamic reallocation)
+# ------------------------------------------------------------------
+
+def reallocate_subtask(
+    subtask: dict,
+    entities: list[dict],
+    graph: HyperGraph,
+    context: dict,
+    exclude_entities: list[str] | None = None,
+) -> dict[str, Any] | None:
+    """Re-score and reassign a single subtask, optionally excluding specific entities.
+
+    Returns the new allocation result dict or None if no candidate found.
+    """
+    stid = subtask.get("task_id") or subtask.get("id", "")
+    excluded = set(exclude_entities or [])
+
+    robot_candidates = [
+        eid for eid in _filter_robot_candidates(subtask, entities, graph)
+        if eid not in excluded
+    ]
+    if not robot_candidates:
+        logger.warning("[realloc] no robot candidates for %s after exclusion", stid)
+        return None
+
+    robot_scores = [s for eid in robot_candidates if (s := _score_robot(eid, subtask, graph, context))]
+    robot_scores.sort(key=lambda s: s.total, reverse=True)
+    best = robot_scores[0] if robot_scores else None
+    if not best:
+        return None
+
+    required_collab = _required_collab_mode(subtask, entities, graph)
+    bt_pattern = default_bt_pattern(required_collab)
+
+    result = {
+        "subtask_id": stid,
+        "assigned_entity_ids": [best.entity_id],
+        "allocation_score": round(best.total, 4),
+        "collaboration": required_collab,
+        "bt_pattern": bt_pattern,
+        "reallocated": True,
+    }
+    logger.info("[realloc] %s → %s (score=%.3f)", stid, best.entity_id, best.total)
+    return result

@@ -1,0 +1,489 @@
+/* TaskQueuePanel — live task queue visualization styles */
+
+.task-queue-panel {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    font-family: var(--theia-ui-font-family, 'Segoe UI', system-ui, sans-serif);
+    font-size: 12px;
+    color: var(--theia-foreground, #cdd6f4);
+    background: transparent;
+    overflow: hidden;
+}
+
+/* ── Progress bar ──────────────────────────────────────────────── */
+.tqp-progress-bar-wrap {
+    padding: 8px 10px 6px;
+    background: var(--theia-sideBar-background, #1e1e2e);
+    border-bottom: 1px solid var(--theia-widget-shadow, #313244);
+    flex-shrink: 0;
+}
+
+.tqp-progress-summary {
+    display: flex;
+    gap: 12px;
+    margin-bottom: 6px;
+    font-size: 11px;
+    color: var(--theia-descriptionForeground, #a6adc8);
+}
+
+.tqp-progress-summary .tqp-stat-completed { color: #a6e3a1; }
+.tqp-progress-summary .tqp-stat-failed    { color: #f38ba8; }
+.tqp-progress-summary .tqp-stat-executing { color: #89b4fa; }
+.tqp-progress-summary .tqp-stat-pending   { color: #a6adc8; }
+
+.tqp-progress-bar {
+    height: 6px;
+    background: var(--theia-input-background, #313244);
+    border-radius: 3px;
+    overflow: hidden;
+    display: flex;
+}
+
+.tqp-progress-bar .tqp-bar-completed {
+    background: #a6e3a1;
+    transition: width 0.3s ease;
+}
+.tqp-progress-bar .tqp-bar-failed {
+    background: #f38ba8;
+    transition: width 0.3s ease;
+}
+.tqp-progress-bar .tqp-bar-executing {
+    background: #89b4fa;
+    transition: width 0.3s ease;
+}
+
+/* ── Scrollable task list ─────────────────────────────────────── */
+.tqp-list {
+    flex: 1;
+    overflow-y: auto;
+    padding: 4px 0;
+}
+
+/* ── Entity group (collapsible section) ──────────────────────── */
+.tqp-entity-group {
+    margin-bottom: 2px;
+}
+
+.tqp-entity-header {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 10px;
+    cursor: pointer;
+    background: var(--theia-sideBarSectionHeader-background, #181825);
+    border-bottom: 1px solid var(--theia-widget-shadow, #313244);
+    user-select: none;
+    font-weight: 600;
+    font-size: 11px;
+    letter-spacing: 0.03em;
+    color: var(--theia-foreground, #cdd6f4);
+}
+
+.tqp-entity-header:hover {
+    background: var(--theia-list-hoverBackground, #1e1e2e);
+}
+
+.tqp-entity-header .tqp-chevron {
+    font-size: 9px;
+    transition: transform 0.15s;
+    color: #6c7086;
+}
+.tqp-entity-header.collapsed .tqp-chevron {
+    transform: rotate(-90deg);
+}
+
+.tqp-entity-type-badge {
+    font-size: 10px;
+    padding: 1px 5px;
+    border-radius: 3px;
+    background: #313244;
+    color: #89b4fa;
+    margin-left: auto;
+}
+.tqp-entity-type-badge.human {
+    color: #f5c2e7;
+    background: #2a1e2e;
+}
+
+/* ── Task row ────────────────────────────────────────────────── */
+.tqp-task-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 6px;
+    padding: 5px 10px;
+    border-bottom: 1px solid rgba(49, 50, 68, 0.5);
+    cursor: pointer;
+    transition: background 0.1s;
+}
+
+.tqp-task-row:hover {
+    background: var(--theia-list-hoverBackground, #1e1e2e);
+}
+
+.tqp-task-row.executing {
+    background: rgba(137, 180, 250, 0.07);
+    border-left: 2px solid #89b4fa;
+}
+
+.tqp-task-row.completed {
+    opacity: 0.65;
+}
+
+.tqp-task-row.failed {
+    background: rgba(243, 139, 168, 0.06);
+    border-left: 2px solid #f38ba8;
+}
+
+/* Dependency indent */
+.tqp-task-row .tqp-dep-indent {
+    display: flex;
+    align-items: center;
+    padding-left: 4px;
+    color: #6c7086;
+    font-size: 10px;
+    flex-shrink: 0;
+}
+
+/* Status icon */
+.tqp-status-icon {
+    flex-shrink: 0;
+    width: 14px;
+    text-align: center;
+    font-size: 12px;
+    margin-top: 1px;
+}
+
+.tqp-status-icon.pending   { color: #6c7086; }
+.tqp-status-icon.executing { color: #89b4fa; animation: tqp-pulse 1.2s ease-in-out infinite; }
+.tqp-status-icon.completed { color: #a6e3a1; }
+.tqp-status-icon.failed    { color: #f38ba8; }
+.tqp-status-icon.skipped   { color: #45475a; }
+.tqp-status-icon.assigned  { color: #cba6f7; }
+
+@keyframes tqp-pulse {
+    0%, 100% { opacity: 1; }
+    50%       { opacity: 0.4; }
+}
+
+/* Task content */
+.tqp-task-content {
+    flex: 1;
+    min-width: 0;
+}
+
+.tqp-task-title {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 11.5px;
+    font-weight: 500;
+    color: var(--theia-foreground, #cdd6f4);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.tqp-intent-badge {
+    font-size: 10px;
+    padding: 1px 5px;
+    border-radius: 3px;
+    background: #313244;
+    color: #cba6f7;
+    flex-shrink: 0;
+}
+
+.tqp-task-meta {
+    margin-top: 2px;
+    font-size: 10px;
+    color: #6c7086;
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.tqp-task-meta .tqp-dep-label {
+    color: #fab387;
+}
+
+.tqp-task-meta .tqp-duration {
+    color: #a6e3a1;
+}
+
+.tqp-task-meta .tqp-failure-reason {
+    color: #f38ba8;
+}
+
+/* Pattern badge (supervised / autonomous) */
+.tqp-pattern-badge {
+    font-size: 9.5px;
+    padding: 1px 4px;
+    border-radius: 3px;
+    background: #1e1e2e;
+    color: #6c7086;
+    border: 1px solid #313244;
+    flex-shrink: 0;
+    white-space: nowrap;
+}
+.tqp-pattern-badge.supervised { color: #f5c2e7; border-color: #452535; background: #1e1520; }
+.tqp-pattern-badge.autonomous { color: #89dceb; border-color: #1e3040; background: #0f1e2a; }
+
+/* Empty state */
+.tqp-empty {
+    padding: 24px;
+    text-align: center;
+    color: #45475a;
+    font-size: 12px;
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════════
+   Entity Worker State — phase badges, state machine, timeline
+   ═══════════════════════════════════════════════════════════════════════════════ */
+
+/* ── Phase badge (inline in EntityGroup header) ──────────────────── */
+.ew-phase-badge {
+    font-size: 10px;
+    padding: 1px 6px;
+    border-radius: 3px;
+    font-weight: 600;
+    letter-spacing: .03em;
+    flex-shrink: 0;
+}
+.ew-phase-badge.idle            { color: #6c7086; background: #1e1e2e; border: 1px solid #313244; }
+.ew-phase-badge.executing       { color: #89b4fa; background: #0f1e2e; border: 1px solid #1e3050; animation: tqp-pulse 1.2s ease-in-out infinite; }
+.ew-phase-badge.human_fallback  { color: #f5c2e7; background: #2a1520; border: 1px solid #452535; animation: ew-fb-pulse 1s ease-in-out infinite; }
+
+@keyframes ew-fb-pulse {
+    0%, 100% { opacity: 1; }
+    50%      { opacity: 0.5; }
+}
+
+.ew-step-progress {
+    font-size: 10px;
+    color: #89dceb;
+    font-family: monospace;
+    flex-shrink: 0;
+}
+
+.ew-detection-halted {
+    font-size: 9px;
+    padding: 1px 5px;
+    border-radius: 3px;
+    color: #f38ba8;
+    background: #2a1520;
+    border: 1px solid #f38ba8;
+    font-weight: 700;
+    animation: ew-halt-blink .6s step-end infinite;
+    flex-shrink: 0;
+}
+@keyframes ew-halt-blink {
+    50% { opacity: 0.3; }
+}
+
+.ew-fb-timer {
+    font-size: 10px;
+    color: #f5c2e7;
+    font-family: monospace;
+}
+
+/* ── Highlighted entity group ────────────────────────────────────── */
+.tqp-entity-group.ew-highlighted > .tqp-entity-header {
+    background: rgba(137, 180, 250, 0.08);
+    border-left: 2px solid #89b4fa;
+}
+
+/* ── EntityWorkerStatePanel ─────────────────────────────────────── */
+.ew-panel {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    font-size: 12px;
+    color: var(--theia-foreground, #cdd6f4);
+    overflow: hidden;
+}
+
+.ew-panel-header {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 10px;
+    cursor: pointer;
+    background: var(--theia-sideBarSectionHeader-background, #181825);
+    border-bottom: 1px solid var(--theia-widget-shadow, #313244);
+    user-select: none;
+    font-weight: 600;
+    font-size: 11px;
+    color: var(--theia-foreground, #cdd6f4);
+}
+.ew-panel-header:hover { background: var(--theia-list-hoverBackground, #1e1e2e); }
+
+.ew-panel-chevron {
+    font-size: 9px;
+    color: #6c7086;
+}
+.ew-panel-count {
+    margin-left: auto;
+    color: #6c7086;
+    font-weight: 400;
+}
+.ew-panel-body {
+    flex: 1;
+    overflow-y: auto;
+    padding: 4px 0;
+}
+
+/* ── Entity card ─────────────────────────────────────────────────── */
+.ew-entity-card {
+    margin: 2px 0;
+    border-bottom: 1px solid rgba(49, 50, 68, 0.5);
+}
+.ew-entity-card.expanded {
+    background: rgba(137, 180, 250, 0.04);
+}
+.ew-entity-card-header {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 10px;
+    cursor: pointer;
+    font-size: 11px;
+}
+.ew-entity-card-header:hover {
+    background: var(--theia-list-hoverBackground, #1e1e2e);
+}
+.ew-card-chevron {
+    font-size: 9px;
+    color: #6c7086;
+    flex-shrink: 0;
+}
+.ew-card-entity-id {
+    font-weight: 600;
+}
+.ew-entity-card-body {
+    padding: 4px 10px 8px 24px;
+}
+
+/* ── State machine diagram ───────────────────────────────────────── */
+.ew-state-machine {
+    position: relative;
+    padding: 6px 0 2px;
+}
+.ew-detection-overlay {
+    position: absolute;
+    inset: 0;
+    background: rgba(243, 139, 168, 0.12);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #f38ba8;
+    font-weight: 700;
+    font-size: 11px;
+    letter-spacing: .1em;
+    z-index: 1;
+    border-radius: 4px;
+    animation: ew-halt-blink .6s step-end infinite;
+}
+.ew-sm-nodes {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+}
+.ew-sm-arrow {
+    color: #45475a;
+    font-size: 12px;
+}
+.ew-sm-node {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 4px 10px;
+    border-radius: 4px;
+    border: 1px solid #313244;
+    background: #1e1e2e;
+    min-width: 60px;
+    transition: all 0.2s;
+}
+.ew-sm-node.active {
+    border-width: 2px;
+    box-shadow: 0 0 8px rgba(137, 180, 250, 0.3);
+}
+.ew-sm-idle.active            { border-color: #6c7086; box-shadow: 0 0 6px rgba(108, 112, 134, 0.3); }
+.ew-sm-executing.active       { border-color: #89b4fa; box-shadow: 0 0 8px rgba(137, 180, 250, 0.4); background: #0f1e2e; }
+.ew-sm-human-fallback.active  { border-color: #f5c2e7; box-shadow: 0 0 8px rgba(245, 194, 231, 0.4); background: #2a1520; }
+
+.ew-sm-label {
+    font-size: 10px;
+    font-weight: 600;
+    color: var(--theia-foreground, #cdd6f4);
+}
+.ew-sm-step {
+    font-size: 9px;
+    color: #89dceb;
+    font-family: monospace;
+    margin-top: 2px;
+}
+.ew-sm-return-arrow {
+    width: 100%;
+    height: 20px;
+    color: #45475a;
+    margin-top: -2px;
+}
+
+/* ── Transition timeline ─────────────────────────────────────────── */
+.ew-timeline {
+    max-height: 100px;
+    overflow-y: auto;
+    margin-top: 4px;
+    border-top: 1px solid #313244;
+    padding-top: 4px;
+}
+.ew-timeline-empty {
+    font-size: 10px;
+    color: #45475a;
+    text-align: center;
+    padding: 6px;
+}
+.ew-timeline-entry {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    padding: 2px 0;
+    font-size: 10px;
+}
+.ew-tl-time {
+    color: #6c7086;
+    font-family: monospace;
+    flex-shrink: 0;
+    width: 56px;
+}
+.ew-tl-phase {
+    padding: 0 3px;
+    border-radius: 2px;
+    font-weight: 600;
+    font-size: 9px;
+}
+.ew-tl-phase.idle            { color: #6c7086; }
+.ew-tl-phase.executing       { color: #89b4fa; }
+.ew-tl-phase.human_fallback  { color: #f5c2e7; }
+.ew-tl-arrow {
+    color: #45475a;
+    font-size: 9px;
+}
+.ew-tl-trigger {
+    color: #fab387;
+    flex-shrink: 0;
+}
+.ew-tl-task {
+    color: #6c7086;
+    font-size: 9px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    max-width: 100px;
+}
+.ew-tl-step {
+    color: #89dceb;
+    font-family: monospace;
+    font-size: 9px;
+    flex-shrink: 0;
+}

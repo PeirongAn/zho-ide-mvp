@@ -33,6 +33,11 @@ import {
     NODE_TYPE_META,
     createDefaultWorkflow,
 } from './workflow-schema';
+import {
+    fetchHmtaPipeline,
+    hmtaPipelineToWorkflowDefinition,
+    HMTA_PIPELINE_FALLBACK,
+} from './hmta-pipeline-to-workflow';
 
 const nodeTypes: NodeTypes = {
     start: StartNode,
@@ -43,20 +48,33 @@ const nodeTypes: NodeTypes = {
     condition: ConditionNode,
 } as unknown as NodeTypes;
 
+const DEFAULT_HMTA_BASE = 'http://127.0.0.1:8000';
+
 export interface WorkflowDesignerProps {
     workflow?: WorkflowDefinition;
     onSave?: (wf: WorkflowDefinition) => void;
-    onPublish?: (wf: WorkflowDefinition) => void;
     onRegister?: (wf: WorkflowDefinition) => void;
+    /** Base URL of hmta-service (no trailing slash). */
+    hmtaServiceBaseUrl?: string;
+    /** Called after a successful import from HMTA (parent should set `currentWorkflow`). */
+    onImportedFromHmta?: (wf: WorkflowDefinition) => void;
 }
 
-function DesignerInner({ workflow, onSave, onPublish, onRegister }: WorkflowDesignerProps): React.ReactElement {
+function DesignerInner({
+    workflow,
+    onSave,
+    onRegister,
+    hmtaServiceBaseUrl = DEFAULT_HMTA_BASE,
+    onImportedFromHmta,
+}: WorkflowDesignerProps): React.ReactElement {
     const initial = workflow ?? createDefaultWorkflow();
     const [wfMeta, setWfMeta] = React.useState({ id: initial.id, name: initial.name, description: initial.description, version: initial.version });
     const [nodes, setNodes, onNodesChange] = useNodesState(initial.nodes as Node[]);
     const [edges, setEdges, onEdgesChange] = useEdgesState(initial.edges as Edge[]);
     const [selectedNode, setSelectedNode] = React.useState<Node | null>(null);
     const [paletteCollapsed, setPaletteCollapsed] = React.useState(false);
+    const [importingHmta, setImportingHmta] = React.useState(false);
+    const [hmtaImportError, setHmtaImportError] = React.useState<string | null>(null);
     const reactFlowWrapper = React.useRef<HTMLDivElement>(null);
     const { screenToFlowPosition } = useReactFlow();
     const prevWfIdRef = React.useRef(initial.id);
@@ -127,21 +145,56 @@ function DesignerInner({ workflow, onSave, onPublish, onRegister }: WorkflowDesi
             type: (n.type ?? 'start') as WfNodeType,
             position: n.position,
             data: n.data as WfNodeData,
+            style: n.style ?? undefined,
         })),
-        edges: edges.map(e => ({
-            id: e.id,
-            source: e.source,
-            target: e.target,
-            sourceHandle: e.sourceHandle ?? undefined,
-            label: (e as any).label,
-        })),
+        edges: edges.map(e => {
+            const lab = (e as Edge).label;
+            return {
+                id: e.id,
+                source: e.source,
+                target: e.target,
+                sourceHandle: e.sourceHandle ?? undefined,
+                label: typeof lab === 'string' ? lab : undefined,
+                style: e.style ?? undefined,
+            };
+        }),
         createdAt: workflow?.createdAt ?? Date.now(),
         updatedAt: Date.now(),
     }), [wfMeta, nodes, edges, workflow]);
 
     const handleSave = () => onSave?.(buildDefinition());
     const handleRegister = () => onRegister?.(buildDefinition());
-    const handlePublish = () => onPublish?.(buildDefinition());
+
+    const applyImportedPipeline = React.useCallback((wf: WorkflowDefinition) => {
+        setHmtaImportError(null);
+        setWfMeta({ id: wf.id, name: wf.name, description: wf.description, version: wf.version });
+        setNodes(wf.nodes as Node[]);
+        setEdges(wf.edges as Edge[]);
+        setSelectedNode(null);
+        prevWfIdRef.current = wf.id;
+        onImportedFromHmta?.(wf);
+    }, [setNodes, setEdges, onImportedFromHmta]);
+
+    const handleImportFromHmta = React.useCallback(async () => {
+        setImportingHmta(true);
+        setHmtaImportError(null);
+        try {
+            const payload = await fetchHmtaPipeline(hmtaServiceBaseUrl);
+            const wf = hmtaPipelineToWorkflowDefinition(payload);
+            applyImportedPipeline(wf);
+        } catch (err) {
+            const msg = err instanceof Error ? err.message : String(err);
+            setHmtaImportError(msg);
+        } finally {
+            setImportingHmta(false);
+        }
+    }, [hmtaServiceBaseUrl, applyImportedPipeline]);
+
+    const handleImportHmtaFallback = React.useCallback(() => {
+        const wf = hmtaPipelineToWorkflowDefinition(HMTA_PIPELINE_FALLBACK, { name: 'HMTA 生成管线（离线模板）' });
+        applyImportedPipeline(wf);
+        setHmtaImportError(null);
+    }, [applyImportedPipeline]);
 
     const onDeleteSelected = React.useCallback(() => {
         setNodes(nds => nds.filter(n => !n.selected || n.type === 'start'));
@@ -169,6 +222,25 @@ function DesignerInner({ workflow, onSave, onPublish, onRegister }: WorkflowDesi
                     title='工作流名称'
                 />
                 <div className='wfd-toolbar-actions'>
+                    <button
+                        className='wfd-toolbar-btn wfd-btn-hmta-import'
+                        type='button'
+                        onClick={() => void handleImportFromHmta()}
+                        disabled={importingHmta}
+                        title={`从 ${hmtaServiceBaseUrl} 拉取当前 LangGraph 管线`}
+                    >
+                        <span className='codicon codicon-repo-pull' />
+                        <span>{importingHmta ? '拉取中…' : '从 HMTA 导入'}</span>
+                    </button>
+                    <button
+                        className='wfd-toolbar-btn'
+                        type='button'
+                        onClick={handleImportHmtaFallback}
+                        title='使用内置模板（与默认 pipeline.yaml 同步；无网络时使用）'
+                    >
+                        <span className='codicon codicon-package' />
+                        <span>离线模板</span>
+                    </button>
                     <button className='wfd-toolbar-btn' onClick={handleSave} title='保存'>
                         <span className='codicon codicon-save' />
                     </button>
@@ -176,12 +248,13 @@ function DesignerInner({ workflow, onSave, onPublish, onRegister }: WorkflowDesi
                         <span className='codicon codicon-plug' />
                         <span>注册</span>
                     </button>
-                    <button className='wfd-toolbar-btn wfd-btn-publish' onClick={handlePublish} title='发布到 Coze'>
-                        <span className='codicon codicon-cloud-upload' />
-                        <span>发布</span>
-                    </button>
                 </div>
             </div>
+            {hmtaImportError && (
+                <div className='wfd-hmta-import-error' title={hmtaImportError}>
+                    <span className='codicon codicon-error' /> {hmtaImportError}
+                </div>
+            )}
             <div className='wfd-content'>
                 <NodePalette
                     collapsed={paletteCollapsed}

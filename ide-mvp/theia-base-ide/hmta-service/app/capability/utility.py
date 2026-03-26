@@ -122,13 +122,21 @@ def compute_human_utility(
 ) -> AllocationScore:
     w = _get_weights().get("human", {})
 
-    accuracy = entity.attrs.get("decision_accuracy", 0.8)
-    speed = _normalise_response_speed(entity.attrs.get("avg_response_sec", 10.0))
+    raw_accuracy = entity.attrs.get("decision_accuracy", 0.8)
+    fatigue = entity.attrs.get("fatigue_level", entity.attrs.get("fatigue", 0.0))
+
+    # Fatigue modulates cognitive performance:
+    #   accuracy degrades up to 30% at full fatigue
+    #   response time inflates up to 50% at full fatigue
+    accuracy = raw_accuracy * (1.0 - 0.3 * fatigue)
+
+    raw_response = entity.attrs.get("avg_response_sec", 10.0)
+    speed = _normalise_response_speed(raw_response * (1.0 + 0.5 * fatigue))
+
     authority = 1.0 if entity.attrs.get("authority_level") else 0.5
     max_conc = entity.attrs.get("max_concurrent_tasks", 3)
     current = entity.attrs.get("current_task_count", 0)
     cog_load = min(current / max(max_conc, 1), 1.0)
-    fatigue = entity.attrs.get("fatigue", 0.0)
 
     breakdown = {
         "decision_accuracy": accuracy,
@@ -162,12 +170,34 @@ def bayesian_update(
     weights: dict[str, float],
     performance_history: list[dict],
 ) -> dict[str, float]:
-    """Update utility weights based on historical performance.
+    """Update utility weights using Phase A piecewise linear learner.
 
-    Currently returns *weights* unchanged.  Phase C will implement a
-    proper posterior update.
+    Returns the original weights if data is insufficient (<15 records)
+    or if the model fit is too poor (R² < 0.3).
     """
-    return dict(weights)
+    try:
+        from app.experiment.learner import BoundaryLearner
+        from app.experiment.store import ExperimentStore
+
+        store = ExperimentStore()
+        if store.count() < 15:
+            return dict(weights)
+
+        learner = BoundaryLearner(store)
+        result = learner.fit_piecewise_linear()
+
+        if result.overall_r_squared < 0.3:
+            return dict(weights)
+
+        learned = learner.export_weights()
+        if learned:
+            merged = dict(weights)
+            merged.update(learned)
+            return merged
+        return dict(weights)
+    except Exception:
+        logger.exception("bayesian_update failed — returning original weights")
+        return dict(weights)
 
 
 # ------------------------------------------------------------------

@@ -16,8 +16,9 @@
 // ===== Node Types =====
 
 export type BTCompositeType = 'sequence' | 'selector' | 'parallel';
-export type BTDecoratorType = 'condition' | 'repeat' | 'timeout' | 'inverter';
-export type BTLeafType = 'action' | 'wait' | 'humanGate';
+export type BTDecoratorType = 'condition' | 'precondition' | 'repeat' | 'timeout' | 'inverter';
+export type BTLeafType = 'action' | 'wait' | 'humanGate'
+    | 'mission_monitor' | 'entity_worker' | 'human_monitor';
 
 export type BTNodeType = BTCompositeType | BTDecoratorType | BTLeafType;
 
@@ -25,13 +26,13 @@ export type BTNodeCategory = 'composite' | 'decorator' | 'leaf';
 
 export function getNodeCategory(type: BTNodeType): BTNodeCategory {
     if (type === 'sequence' || type === 'selector' || type === 'parallel') return 'composite';
-    if (type === 'condition' || type === 'repeat' || type === 'timeout' || type === 'inverter') return 'decorator';
+    if (type === 'condition' || type === 'precondition' || type === 'repeat' || type === 'timeout' || type === 'inverter') return 'decorator';
     return 'leaf';
 }
 
 // ===== Node Status =====
 
-export type BTNodeStatus = 'idle' | 'running' | 'success' | 'failure';
+export type BTNodeStatus = 'idle' | 'running' | 'success' | 'failure' | 'waiting_params';
 
 // ===== Condition =====
 
@@ -126,19 +127,24 @@ export const NODE_TYPE_META: Record<BTNodeType, { label: string; icon: string; c
     selector:  { label: '选择',   icon: 'codicon-git-merge',       category: 'composite', color: '#7e57c2' },
     parallel:  { label: '并行',   icon: 'codicon-split-horizontal',category: 'composite', color: '#26a69a' },
     condition: { label: '条件',   icon: 'codicon-question',        category: 'decorator', color: '#ffa726' },
+    precondition: { label: '前置条件', icon: 'codicon-shield', category: 'decorator', color: '#ab47bc' },
     repeat:    { label: '循环',   icon: 'codicon-sync',            category: 'decorator', color: '#8d6e63' },
     timeout:   { label: '超时',   icon: 'codicon-watch',           category: 'decorator', color: '#ef5350' },
     inverter:  { label: '取反',   icon: 'codicon-arrow-swap',      category: 'decorator', color: '#78909c' },
     action:    { label: '动作',   icon: 'codicon-play',            category: 'leaf',      color: '#42a5f5' },
     wait:      { label: '等待',   icon: 'codicon-clock',           category: 'leaf',      color: '#9e9e9e' },
-    humanGate: { label: '人工审批', icon: 'codicon-person',        category: 'leaf',      color: '#ff7043' },
+    humanGate:       { label: '人工审批',   icon: 'codicon-person',            category: 'leaf',      color: '#ff7043' },
+    mission_monitor: { label: '任务监控',   icon: 'codicon-pulse',             category: 'leaf',      color: '#66bb6a' },
+    entity_worker:   { label: '实体执行器', icon: 'codicon-server-process',    category: 'leaf',      color: '#42a5f5' },
+    human_monitor:   { label: '操作员监控', icon: 'codicon-eye',               category: 'leaf',      color: '#ffa726' },
 };
 
 export const STATUS_META: Record<BTNodeStatus, { label: string; color: string }> = {
-    idle:    { label: '待执行', color: '#9e9e9e' },
-    running: { label: '执行中', color: '#42a5f5' },
-    success: { label: '成功',   color: '#66bb6a' },
-    failure: { label: '失败',   color: '#ef5350' },
+    idle:           { label: '待执行',     color: '#9e9e9e' },
+    running:        { label: '执行中',     color: '#42a5f5' },
+    success:        { label: '成功',       color: '#66bb6a' },
+    failure:        { label: '失败',       color: '#ef5350' },
+    waiting_params: { label: '等待参数输入', color: '#e65100' },
 };
 
 export const EXECUTOR_TYPE_META: Record<ExecutorType, { label: string; icon: string; color: string }> = {
@@ -245,6 +251,74 @@ function findRootId(nodes: Record<string, any>): string {
 }
 
 // ===== Helpers =====
+
+/** 从 BT action 节点 params 解析世界坐标点（用于小地图标注）。 */
+export type Vec3 = { x: number; y: number; z: number };
+
+function parseVec3Like(v: unknown): Vec3 | null {
+    if (v == null || typeof v !== 'object') return null;
+    const o = v as Record<string, unknown>;
+    const x = Number(o.x ?? o.X);
+    const y = Number(o.y ?? o.Y);
+    const z = Number(o.z ?? o.Z ?? 0);
+    if (Number.isNaN(x) || Number.isNaN(y)) return null;
+    return { x, y, z: Number.isNaN(z) ? 0 : z };
+}
+
+function unwrapJsonMaybe(v: unknown): unknown {
+    if (typeof v === 'string') {
+        const s = v.trim();
+        if ((s.startsWith('{') && s.endsWith('}')) || (s.startsWith('[') && s.endsWith(']'))) {
+            try {
+                return JSON.parse(s);
+            } catch {
+                return v;
+            }
+        }
+    }
+    return v;
+}
+
+/**
+ * 与 HMTA capability-ontology / bt_builder 对齐：
+ * - `waypoints`: 折线路径
+ * - `end` / `goal` / `target` / `destination`: 单点导航目标
+ * - `start` + `end`: 画起点→终点
+ */
+export function extractWaypointListFromBtParams(params?: Record<string, unknown> | null): Vec3[] {
+    if (!params) return [];
+
+    const p = { ...params } as Record<string, unknown>;
+    const nested = p.execution_params;
+    if (nested && typeof nested === 'object' && !Array.isArray(nested)) {
+        for (const [k, v] of Object.entries(nested as Record<string, unknown>)) {
+            if (p[k] === undefined) p[k] = v;
+        }
+    }
+    const out: Vec3[] = [];
+
+    const wRaw = unwrapJsonMaybe(p.waypoints);
+    if (Array.isArray(wRaw)) {
+        for (const item of wRaw) {
+            const vec = parseVec3Like(unwrapJsonMaybe(item));
+            if (vec) out.push(vec);
+        }
+        if (out.length > 0) return out;
+    }
+
+    const start = parseVec3Like(unwrapJsonMaybe(p.start));
+    const end = parseVec3Like(unwrapJsonMaybe(p.end));
+    const goal = parseVec3Like(
+        unwrapJsonMaybe(
+            p.goal ?? p.target ?? p.destination ?? p.point ?? p.target_position,
+        ),
+    );
+
+    if (start && end) return [start, end];
+    if (end) return [end];
+    if (goal) return [goal];
+    return [];
+}
 
 export function getChildren(tree: BehaviorTree, nodeId: string): BTNode[] {
     const node = tree.nodes[nodeId];

@@ -7,7 +7,13 @@ import logging
 import py_trees
 
 from app.execution.behaviours.command_action import CommandAction
+from app.execution.behaviours.entity_worker import EntityWorker
+from app.execution.behaviours.goal_confirmation_gate import GoalConfirmationGate
 from app.execution.behaviours.human_gate import HumanGate
+from app.execution.behaviours.human_monitor import HumanMonitor
+from app.execution.behaviours.mission_monitor import MissionMonitor
+from app.execution.behaviours.precondition_check import PreconditionCheck
+from app.execution.behaviours.supervised_fallback import SupervisedFallbackDecorator
 from app.execution.behaviours.zenoh_condition import ZenohCondition
 
 logger = logging.getLogger(__name__)
@@ -36,9 +42,12 @@ def _make_parallel(node: dict) -> py_trees.behaviour.Behaviour:
 
 
 def _make_condition(node: dict) -> py_trees.behaviour.Behaviour:
-    key = node.get("key", "undefined")
+    params = node.get("params") or {}
+    key = node.get("key") or params.get("key") or "undefined"
     expected = node.get("expected")
-    if key and expected is not None:
+    if expected is None:
+        expected = params.get("expected")
+    if key != "undefined" and expected is not None:
         return ZenohCondition(name=node["name"], key=key, expected=expected)
     return py_trees.behaviours.Success(name=node["name"])
 
@@ -62,13 +71,55 @@ def _make_human_gate(node: dict) -> HumanGate:
     )
 
 
+def _make_precondition(node: dict) -> PreconditionCheck:
+    return PreconditionCheck(
+        name=node["name"],
+        skill_name=node.get("intent", node.get("skill_name", "")),
+        entity_id=node.get("entity", "unknown"),
+    )
+
+
+def _make_entity_worker(node: dict) -> EntityWorker:
+    return EntityWorker(
+        name=node["name"],
+        entity_id=node.get("entity", "unknown"),
+        human_supervisor_id=node.get("human_supervisor", "operator-01"),
+        human_fallback_timeout_sec=float(node.get("timeout_sec", 180.0)),
+    )
+
+
+def _make_human_monitor(node: dict) -> HumanMonitor:
+    return HumanMonitor(
+        name=node["name"],
+        entity_id=node.get("entity", "unknown"),
+    )
+
+
+def _make_mission_monitor(node: dict) -> MissionMonitor:
+    return MissionMonitor(name=node["name"])
+
+
+def _make_goal_confirmation(node: dict) -> GoalConfirmationGate:
+    return GoalConfirmationGate(
+        name=node["name"],
+        human_supervisor_id=node.get("entity", "operator-01"),
+        timeout_sec=float(node.get("timeout_sec", 120.0)),
+    )
+
+
 _NODE_BUILDERS = {
     "sequence": _make_sequence,
     "selector": _make_selector,
     "parallel": _make_parallel,
     "condition": _make_condition,
+    "precondition": _make_precondition,
     "action": _make_action,
     "humanGate": _make_human_gate,
+    # Generic HMTA node types
+    "entity_worker": _make_entity_worker,
+    "human_monitor": _make_human_monitor,
+    "mission_monitor": _make_mission_monitor,
+    "goal_confirmation": _make_goal_confirmation,
 }
 
 
@@ -97,6 +148,34 @@ def _build_node(
 
     stack.add(node_id)
     visited.add(node_id)
+
+    if node_type == "supervised_fallback":
+        built_children = [
+            _build_node(nodes, cid, visited=visited, stack=stack)
+            for cid in children
+        ]
+        if len(built_children) == 1:
+            child = built_children[0]
+        else:
+            child = py_trees.composites.Sequence(
+                name=f"{node_data['name']} (inner)", memory=True,
+            )
+            for c in built_children:
+                child.add_child(c)
+        human_entity = (
+            node_data.get("human_entity")
+            or node_data.get("params", {}).get("human_entity")
+            or "operator-01"
+        )
+        result = SupervisedFallbackDecorator(
+            name=node_data["name"],
+            child=child,
+            human_entity_id=human_entity,
+            max_retries=node_data.get("max_retries", 3),
+            timeout_sec=node_data.get("timeout_sec", 120.0),
+        )
+        stack.remove(node_id)
+        return result
 
     if node_type == "timeout":
         if len(children) != 1:

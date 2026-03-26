@@ -49,12 +49,18 @@ export type HumanResponsePayload = {
     response_data?: Record<string, any>;
 };
 
+export interface ZoneInfo {
+    id: string;
+    display_name: string;
+}
+
 export interface OperatorDirectiveCardProps {
     directive: HumanDirective;
     compact?: boolean;
     patrolPointCount?: number;
     queueLength?: number;
     availableEntities?: string[];
+    availableZones?: ZoneInfo[];
     onResponse: (resp: HumanResponsePayload) => void;
     onSubmitPatrolPoints?: () => void;
     onDismiss?: () => void;
@@ -104,6 +110,9 @@ const DIRECTIVE_LABELS: Record<string, string> = {
     override: '手动控制',
     remote_operate: '远程操控',
     report: '信息接收',
+    goal_confirmation: '目标确认',
+    'task.assist': '任务协助',
+    task_assist: '任务协助',
 };
 
 const DIRECTIVE_ICONS: Record<string, string> = {
@@ -126,6 +135,8 @@ const DIRECTIVE_ICONS: Record<string, string> = {
     override: '\uD83C\uDFAE',
     remote_operate: '\uD83C\uDFAE',
     report: '\uD83D\uDCCB',
+    'task.assist': '\uD83D\uDCCD',
+    task_assist: '\uD83D\uDCCD',
 };
 
 function directiveLabel(type: string): string {
@@ -136,6 +147,13 @@ function directiveIcon(type: string): string {
     return DIRECTIVE_ICONS[type] || '\u26A0';
 }
 
+export function needsZonePicker(directive: HumanDirective): boolean {
+    const type = directive.directive_type;
+    if (type !== 'task.assist' && type !== 'task_assist') return false;
+    const taskParams = directive.situation_briefing?.task_params || {};
+    return !taskParams.zone_id;
+}
+
 function operatorDescription(directive: HumanDirective): string {
     if (BT_REVIEW_TYPES.has(directive.directive_type)) {
         const briefing = directive.situation_briefing || {};
@@ -144,6 +162,22 @@ function operatorDescription(directive: HumanDirective): string {
         return name
             ? `${name} (${count} 节点) — 请审阅方案后批准执行`
             : `行为树方案已生成 (${count} 节点) — 请审阅后批准执行`;
+    }
+    if (directive.directive_type === 'task.assist' || directive.directive_type === 'task_assist') {
+        const briefing = directive.situation_briefing || {};
+        const intent = briefing.task_intent || '';
+        const entity = briefing.entity || directive.entity_id;
+        const failingStep = briefing.failing_step || '';
+        const stepProgress = briefing.step_progress || '';
+        const reason = briefing.reason || '';
+        const hasZone = !!briefing.task_params?.zone_id;
+        const stepInfo = failingStep && failingStep !== intent
+            ? ` (${stepProgress} ${failingStep} 失败)`
+            : '';
+        if (!hasZone && !failingStep) {
+            return `${entity} 的 [${intent}] 任务未指定区域，请操作员指定执行区域`;
+        }
+        return `${entity} 的 [${intent}${stepInfo}] 任务执行失败 — ${reason || '需要人工协助'}`;
     }
     if (directive.task_description || directive.message) {
         return directive.task_description || directive.message || '';
@@ -514,10 +548,359 @@ function BTPlanReviewSection({ directive, compact, availableEntities, onResponse
     );
 }
 
+// ── Nav Assist helpers ──────────────────────────────────────────────────────
+
+const NAV_INTENTS = new Set(['navigation', 'navigate', 'move', 'move_to']);
+
+export function needsNavAssist(directive: HumanDirective): boolean {
+    const type = directive.directive_type;
+    if (type !== 'task.assist' && type !== 'task_assist') return false;
+    const briefing = directive.situation_briefing || {};
+    const failingStep = (briefing.failing_step || '').toLowerCase();
+    return NAV_INTENTS.has(failingStep);
+}
+
+// ── Nav Assist Section ─────────────────────────────────────────────────────
+
+function NavAssistSection({ directive, compact, patrolPointCount, onResponse, onSubmitPatrolPoints }: {
+    directive: HumanDirective;
+    compact?: boolean;
+    patrolPointCount?: number;
+    onResponse: (resp: HumanResponsePayload) => void;
+    onSubmitPatrolPoints?: () => void;
+}): React.ReactElement {
+    const fs = compact ? 10 : 12;
+    const briefing = directive.situation_briefing || {};
+    const entity = briefing.entity || directive.entity_id;
+    const zoneId = briefing.task_params?.zone_id || '';
+    const hasPoints = (patrolPointCount ?? 0) > 0;
+
+    const handleSkip = () => {
+        onResponse({ directive_id: directive.directive_id, decision: 'skip' });
+    };
+
+    const handleRetry = () => {
+        onResponse({
+            directive_id: directive.directive_id,
+            decision: 'retry_with_params',
+            response_data: { task_id: briefing.task_id || '' },
+        });
+    };
+
+    return (
+        <>
+            <div style={{
+                background: '#2a1a1a', border: '1px solid #c62828',
+                borderRadius: 4, padding: compact ? '4px 6px' : '8px 10px', marginBottom: compact ? 4 : 8,
+            } as any}>
+                <div style={{ color: '#ef9a9a', fontWeight: 600, fontSize: fs, marginBottom: compact ? 3 : 5 } as any}>
+                    {'\u26A0'} {entity} 导航受阻{zoneId ? ` (目标: ${zoneId})` : ''}
+                </div>
+                {!compact && (
+                    <div style={{ color: '#ccc', fontSize: 11, lineHeight: 1.5 } as any}>
+                        路径被障碍物阻挡。您可以在地图上点选路径点为机器规划绕行路线，或选择跳过/重试。
+                    </div>
+                )}
+            </div>
+
+            {/* Path planning area */}
+            <div style={{
+                background: hasPoints ? '#1a2e33' : '#1a3320',
+                border: `1px solid ${hasPoints ? '#00838f' : '#2e7d32'}`,
+                borderRadius: 4, padding: compact ? '4px 6px' : '8px 10px', marginBottom: compact ? 4 : 8,
+            } as any}>
+                <div style={{ color: hasPoints ? '#4dd0e1' : '#a5d6a7', fontWeight: 600, fontSize: fs, marginBottom: 2 } as any}>
+                    {hasPoints ? `\uD83D\uDDFA\uFE0F 已选择 ${patrolPointCount} 个路径点` : '\uD83D\uDDFA\uFE0F 在地图上点选绕行路径点'}
+                </div>
+                {!compact && (
+                    <div style={{ color: '#ccc', fontSize: 11 } as any}>
+                        {hasPoints ? '继续点击地图添加更多点，或提交路径。' : '在地图上依次点击，为机器规划绕过障碍的路线。'}
+                    </div>
+                )}
+            </div>
+
+            <div style={{ display: 'flex', gap: 4, justifyContent: 'flex-end', flexWrap: 'wrap' } as any}>
+                <button onClick={handleSkip} style={{
+                    padding: compact ? '2px 8px' : '4px 12px', fontSize: fs, borderRadius: 4,
+                    cursor: 'pointer', background: '#2a2d3e', border: '1px solid #555', color: '#ccc',
+                } as any}>跳过任务</button>
+                <button onClick={handleRetry} style={{
+                    padding: compact ? '2px 8px' : '4px 12px', fontSize: fs, borderRadius: 4,
+                    cursor: 'pointer', background: '#2a2d3e', border: '1px solid #ff9800', color: '#ffcc80',
+                } as any}>{'\uD83D\uDD04'} 原路重试</button>
+                {onSubmitPatrolPoints && (
+                    <button
+                        onClick={onSubmitPatrolPoints}
+                        disabled={!hasPoints}
+                        style={{
+                            padding: compact ? '2px 10px' : '4px 16px', fontSize: fs, borderRadius: 4,
+                            cursor: hasPoints ? 'pointer' : 'not-allowed', fontWeight: 600,
+                            background: hasPoints ? '#1565c0' : '#333',
+                            border: `1px solid ${hasPoints ? '#1976d2' : '#444'}`,
+                            color: hasPoints ? '#fff' : '#888',
+                            opacity: hasPoints ? 1 : 0.6,
+                        } as any}
+                    >{'\uD83D\uDDFA\uFE0F'} 提交绕行路径{hasPoints ? ` (${patrolPointCount})` : ''}</button>
+                )}
+            </div>
+        </>
+    );
+}
+
+// ── Scan Params helpers ─────────────────────────────────────────────────────
+
+const SCAN_INTENTS = new Set(['scan', 'scanning', 'area_scan', 'detect', 'reconnaissance']);
+
+export function needsScanParams(directive: HumanDirective): boolean {
+    const type = directive.directive_type;
+    if (type !== 'task.assist' && type !== 'task_assist') return false;
+    const briefing = directive.situation_briefing || {};
+    const failingStep = (briefing.failing_step || '').toLowerCase();
+    if (failingStep) {
+        return SCAN_INTENTS.has(failingStep);
+    }
+    const intent = (briefing.task_intent || '').toLowerCase();
+    const caps: string[] = briefing.required_capabilities || [];
+    return SCAN_INTENTS.has(intent) || caps.some(c => SCAN_INTENTS.has(c.toLowerCase()));
+}
+
+// ── Scan Params Section ─────────────────────────────────────────────────────
+
+type ScanMode = 'horizontal' | 'serpentine';
+
+function ScanParamsSection({ directive, zones, compact, onResponse }: {
+    directive: HumanDirective;
+    zones: ZoneInfo[];
+    compact?: boolean;
+    onResponse: (resp: HumanResponsePayload) => void;
+}): React.ReactElement {
+    const [mode, setMode] = React.useState<ScanMode>('horizontal');
+    const [fov, setFov] = React.useState<string>('180');
+    const [pitchFov, setPitchFov] = React.useState<string>('60');
+    const [durationSec, setDurationSec] = React.useState<string>('5');
+    const [selectedZone, setSelectedZone] = React.useState<string>('');
+    const fs = compact ? 10 : 12;
+
+    const briefing = directive.situation_briefing || {};
+    const entity = briefing.entity || directive.entity_id;
+    const taskId = briefing.task_id || '';
+    const existingZone = briefing.task_params?.zone_id || '';
+
+    React.useEffect(() => {
+        if (existingZone) setSelectedZone(existingZone);
+    }, [existingZone]);
+
+    const handleRetry = () => {
+        const scanParams: Record<string, string> = {
+            mode,
+            fov: fov || '180',
+            pitch_fov: pitchFov || '60',
+            duration_sec: durationSec || '5',
+        };
+        const rd: Record<string, any> = {
+            task_id: taskId,
+            scan_params: scanParams,
+        };
+        const zoneToSend = selectedZone || existingZone;
+        if (zoneToSend) {
+            rd.zone_id = zoneToSend;
+        }
+        onResponse({
+            directive_id: directive.directive_id,
+            decision: 'retry_with_params',
+            response_data: rd,
+        });
+    };
+
+    const handleSkip = () => {
+        onResponse({ directive_id: directive.directive_id, decision: 'skip' });
+    };
+
+    const inputStyle = {
+        width: '100%', padding: compact ? '3px 6px' : '5px 8px',
+        background: '#2a2d3e', color: '#e0e0e0',
+        border: '1px solid #555', borderRadius: 3,
+        fontSize: fs, boxSizing: 'border-box',
+    } as any;
+
+    const labelStyle = {
+        color: '#b0b0b0', fontSize: compact ? 9 : 11,
+        marginBottom: 2, display: 'block',
+    } as any;
+
+    const hasZones = zones.length > 0;
+
+    return (
+        <>
+            <div style={{
+                background: '#1a2a33', border: '1px solid #00838f',
+                borderRadius: 4, padding: compact ? '4px 6px' : '8px 10px', marginBottom: compact ? 4 : 8,
+            } as any}>
+                <div style={{ color: '#4dd0e1', fontWeight: 600, fontSize: fs, marginBottom: compact ? 4 : 6 } as any}>
+                    {'\uD83D\uDCE1'} {entity} — 扫描参数配置
+                </div>
+
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: compact ? 4 : 6 } as any}>
+                    {/* zone_id — optional */}
+                    <div style={{ gridColumn: '1 / -1' } as any}>
+                        <label style={labelStyle}>
+                            执行区域 (zone)
+                            <span style={{ color: '#666', marginLeft: 4 } as any}>可选</span>
+                        </label>
+                        {hasZones ? (
+                            <select value={selectedZone} onChange={e => setSelectedZone(e.target.value)} style={inputStyle}>
+                                <option value="">不指定区域 (使用当前位置)</option>
+                                {zones.map(z => (
+                                    <option key={z.id} value={z.id}>{z.display_name || z.id}</option>
+                                ))}
+                            </select>
+                        ) : existingZone ? (
+                            <div style={{ color: '#a5d6a7', fontSize: fs, padding: '4px 0' } as any}>
+                                {existingZone}
+                            </div>
+                        ) : (
+                            <div style={{ color: '#888', fontSize: compact ? 9 : 11, fontStyle: 'italic' } as any}>
+                                地图尚未加载区域列表
+                            </div>
+                        )}
+                    </div>
+                    {/* mode */}
+                    <div>
+                        <label style={labelStyle}>扫描模式 (mode)</label>
+                        <select value={mode} onChange={e => setMode(e.target.value as ScanMode)} style={inputStyle}>
+                            <option value="horizontal">horizontal (左右扫)</option>
+                            <option value="serpentine">serpentine (蛇形扫)</option>
+                        </select>
+                    </div>
+                    {/* fov */}
+                    <div>
+                        <label style={labelStyle}>水平角度 (fov)</label>
+                        <input type="number" value={fov} onChange={e => setFov(e.target.value)}
+                            placeholder="180" min={1} max={360} step={1} style={inputStyle} />
+                    </div>
+                    {/* pitch_fov — only for serpentine */}
+                    {mode === 'serpentine' && (
+                        <div>
+                            <label style={labelStyle}>俯仰角度 (pitch_fov)</label>
+                            <input type="number" value={pitchFov} onChange={e => setPitchFov(e.target.value)}
+                                placeholder="60" min={1} max={180} step={1} style={inputStyle} />
+                        </div>
+                    )}
+                    {/* duration_sec */}
+                    <div>
+                        <label style={labelStyle}>持续时长 (duration_sec)</label>
+                        <input type="number" value={durationSec} onChange={e => setDurationSec(e.target.value)}
+                            placeholder="5" min={1} max={300} step={1} style={inputStyle} />
+                    </div>
+                </div>
+            </div>
+
+            <div style={{ display: 'flex', gap: 4, justifyContent: 'flex-end' } as any}>
+                <button onClick={handleSkip} style={{
+                    padding: compact ? '2px 8px' : '4px 12px', fontSize: fs, borderRadius: 4,
+                    cursor: 'pointer', background: '#2a2d3e', border: '1px solid #555', color: '#ccc',
+                } as any}>跳过任务</button>
+                <button onClick={handleRetry} style={{
+                    padding: compact ? '2px 10px' : '4px 16px', fontSize: fs, borderRadius: 4,
+                    cursor: 'pointer', fontWeight: 600,
+                    background: '#1565c0', border: '1px solid #1976d2', color: '#fff',
+                } as any}>{'\uD83D\uDD04'} 提供参数并重试</button>
+            </div>
+        </>
+    );
+}
+
+// ── Zone Picker Section ─────────────────────────────────────────────────────
+
+function ZonePickerSection({ directive, zones, compact, onResponse }: {
+    directive: HumanDirective;
+    zones: ZoneInfo[];
+    compact?: boolean;
+    onResponse: (resp: HumanResponsePayload) => void;
+}): React.ReactElement {
+    const [selectedZone, setSelectedZone] = React.useState('');
+    const fs = compact ? 10 : 12;
+    const hasZones = zones.length > 0;
+
+    const handleSubmit = () => {
+        if (!selectedZone) return;
+        onResponse({
+            directive_id: directive.directive_id,
+            decision: 'zone_specified',
+            response_data: {
+                zone_id: selectedZone,
+                task_id: directive.situation_briefing?.task_id,
+            },
+        });
+    };
+
+    const handleSkip = () => {
+        onResponse({ directive_id: directive.directive_id, decision: 'skip' });
+    };
+
+    return (
+        <>
+            <div style={{
+                background: '#1a2a1e', border: '1px solid #2e5c2e',
+                borderRadius: 4, padding: compact ? '4px 6px' : '8px 10px', marginBottom: compact ? 4 : 8,
+            } as any}>
+                <div style={{ color: '#ffcc80', fontWeight: 600, fontSize: fs, marginBottom: compact ? 3 : 5 } as any}>
+                    {'\uD83D\uDCCD'} 未指定区域 — 请为该任务指定执行区域
+                </div>
+                {hasZones ? (
+                    <select
+                        value={selectedZone}
+                        onChange={e => setSelectedZone(e.target.value)}
+                        style={{
+                            width: '100%', padding: compact ? '3px 6px' : '5px 8px',
+                            background: '#2a2d3e', color: '#e0e0e0',
+                            border: `1px solid ${selectedZone ? '#42a5f5' : '#555'}`,
+                            borderRadius: 3, fontSize: fs, cursor: 'pointer',
+                            boxSizing: 'border-box',
+                        } as any}
+                    >
+                        <option value="" disabled>选择区域…</option>
+                        {zones.map(z => (
+                            <option key={z.id} value={z.id}>
+                                {z.display_name || z.id}
+                            </option>
+                        ))}
+                    </select>
+                ) : (
+                    <div style={{ color: '#888', fontSize: compact ? 9 : 11, fontStyle: 'italic' } as any}>
+                        地图尚未加载区域列表
+                    </div>
+                )}
+            </div>
+            <div style={{ display: 'flex', gap: 4, justifyContent: 'flex-end' } as any}>
+                <button
+                    onClick={handleSkip}
+                    style={{
+                        padding: compact ? '2px 8px' : '4px 12px', fontSize: fs, borderRadius: 4,
+                        cursor: 'pointer', background: '#2a2d3e', border: '1px solid #555', color: '#ccc',
+                    } as any}
+                >跳过任务</button>
+                <button
+                    onClick={handleSubmit}
+                    disabled={!selectedZone}
+                    style={{
+                        padding: compact ? '2px 10px' : '4px 16px', fontSize: fs, borderRadius: 4,
+                        cursor: selectedZone ? 'pointer' : 'not-allowed', fontWeight: 600,
+                        background: selectedZone ? '#1b5e20' : '#333',
+                        border: `1px solid ${selectedZone ? '#2e7d32' : '#444'}`,
+                        color: selectedZone ? '#a5d6a7' : '#666',
+                        opacity: selectedZone ? 1 : 0.6,
+                    } as any}
+                >{'\uD83D\uDCCD'} 指定区域</button>
+            </div>
+        </>
+    );
+}
+
 // ── Main Component ──────────────────────────────────────────────────────────
 
 export function OperatorDirectiveCard({
-    directive, compact, patrolPointCount, queueLength, availableEntities,
+    directive, compact, patrolPointCount, queueLength, availableEntities, availableZones,
     onResponse, onSubmitPatrolPoints, onDismiss,
 }: OperatorDirectiveCardProps): React.ReactElement {
     const urgency = directive.urgency || directive.priority || 'normal';
@@ -580,7 +963,29 @@ export function OperatorDirectiveCard({
             ) : null}
 
             {/* Type-specific interaction */}
-            {isBTReviewDirective(directive.directive_type) ? (
+            {needsNavAssist(directive) ? (
+                <NavAssistSection
+                    directive={directive}
+                    compact={compact}
+                    patrolPointCount={patrolPointCount}
+                    onResponse={onResponse}
+                    onSubmitPatrolPoints={onSubmitPatrolPoints}
+                />
+            ) : needsScanParams(directive) ? (
+                <ScanParamsSection
+                    directive={directive}
+                    zones={availableZones || []}
+                    compact={compact}
+                    onResponse={onResponse}
+                />
+            ) : needsZonePicker(directive) ? (
+                <ZonePickerSection
+                    directive={directive}
+                    zones={availableZones || []}
+                    compact={compact}
+                    onResponse={onResponse}
+                />
+            ) : isBTReviewDirective(directive.directive_type) ? (
                 <BTPlanReviewSection
                     directive={directive}
                     compact={compact}

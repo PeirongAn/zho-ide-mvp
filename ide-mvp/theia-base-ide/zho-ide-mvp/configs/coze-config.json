@@ -1,5 +1,6 @@
 {
     "btBackend": "hmta",
+    "pullWorkflowCatalog": false,
     "runtimeUrl": "http://localhost:8888",
     "token": "pat_b3246869ab55a22e02b9c2a6ad2cf380f92c7252b2d063307c0d520212d6149f",
     "spaceId": "7610606963054870528",

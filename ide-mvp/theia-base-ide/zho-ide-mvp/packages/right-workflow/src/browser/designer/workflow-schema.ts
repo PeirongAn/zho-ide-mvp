@@ -5,6 +5,8 @@
  * 同时可转换为 Coze FDL schema_json 发布到 Coze Runtime。
  */
 
+import type { CSSProperties } from 'react';
+
 export type WfNodeType = 'start' | 'end' | 'llm' | 'code' | 'question' | 'condition';
 
 export interface WfNodeData {
@@ -24,6 +26,8 @@ export interface WfNode {
     type: WfNodeType;
     position: { x: number; y: number };
     data: WfNodeData;
+    /** React Flow passthrough (e.g. disabled pipeline steps) */
+    style?: CSSProperties;
 }
 
 export interface WfEdge {
@@ -32,6 +36,7 @@ export interface WfEdge {
     target: string;
     sourceHandle?: string;
     label?: string;
+    style?: CSSProperties;
 }
 
 export interface WorkflowDefinition {

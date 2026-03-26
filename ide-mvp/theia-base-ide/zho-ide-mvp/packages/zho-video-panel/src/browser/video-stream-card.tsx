@@ -13,6 +13,8 @@ interface ActorFeed {
 interface VideoStreamCardProps {
     feed: ActorFeed;
     isExpanded: boolean;
+    /** 为 false 时不绘制检测框与识别标签（画面仍照常显示） */
+    showDetectionLabels: boolean;
     onTogglePause: () => void;
     onExpand: () => void;
 }
@@ -61,7 +63,7 @@ const BBoxOverlay: React.FC<{ detections: DetectedObject[] }> = ({ detections })
 );
 
 export const VideoStreamCard: React.FC<VideoStreamCardProps> = ({
-    feed, isExpanded, onTogglePause, onExpand,
+    feed, isExpanded, showDetectionLabels, onTogglePause, onExpand,
 }) => {
     const { actorId, displayName, lastFrame, info, paused, detections } = feed;
     const imgRef = React.useRef<HTMLImageElement>(null);
@@ -128,7 +130,7 @@ export const VideoStreamCard: React.FC<VideoStreamCardProps> = ({
                         <span>等待 {displayName} 的帧数据...</span>
                     </div>
                 )}
-                {detections && detections.detections.length > 0 && (
+                {showDetectionLabels && detections && detections.detections.length > 0 && (
                     <div className='vsc-bbox-overlay'>
                         <BBoxOverlay detections={detections.detections} />
                     </div>

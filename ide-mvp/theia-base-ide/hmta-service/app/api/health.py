@@ -7,12 +7,32 @@ import time
 from fastapi import APIRouter, HTTPException, Request
 
 from app.generation.graph.coordinator import get_graph
+from app.generation.graph.node_registry import get_registry
 from app.generation.service import build_initial_state, build_task_record
-from app.schemas.api import GenerationRequest, GenerationTaskRecord, HealthResponse, TaskListResponse
+from app.schemas.api import (
+    GenerationPipelineResponse,
+    GenerationRequest,
+    GenerationTaskRecord,
+    HealthResponse,
+    PipelineStepDesc,
+    TaskListResponse,
+)
 
 router = APIRouter(prefix="/api/v1", tags=["health"])
 
 _start_time = time.time()
+
+
+@router.get("/generation/pipeline", response_model=GenerationPipelineResponse)
+async def get_generation_pipeline() -> GenerationPipelineResponse:
+    """Return current LangGraph generation pipeline topology (YAML + registry)."""
+    raw = get_registry().describe_pipeline()
+    steps = [PipelineStepDesc.model_validate(s) for s in raw.get("ordered_steps", [])]
+    return GenerationPipelineResponse(
+        ordered_steps=steps,
+        execution_edges=list(raw.get("execution_edges", [])),
+        retry_edges=list(raw.get("retry_edges", [])),
+    )
 
 
 @router.get("/health", response_model=HealthResponse)

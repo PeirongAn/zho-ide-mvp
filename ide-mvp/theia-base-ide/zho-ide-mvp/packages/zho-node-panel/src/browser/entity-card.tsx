@@ -21,12 +21,14 @@ const FSM_STATE_COLORS: Record<string, string> = {
     battery_low:   '#ffcc02',
     offline:       '#616161',
     // Human FSM
-    standby:       '#9e9e9e',
-    reviewing:     '#7986cb',
-    deciding:      '#ab47bc',
-    executing:     '#42a5f5',
-    resting:       '#80cbc4',
-    unavailable:   '#ef5350',
+    standby:        '#9e9e9e',
+    reviewing:      '#7986cb',
+    deciding:       '#ab47bc',
+    executing:      '#42a5f5',
+    resting:        '#80cbc4',
+    unavailable:    '#ef5350',
+    // Skill Model: waiting for human param input
+    waiting_params: '#e65100',
 };
 
 function fsmStateColor(state: string): string {
@@ -194,13 +196,17 @@ export const EntityCard: React.FC<EntityCardProps> = ({ entity, isHistorical }) 
             {/* FSM state badge (from HMTA py_trees) */}
             {fsmState && (
                 <div style={{ display: 'flex', alignItems: 'center', gap: 5, marginTop: 3 } as any}>
-                    <span style={{
-                        width: 7, height: 7, borderRadius: '50%',
-                        background: fsmColor, flexShrink: 0,
-                        boxShadow: `0 0 4px ${fsmColor}`,
-                    } as any} />
+                    {fsmState === 'waiting_params' ? (
+                        <span className="codicon codicon-edit" style={{ fontSize: 10, color: fsmColor, flexShrink: 0 } as any} />
+                    ) : (
+                        <span style={{
+                            width: 7, height: 7, borderRadius: '50%',
+                            background: fsmColor, flexShrink: 0,
+                            boxShadow: `0 0 4px ${fsmColor}`,
+                        } as any} />
+                    )}
                     <span style={{ fontSize: 10, color: fsmColor, fontWeight: 600 } as any}>
-                        {fsmState.replace(/_/g, ' ')}
+                        {fsmState === 'waiting_params' ? '等待参数' : fsmState.replace(/_/g, ' ')}
                     </span>
                     <span style={{ fontSize: 9, color: '#555', marginLeft: 'auto' } as any}>FSM</span>
                 </div>

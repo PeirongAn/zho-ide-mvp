@@ -21,7 +21,7 @@ import logging
 from typing import Callable
 
 from app.capability.hypergraph import HEdge, HNode, HyperGraph
-from app.capability.ontology import capabilities_from_channels, resolve_alias
+from app.capability.ontology import capabilities_from_channels, get_channel_quality_map, resolve_alias
 
 logger = logging.getLogger(__name__)
 
@@ -92,21 +92,21 @@ class EffectiveCapabilityResolver:
         added = new_caps - old_caps
         for cap_id in added:
             canonical = resolve_alias(cap_id)
-            # Ensure capability node exists
             if canonical not in graph.nodes:
                 graph.add_node(HNode(id=canonical, kind="capability", attrs={"source": "device_derived"}))
             edge_id = f"hc_{entity_id}_{canonical}"
+            prof = self._channel_weighted_proficiency(entity_id, canonical, graph)
             graph.add_edge(HEdge(
                 id=edge_id,
                 kind="has_capability",
                 nodes=frozenset([entity_id, canonical]),
-                weight=self._BASE_PROFICIENCY,
+                weight=prof,
                 attrs={
-                    "mode": "supervised",        # human capability default mode
-                    "source": "device_derived",  # distinguishes from robot direct capability
+                    "mode": "supervised",
+                    "source": "device_derived",
                 },
             ))
-            logger.info("[EffectiveResolver] %s gained capability: %s", entity_id, cap_id)
+            logger.info("[EffectiveResolver] %s gained capability: %s (prof=%.2f)", entity_id, cap_id, prof)
 
         # 6. Fire change callback
         if self._on_changed and (added or removed):
@@ -121,6 +121,59 @@ class EffectiveCapabilityResolver:
             if node.kind == "entity" and node.attrs.get("entity_type") == "human":
                 result[nid] = self.resolve_and_apply(graph, nid)
         return result
+
+    # ------------------------------------------------------------------
+    # Proficiency resolution
+    # ------------------------------------------------------------------
+
+    def _resolve_proficiency(
+        self, entity_id: str, capability_id: str, graph: HyperGraph,
+    ) -> float:
+        """Look up a per-operator capability proficiency override.
+
+        Falls back to ``_BASE_PROFICIENCY`` when no override is found.
+        Overrides come from ``human-profiles.yaml → proficiency_overrides``
+        which are stored on the entity node attrs during registration.
+        """
+        entity_node = graph.nodes.get(entity_id)
+        if not entity_node:
+            return self._BASE_PROFICIENCY
+        overrides = entity_node.attrs.get("proficiency_overrides", {})
+        return float(overrides.get(capability_id, self._BASE_PROFICIENCY))
+
+    def _channel_weighted_proficiency(
+        self, entity_id: str, capability_id: str, graph: HyperGraph,
+    ) -> float:
+        """Proficiency modulated by channel quality.
+
+        If the capability has a ``channel_quality_map`` defined in the ontology,
+        the best matching channel combination determines quality.  Otherwise
+        falls back to the barrel principle (minimum channel weight).
+        """
+        base = self._resolve_proficiency(entity_id, capability_id, graph)
+        available_channels = graph.available_channels(entity_id)
+
+        quality_map = get_channel_quality_map(capability_id)
+        if quality_map:
+            best_quality = 0.0
+            for combo_str, quality in quality_map.items():
+                required = {ch.strip() for ch in combo_str.split("+")}
+                if required <= available_channels:
+                    best_quality = max(best_quality, quality)
+            if best_quality > 0:
+                return round(base * best_quality, 4)
+
+        channel_weights: list[float] = []
+        for equip_edge in graph.edges_of(entity_id, "equips"):
+            device_id = next((n for n in equip_edge.nodes if n != entity_id), None)
+            if not device_id:
+                continue
+            for pv_edge in graph.edges_of(device_id, "provides"):
+                channel_weights.append(pv_edge.weight)
+        if not channel_weights:
+            return base
+        min_quality = min(channel_weights)
+        return round(base * min_quality, 4)
 
     # ------------------------------------------------------------------
     # Helpers

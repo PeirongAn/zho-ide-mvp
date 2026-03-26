@@ -70,6 +70,33 @@
     background: rgba(124, 77, 255, 0.3);
 }
 
+.wfd-btn-hmta-import {
+    background: rgba(138, 180, 248, 0.12);
+    color: #8ab4f8;
+    border: 1px solid rgba(138, 180, 248, 0.35);
+}
+
+.wfd-btn-hmta-import:hover:not(:disabled) {
+    background: rgba(138, 180, 248, 0.25);
+}
+
+.wfd-btn-hmta-import:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+.wfd-hmta-import-error {
+    flex-shrink: 0;
+    padding: 4px 10px;
+    font-size: 11px;
+    color: #f48771;
+    background: rgba(244, 135, 113, 0.08);
+    border-bottom: 1px solid var(--theia-panel-border);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
 .wfd-btn-publish {
     background: rgba(102, 187, 106, 0.15);
     color: #66bb6a;

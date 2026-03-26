@@ -124,6 +124,88 @@ class NodeRegistry:
 
         return graph.compile()
 
+    def describe_pipeline(self, config_path: Path | str | None = None) -> dict[str, Any]:
+        """Return YAML-ordered steps plus execution/retry edges (matches :meth:`build_graph`).
+
+        Used by HTTP ``GET /api/v1/generation/pipeline`` for IDE import.
+        """
+        self.apply_config(config_path)
+        path = Path(config_path) if config_path else _PIPELINE_YAML
+
+        ordered_steps: list[dict[str, Any]] = []
+        if path.exists():
+            with open(path, encoding="utf-8") as f:
+                data = yaml.safe_load(f) or {}
+            entries: list[dict[str, Any]] = data.get("pipeline", [])
+        else:
+            entries = []
+
+        for entry in entries:
+            name = entry.get("name", "")
+            if not name:
+                continue
+            spec = self._specs.get(name)
+            if spec:
+                ordered_steps.append(
+                    {
+                        "name": name,
+                        "node_type": spec.node_type,
+                        "enabled": spec.enabled,
+                        "retry_target": spec.retry_target,
+                        "max_iterations": spec.max_iterations,
+                        "registered": True,
+                    }
+                )
+            else:
+                ordered_steps.append(
+                    {
+                        "name": name,
+                        "node_type": "unknown",
+                        "enabled": bool(entry.get("enabled", True)),
+                        "retry_target": entry.get("retry_target"),
+                        "max_iterations": int(entry.get("max_iterations", 3)),
+                        "registered": False,
+                    }
+                )
+
+        enabled = [s for s in self._specs.values() if s.enabled]
+        order = getattr(self, "_config_order", {})
+        enabled.sort(key=lambda s: order.get(s.name, 999))
+
+        execution_edges: list[dict[str, str]] = []
+        retry_edges: list[dict[str, str]] = []
+        if not enabled:
+            return {
+                "ordered_steps": ordered_steps,
+                "execution_edges": execution_edges,
+                "retry_edges": retry_edges,
+            }
+
+        enabled_names = {s.name for s in enabled}
+        for i in range(len(enabled) - 1):
+            execution_edges.append(
+                {
+                    "from": enabled[i].name,
+                    "to": enabled[i + 1].name,
+                    "kind": "main",
+                }
+            )
+        for s in enabled:
+            if s.retry_target and s.retry_target in enabled_names:
+                retry_edges.append(
+                    {
+                        "from": s.name,
+                        "to": s.retry_target,
+                        "kind": "retry_on_fail",
+                    }
+                )
+
+        return {
+            "ordered_steps": ordered_steps,
+            "execution_edges": execution_edges,
+            "retry_edges": retry_edges,
+        }
+
 
 def _make_router(spec: NodeSpec) -> Callable[[GenerationState], str]:
     """Return an edge-routing function for a validator-like node."""

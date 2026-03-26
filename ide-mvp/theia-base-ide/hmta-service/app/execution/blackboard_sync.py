@@ -42,16 +42,49 @@ class BlackboardSync:
     def __init__(self, zenoh_bridge, command_resolver=None):
         self._zenoh = zenoh_bridge
         self._command_resolver = command_resolver
+        self._oracle_service = None
         self._bb = py_trees.blackboard.Client(name="zenoh_sync")
         self._writable: set[str] = set()
         self._attempted: set[str] = set()
-        # Track last known status per entity for transition detection
         self._last_status: dict[str, str] = {}
+        # Dynamic detection configuration (set by ExecutionEngine on mission load)
+        self._active_alert_classes: set[str] | None = None
+        self._mission_goal_key: str | None = None
+
+    def set_oracle_service(self, oracle) -> None:
+        """Inject OracleService for detection validation."""
+        self._oracle_service = oracle
+
+    def configure_detection(
+        self,
+        alert_classes: list[str],
+        goal_key: str | None = None,
+    ) -> None:
+        """Set dynamic detection classes and mission goal key.
+
+        When *alert_classes* is non-empty, ``_on_entity_event`` uses them
+        instead of the static ``_BOMB_KEYWORDS`` for threat matching.
+        When *goal_key* is set (e.g. ``"person_found"``), the key is also
+        written to the Blackboard on detection so the engine's structured
+        goal check can trigger.
+        """
+        if alert_classes:
+            self._active_alert_classes = {c.lower() for c in alert_classes}
+        else:
+            self._active_alert_classes = None
+        self._mission_goal_key = goal_key
+        logger.info(
+            "BlackboardSync detection configured: alert_classes=%s goal_key=%s",
+            self._active_alert_classes, self._mission_goal_key,
+        )
 
     def start(self) -> None:
         self._zenoh.subscribe_entity_states(self._on_entity_state)
         self._zenoh.subscribe_action_results(self._on_action_result)
-        logger.info("BlackboardSync started (entity states + action results)")
+        self._zenoh.subscribe_param_responses(self._on_param_response)
+        self._zenoh.subscribe_entity_events(self._on_entity_event)
+        self._zenoh.subscribe_entity_offline(self._on_entity_offline)
+        logger.info("BlackboardSync started (entity states + action results + param responses + entity events + entity offline)")
 
     def _ensure_writable(self, key: str) -> bool:
         """
@@ -129,13 +162,53 @@ class BlackboardSync:
         result = (data.get("result") or "").upper()
         action_type = data.get("actionType", "?")
         node_id = data.get("nodeId", "?")
+        event_type = (data.get("event_type") or "").lower()
         logger.info(
-            "Action result received: entity=%s action=%s nodeId=%s result=%s",
-            entity_id, action_type, node_id, result,
+            "Action result received: entity=%s action=%s nodeId=%s result=%s event_type=%s",
+            entity_id, action_type, node_id, result, event_type or "-",
         )
+
+        if event_type in self._THREAT_EVENT_TYPES or event_type == "bomb_detected":
+            bb = py_trees.blackboard.Blackboard.storage
+            bb["/bomb_detected"] = True
+            bb["bomb_detected"] = True
+            position = data.get("position") or {}
+            loc = {
+                "zone_id": data.get("zone_id", ""),
+                "position": position,
+                "entity_id": entity_id,
+                "event_type": event_type,
+            }
+            bb["/bomb_location"] = loc
+            bb["bomb_location"] = loc
+            logger.warning(
+                "BOMB DETECTED via action_result from %s — bomb_detected=True on Blackboard",
+                entity_id,
+            )
+
+            if self._oracle_service and position:
+                try:
+                    self._oracle_service.judge_detection(entity_id, position, data)
+                except Exception:
+                    logger.debug("Oracle judge_detection failed", exc_info=True)
 
         if not self._command_resolver:
             logger.warning("Action result received but no CommandResolver attached")
+            return
+
+        # Ignore benign UE state updates that look like action results but
+        # carry no actionable payload (UNKNOWN action, empty nodeId, empty
+        # result).  These come from generic entity-state broadcasts and
+        # would otherwise cause spurious command failures.
+        is_benign = (
+            (action_type in ("?", "UNKNOWN", ""))
+            and (not node_id or node_id == "?")
+        )
+        if is_benign:
+            logger.debug(
+                "Ignoring benign action_result from %s (action=%s nodeId=%s)",
+                entity_id, action_type, node_id,
+            )
             return
 
         found = self._command_resolver.complete_by_action_result(entity_id, data)
@@ -144,6 +217,121 @@ class BlackboardSync:
                 "Action result for %s (nodeId=%s) did not match any in-flight command",
                 entity_id, node_id,
             )
+
+    def _on_param_response(self, data: dict) -> None:
+        """Handle parameter responses from the IDE operator.
+
+        Writes the response into the Blackboard keyed by ``param_response/{node_id_suffix}``
+        so that the corresponding ``CommandAction`` can pick it up on next tick.
+        """
+        node_id = data.get("node_id", "")
+        params = data.get("params", {})
+        suffix = node_id.replace("py-", "") if node_id.startswith("py-") else node_id
+        bb_key = f"param_response/{suffix}"
+        py_trees.blackboard.Blackboard.storage[bb_key] = params
+        logger.info("Param response written to Blackboard[%s]: %s", bb_key, list(params.keys()))
+
+    _THREAT_EVENT_TYPES: frozenset[str] = frozenset({
+        "bomb_detected", "threat_detected", "explosive_found",
+        "suspicious_object", "scan_positive",
+    })
+
+    _BOMB_KEYWORDS: frozenset[str] = frozenset({
+        "bomb", "explosive", "ied", "threat", "suspicious",
+    })
+
+    def _on_entity_event(self, entity_id: str, data: dict) -> None:
+        """Handle entity events — in particular detection alerts from UE.
+
+        Keyword matching uses ``_active_alert_classes`` (set by
+        ``configure_detection``) when available, falling back to the
+        static ``_BOMB_KEYWORDS`` for backward compatibility.
+        """
+        event_type = (data.get("event_type") or data.get("type") or "").lower()
+        logger.info("Entity event received: entity=%s type=%s", entity_id, event_type)
+
+        if event_type == "entity_offline":
+            self._on_entity_offline(entity_id, data)
+            return
+
+        is_threat = event_type in self._THREAT_EVENT_TYPES
+        detected = ""
+
+        if not is_threat and event_type == "object_detected":
+            nested = data.get("data") or {}
+            detected = (
+                data.get("objectType")
+                or data.get("detectedClass")
+                or data.get("detected_class")
+                or data.get("className")
+                or (nested.get("class") if isinstance(nested, dict) else None)
+                or (nested.get("objectType") if isinstance(nested, dict) else None)
+                or data.get("message")
+                or ""
+            ).lower()
+            keywords = (
+                self._active_alert_classes
+                if self._active_alert_classes is not None
+                else self._BOMB_KEYWORDS
+            )
+            is_threat = any(kw in detected for kw in keywords)
+
+        if is_threat:
+            bb = py_trees.blackboard.Blackboard.storage
+            bb["/bomb_detected"] = True
+            bb["bomb_detected"] = True
+
+            nested = data.get("data") if isinstance(data.get("data"), dict) else {}
+            zone_id = data.get("zone_id") or nested.get("zone_id", "")
+            position = data.get("position") or data.get("pose") or nested.get("position") or {}
+            loc = {
+                "zone_id": zone_id,
+                "position": position,
+                "entity_id": entity_id,
+                "event_type": event_type,
+                "detected_class": detected,
+                "confidence": nested.get("confidence"),
+            }
+            bb["/bomb_location"] = loc
+            bb["bomb_location"] = loc
+
+            # Write mission-specific goal key so structured goal check triggers
+            if self._mission_goal_key:
+                bb[f"/{self._mission_goal_key}"] = True
+                bb[self._mission_goal_key] = True
+
+            if zone_id:
+                bb[f"zones/{zone_id}/scan_result"] = "bomb_found"
+
+            logger.warning(
+                "DETECTION ALERT by %s (type=%s, zone=%s, class=%s) — "
+                "bomb_detected=True%s on Blackboard",
+                entity_id, event_type, zone_id,
+                nested.get("class", "?") if isinstance(nested, dict) else "?",
+                f", {self._mission_goal_key}=True" if self._mission_goal_key else "",
+            )
+
+            if self._oracle_service and position:
+                try:
+                    self._oracle_service.judge_detection(entity_id, position, data)
+                except Exception:
+                    logger.debug("Oracle judge_detection failed", exc_info=True)
+
+    def _on_entity_offline(self, entity_id: str, data: dict) -> None:
+        """Handle offline notification from Node.js NodeRegistry via Zenoh."""
+        logger.warning("Entity %s reported offline by NodeRegistry", entity_id)
+        storage = py_trees.blackboard.Blackboard.storage
+        for key, val in [
+            (f"entities/{entity_id}/status", "offline"),
+            (f"entities/{entity_id}/comm_status", "offline"),
+        ]:
+            storage[f"/{key}"] = val
+            storage[key] = val
+            if self._ensure_writable(key):
+                try:
+                    self._bb.set(key, val)
+                except Exception:
+                    pass
 
     def _detect_completion(self, entity_id: str, new_status: str) -> None:
         """Infer command completion from entity status transitions."""

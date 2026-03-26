@@ -38,6 +38,10 @@ class HEdge:
     kind: Literal[
         "has_capability", "requires", "collaborates",
         "equips", "provides", "enables",
+        # Causal / task-dependency edges (populated by derive_task_dependencies)
+        "precondition",  # capability ↔ precondition token
+        "effect",        # capability ↔ effect token
+        "depends_on",    # task ↔ task (auto-derived from precondition/effect chains)
     ]
     nodes: frozenset[str]
     weight: float = 1.0
@@ -127,6 +131,35 @@ class HyperGraph:
             for e in self.edges.values()
             if e.kind == "collaborates" and task_id in e.nodes
         ]
+
+    def tasks_depending_on(self, task_id: str) -> list[str]:
+        """Return task IDs that directly depend on *task_id* (via depends_on edges)."""
+        result: list[str] = []
+        for e in self.edges.values():
+            if e.kind != "depends_on" or task_id not in e.nodes:
+                continue
+            for nid in e.nodes:
+                if nid != task_id:
+                    result.append(nid)
+        return result
+
+    def task_dependencies(self, task_id: str) -> list[str]:
+        """Return task IDs that *task_id* depends on (providers, not dependents)."""
+        result: list[str] = []
+        for e in self.edges.values():
+            if e.kind != "depends_on":
+                continue
+            # depends_on edge attrs carry 'dependent' and 'provider' for clarity
+            dep = e.attrs.get("dependent")
+            prov = e.attrs.get("provider")
+            if dep == task_id and prov:
+                result.append(prov)
+            elif dep is None and task_id in e.nodes:
+                # legacy: both nodes in the edge; the other is the provider
+                for nid in e.nodes:
+                    if nid != task_id:
+                        result.append(nid)
+        return result
 
     # ------------------------------------------------------------------
     # Device / Channel / Human capability queries

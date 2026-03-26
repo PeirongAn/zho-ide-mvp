@@ -45,6 +45,11 @@ export class WorkflowCatalogService {
     private persistPath: string;
     private cozePullConfig: CozePullConfig | null = null;
     private cozeSyncTimer?: NodeJS.Timeout;
+    /**
+     * When true, periodically calls Coze Studio/Cloud workflow_list (etc.).
+     * Opt-in via coze-config.json `"pullWorkflowCatalog": true` — default off so missing local Studio does not spam logs.
+     */
+    private cozeWorkflowCatalogPullEnabled = false;
 
     private readonly onCatalogChangedEmitter = new Emitter<ZenohWorkflowEntry[]>();
     readonly onCatalogChanged: Event<ZenohWorkflowEntry[]> = this.onCatalogChangedEmitter.event;
@@ -75,17 +80,21 @@ export class WorkflowCatalogService {
             console.log('[WorkflowCatalog] Started with Zenoh subscriptions');
         }
 
-        // 启动时从 Coze 拉取一次
-        this.pullFromCoze().catch(err => {
-            console.warn('[WorkflowCatalog] Initial Coze pull failed:', err);
-        });
-
-        // 定时同步（每 5 分钟）
-        this.cozeSyncTimer = setInterval(() => {
+        if (this.cozeWorkflowCatalogPullEnabled) {
             this.pullFromCoze().catch(err => {
-                console.warn('[WorkflowCatalog] Periodic Coze pull failed:', err);
+                console.warn('[WorkflowCatalog] Initial Coze pull failed:', err);
             });
-        }, 5 * 60 * 1000);
+            this.cozeSyncTimer = setInterval(() => {
+                this.pullFromCoze().catch(err => {
+                    console.warn('[WorkflowCatalog] Periodic Coze pull failed:', err);
+                });
+            }, 5 * 60 * 1000);
+        } else if (this.cozePullConfig) {
+            console.log(
+                '[WorkflowCatalog] Coze workflow catalog sync is off (Studio workflow_list etc. not called). ' +
+                    'Set "pullWorkflowCatalog": true in coze-config.json when the API is available.'
+            );
+        }
     }
 
     // ============ 持久化 ============
@@ -143,6 +152,7 @@ export class WorkflowCatalogService {
                             email: json.email,
                             password: json.password,
                         };
+                        this.cozeWorkflowCatalogPullEnabled = json.pullWorkflowCatalog === true;
                         console.log(`[WorkflowCatalog] Coze Studio config: ${json.runtimeUrl}, spaceId=${spaceId}, auth=${hasLogin ? 'session' : 'token'}`);
                     } else if (json.cloud?.apiKey && spaceId) {
                         const baseUrl = (json.cloud.baseUrl || 'https://api.coze.cn/v3').replace(/\/v3\/?$/, '');
@@ -152,6 +162,7 @@ export class WorkflowCatalogService {
                             spaceId,
                             useCloudApi: true,
                         };
+                        this.cozeWorkflowCatalogPullEnabled = json.pullWorkflowCatalog === true;
                         console.log(`[WorkflowCatalog] Coze cloud config: ${baseUrl}, spaceId=${spaceId}`);
                     } else {
                         console.warn(`[WorkflowCatalog] coze-config.json found at ${configPath} but missing required fields`);
@@ -216,6 +227,9 @@ export class WorkflowCatalogService {
      * 从 Coze Studio/Cloud 拉取工作流列表（含详情 schema），转为可编辑 DAG 导入目录
      */
     async pullFromCoze(): Promise<number> {
+        if (!this.cozeWorkflowCatalogPullEnabled) {
+            return 0;
+        }
         if (!this.cozePullConfig || !this.cozePullConfig.spaceId) {
             console.log('[WorkflowCatalog] Coze pull skipped: no config or spaceId');
             return 0;

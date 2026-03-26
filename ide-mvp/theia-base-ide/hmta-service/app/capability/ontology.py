@@ -49,6 +49,20 @@ _attention_budget: dict[str, float] = {}
 # canonical_capability → list of param_def dicts
 _param_defs_map: dict[str, list[dict[str, Any]]] = {}
 
+# ── Skill Model extensions ────────────────────────────────────────────────────
+# canonical → {type, required, source, input_mode, default_value, description, enum}
+_input_schema_map: dict[str, dict[str, dict[str, Any]]] = {}
+# canonical → [precondition_key, ...]
+_preconditions_map: dict[str, list[str]] = {}
+# canonical → [effect_key, ...]
+_effects_map: dict[str, list[str]] = {}
+# canonical → UE actionType string
+_ue_action_type_map: dict[str, str] = {}
+# canonical → {top_level: [...], params: [...]}
+_ue_param_layout_map: dict[str, dict[str, list[str]]] = {}
+# canonical → {channel_combo: quality_float}
+_channel_quality_map: dict[str, dict[str, float]] = {}
+
 
 # ── Internal builders ─────────────────────────────────────────────────────────
 
@@ -57,6 +71,12 @@ def _build_taxonomy(taxonomy: dict[str, Any]) -> None:
     _parent_map.clear()
     _category_map.clear()
     _param_defs_map.clear()
+    _input_schema_map.clear()
+    _preconditions_map.clear()
+    _effects_map.clear()
+    _ue_action_type_map.clear()
+    _ue_param_layout_map.clear()
+    _channel_quality_map.clear()
 
     for category, caps in taxonomy.items():
         if not isinstance(caps, dict):
@@ -71,6 +91,23 @@ def _build_taxonomy(taxonomy: dict[str, Any]) -> None:
                 _alias_map[alias.lower()] = canonical
             if "param_defs" in meta:
                 _param_defs_map[canonical] = list(meta["param_defs"])
+            if "input_schema" in meta and isinstance(meta["input_schema"], dict):
+                _input_schema_map[canonical] = dict(meta["input_schema"])
+            if "preconditions" in meta:
+                _preconditions_map[canonical] = list(meta["preconditions"])
+            if "effects" in meta:
+                _effects_map[canonical] = list(meta["effects"])
+            if "ue_action_type" in meta:
+                _ue_action_type_map[canonical] = str(meta["ue_action_type"])
+            if "ue_param_layout" in meta and isinstance(meta["ue_param_layout"], dict):
+                _ue_param_layout_map[canonical] = {
+                    "top_level": list(meta["ue_param_layout"].get("top_level", [])),
+                    "params": list(meta["ue_param_layout"].get("params", [])),
+                }
+            if "channel_quality_map" in meta and isinstance(meta["channel_quality_map"], dict):
+                _channel_quality_map[canonical] = {
+                    str(k): float(v) for k, v in meta["channel_quality_map"].items()
+                }
 
 
 def _build_channels(channels: dict[str, Any]) -> None:
@@ -271,6 +308,91 @@ def needs_human_input(cap_name: str, provided_params: dict[str, Any] | None = No
         if "human" in sources and pd["name"] not in provided:
             return True
     return False
+
+
+# ── Skill Model API ───────────────────────────────────────────────────────────
+
+def get_skill_descriptor(skill_name: str) -> dict[str, Any]:
+    """Return the full skill descriptor for a capability (by canonical name or alias).
+
+    Includes input_schema, preconditions, effects, ue_action_type, ue_param_layout,
+    and channel_quality_map.
+    """
+    canonical = resolve_alias(skill_name)
+    return {
+        "name": canonical,
+        "category": _category_map.get(canonical),
+        "input_schema": _input_schema_map.get(canonical, {}),
+        "preconditions": _preconditions_map.get(canonical, []),
+        "effects": _effects_map.get(canonical, []),
+        "ue_action_type": _ue_action_type_map.get(canonical),
+        "ue_param_layout": _ue_param_layout_map.get(canonical),
+        "channel_quality_map": _channel_quality_map.get(canonical),
+    }
+
+
+def get_input_schema(skill_name: str) -> dict[str, dict[str, Any]]:
+    """Return the input_schema dict for a capability.
+
+    Each key is a parameter name, value is {type, required, source, input_mode,
+    default_value, description, enum}.
+    """
+    return _input_schema_map.get(resolve_alias(skill_name), {})
+
+
+def get_preconditions(skill_name: str) -> list[str]:
+    """Return the list of precondition keys for a capability."""
+    return _preconditions_map.get(resolve_alias(skill_name), [])
+
+
+def get_effects(skill_name: str) -> list[str]:
+    """Return the list of effect keys produced when a capability succeeds."""
+    return _effects_map.get(resolve_alias(skill_name), [])
+
+
+def get_ue_action_type(skill_name: str) -> str | None:
+    """Return the UE actionType string for a capability, or None."""
+    return _ue_action_type_map.get(resolve_alias(skill_name))
+
+
+def get_ue_param_layout(skill_name: str) -> dict[str, list[str]]:
+    """Return the UE param layout: {top_level: [...], params: [...]}."""
+    return _ue_param_layout_map.get(resolve_alias(skill_name), {"top_level": [], "params": []})
+
+
+def get_channel_quality_map(skill_name: str) -> dict[str, float] | None:
+    """Return the channel_quality_map for a capability, or None."""
+    return _channel_quality_map.get(resolve_alias(skill_name))
+
+
+def check_preconditions(
+    skill_name: str,
+    agent_state: dict[str, Any] | None = None,
+    blackboard_storage: dict[str, Any] | None = None,
+) -> list[str]:
+    """Check preconditions for a skill against agent state and blackboard.
+
+    Returns a list of unsatisfied precondition keys (empty = all satisfied).
+    """
+    preconds = get_preconditions(skill_name)
+    if not preconds:
+        return []
+    state = agent_state or {}
+    bb = blackboard_storage or {}
+    unsatisfied: list[str] = []
+    for pc in preconds:
+        if pc == "entity_idle":
+            entity_state = state.get("state", "ELS_IDLE")
+            if entity_state not in ("ELS_IDLE", "idle"):
+                unsatisfied.append(pc)
+        elif pc == "detection_service_available":
+            if not bb.get("detection_service_available"):
+                pass  # soft precondition — don't block
+        else:
+            bb_val = bb.get(pc)
+            if not bb_val:
+                unsatisfied.append(pc)
+    return unsatisfied
 
 
 # ── Utility weights API ───────────────────────────────────────────────────────

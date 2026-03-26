@@ -1,7 +1,7 @@
 import { injectable, postConstruct } from '@theia/core/shared/inversify';
 import { Emitter, Event } from '@theia/core/lib/common';
 import { FrontendApplicationContribution } from '@theia/core/lib/browser';
-import { NodeInfo, EntityCategory, toEntityCategory } from '../common/protocol';
+import { NodeInfo, EntityCategory, toEntityCategory, SceneMapData, SceneMapPOI } from '../common/protocol';
 import { HistoryStore } from './history-store';
 import type { TaskContextEvent, TaskContext } from 'zho-core/lib/common/task-context';
 import type { SessionResetEvent } from 'zho-core/lib/common/scenario-session';
@@ -35,12 +35,16 @@ export class NodePanelService implements FrontendApplicationContribution {
     protected readonly wsUrl = 'ws://localhost:8081';
 
     protected navMeshData: any = null;
+    protected sceneMapData: SceneMapData | null = null;
 
     protected readonly onNodesChangedEmitter = new Emitter<NodeInfo[]>();
     readonly onNodesChanged: Event<NodeInfo[]> = this.onNodesChangedEmitter.event;
 
     protected readonly onNavMeshChangedEmitter = new Emitter<any>();
     readonly onNavMeshChanged: Event<any> = this.onNavMeshChangedEmitter.event;
+
+    protected readonly onSceneMapChangedEmitter = new Emitter<SceneMapData>();
+    readonly onSceneMapChanged: Event<SceneMapData> = this.onSceneMapChangedEmitter.event;
 
     protected readonly onPathPlanResultEmitter = new Emitter<any>();
     readonly onPathPlanResult: Event<any> = this.onPathPlanResultEmitter.event;
@@ -137,6 +141,21 @@ export class NodePanelService implements FrontendApplicationContribution {
     protected readonly onBTCompletedEmitter = new Emitter<any>();
     readonly onBTCompleted: Event<any> = this.onBTCompletedEmitter.event;
 
+    protected readonly onPhaseCompletedEmitter = new Emitter<any>();
+    readonly onPhaseCompleted: Event<any> = this.onPhaseCompletedEmitter.event;
+
+    protected readonly onZoneCoverageChangedEmitter = new Emitter<any>();
+    readonly onZoneCoverageChanged: Event<any> = this.onZoneCoverageChangedEmitter.event;
+
+    protected readonly onScanGridChangedEmitter = new Emitter<any>();
+    readonly onScanGridChanged: Event<any> = this.onScanGridChangedEmitter.event;
+
+    protected readonly onTaskQueueUpdateEmitter = new Emitter<any>();
+    readonly onTaskQueueUpdate: Event<any> = this.onTaskQueueUpdateEmitter.event;
+
+    protected readonly onBTParamRequestEmitter = new Emitter<any>();
+    readonly onBTParamRequest: Event<any> = this.onBTParamRequestEmitter.event;
+
     // ── HMTA Service new message types ────────────────────────────────────────
 
     // LangGraph multi-agent step progress (Zenoh: zho/bt/generate/{id}/progress)
@@ -159,8 +178,37 @@ export class NodePanelService implements FrontendApplicationContribution {
     protected readonly onProfilerBottlenecksEmitter = new Emitter<any>();
     readonly onProfilerBottlenecks: Event<any> = this.onProfilerBottlenecksEmitter.event;
 
-    protected readonly onCozeApiLogEmitter = new Emitter<{ direction: 'request' | 'response'; endpoint: string; payload: any; durationMs?: number; error?: string }>();
-    readonly onCozeApiLog: Event<{ direction: 'request' | 'response'; endpoint: string; payload: any; durationMs?: number; error?: string }> = this.onCozeApiLogEmitter.event;
+    // Proficiency proposals (Zenoh: zho/bt/profiler/capability_proposals)
+    protected readonly onProficiencyProposalsEmitter = new Emitter<any>();
+    readonly onProficiencyProposals: Event<any> = this.onProficiencyProposalsEmitter.event;
+
+    // Proficiency log history (Zenoh: zho/bt/profiler/proficiency_history)
+    protected readonly onProficiencyHistoryEmitter = new Emitter<any[]>();
+    readonly onProficiencyHistory: Event<any[]> = this.onProficiencyHistoryEmitter.event;
+
+    // Bottleneck history (Zenoh: zho/bt/profiler/bottleneck_history)
+    protected readonly onBottleneckHistoryEmitter = new Emitter<any[]>();
+    readonly onBottleneckHistory: Event<any[]> = this.onBottleneckHistoryEmitter.event;
+
+    // Mission lifecycle events (Zenoh: zho/bt/mission_started + zho/bt/mission_summary)
+    protected readonly onMissionStartedEmitter = new Emitter<any>();
+    readonly onMissionStarted: Event<any> = this.onMissionStartedEmitter.event;
+
+    /** Call from task-panel when user sends an intent — starts the mission timer immediately. */
+    signalMissionStarted(objective?: string): void {
+        this.onMissionStartedEmitter.fire({
+            mission_started_at: Date.now(),
+            task_id: 'frontend',
+            objective,
+        });
+    }
+
+    protected readonly onMissionSummaryEmitter = new Emitter<any>();
+    readonly onMissionSummary: Event<any> = this.onMissionSummaryEmitter.event;
+
+    // Oracle capability judgments (Zenoh: zho/oracle/capability_judgments)
+    protected readonly onOracleJudgmentsEmitter = new Emitter<any>();
+    readonly onOracleJudgments: Event<any> = this.onOracleJudgmentsEmitter.event;
 
     /** 统一消息流转追踪事件 */
     protected readonly onMessageTraceEmitter = new Emitter<{
@@ -363,6 +411,7 @@ export class NodePanelService implements FrontendApplicationContribution {
                 this.ws?.send(JSON.stringify({ type: 'get_nodes' }));
                 this.ws?.send(JSON.stringify({ type: 'get_entities' }));
                 this.ws?.send(JSON.stringify({ type: 'get_navmesh' }));
+                this.ws?.send(JSON.stringify({ type: 'get_scene_map' }));
                 this.ws?.send(JSON.stringify({ type: 'get_workflows' }));
                 this.ws?.send(JSON.stringify({ type: 'get_workflow_catalog' }));
                 this.ws?.send(JSON.stringify({ type: 'get_capability_status' }));
@@ -454,6 +503,36 @@ export class NodePanelService implements FrontendApplicationContribution {
                 console.log('[NodePanelService] Received NavMesh data');
                 break;
 
+            case 'scene_map':
+                this.sceneMapData = message.data as SceneMapData;
+                this.onSceneMapChangedEmitter.fire(this.sceneMapData);
+                console.log(`[NodePanelService] Received Scene Map: ${this.sceneMapData?.zones?.length ?? 0} zones, ${this.sceneMapData?.floors?.length ?? 0} floors`);
+                break;
+
+            case 'scene_map_poi': {
+                const poiMsg = message.data;
+                if (this.sceneMapData && poiMsg?.poi) {
+                    if (!this.sceneMapData.pois) {
+                        this.sceneMapData.pois = [];
+                    }
+                    const action = poiMsg.action || 'ADD';
+                    if (action === 'ADD') {
+                        this.sceneMapData.pois = this.sceneMapData.pois.filter(p => p.id !== poiMsg.poi.id);
+                        this.sceneMapData.pois.push(poiMsg.poi as SceneMapPOI);
+                    } else if (action === 'REMOVE') {
+                        this.sceneMapData.pois = this.sceneMapData.pois.filter(p => p.id !== poiMsg.poi.id);
+                    } else if (action === 'CONFIRM') {
+                        const existing = this.sceneMapData.pois.find(p => p.id === poiMsg.poi.id);
+                        if (existing) { existing.confirmed = true; }
+                    } else if (action === 'UPDATE') {
+                        const idx = this.sceneMapData.pois.findIndex(p => p.id === poiMsg.poi.id);
+                        if (idx >= 0) { Object.assign(this.sceneMapData.pois[idx], poiMsg.poi); }
+                    }
+                    this.onSceneMapChangedEmitter.fire(this.sceneMapData);
+                }
+                break;
+            }
+
             case 'path_plan_result':
                 this.onPathPlanResultEmitter.fire(message.data);
                 console.log('[NodePanelService] Path plan result:', message.data?.status);
@@ -490,8 +569,32 @@ export class NodePanelService implements FrontendApplicationContribution {
 
             case 'entity_event':
                 if (message.data) {
-                    this.onEntityEventEmitter.fire(message.data);
-                    console.log('[NodePanelService] Entity event:', message.data.entityId, message.data.eventType);
+                    const ev = message.data;
+                    // 威胁/炸弹事件：注册「物」节点，供泳道物列与世界模型（与 HMTA 演示闭环对齐）
+                    const THREAT_EVENTS = new Set([
+                        'bomb_detected', 'threat_detected', 'suspicious_object',
+                        'explosive_found', 'scan_positive', 'threat_confirmed',
+                    ]);
+                    const et = ev.eventType || ev.event_type;
+                    if (et && THREAT_EVENTS.has(String(et))) {
+                        const tid = ev.threatEntityId || ev.objectId || ev.targetId
+                            || `threat-${ev.entityId}-${Date.now()}`;
+                        this.mergeEntityUpdate({
+                            entityId: tid,
+                            category: 'object',
+                            entityType: 'object',
+                            displayName: ev.threatLabel || ev.label || ev.description || '可疑威胁物',
+                            state: 'DETECTED',
+                            pose: ev.position || ev.pose,
+                            objectMeta: {
+                                objectType: ev.threatType || 'bomb',
+                                confidence: ev.confidence,
+                                reportedBy: ev.entityId,
+                            },
+                        });
+                    }
+                    this.onEntityEventEmitter.fire(ev);
+                    console.log('[NodePanelService] Entity event:', ev.entityId, et);
                 }
                 break;
 
@@ -626,6 +729,42 @@ export class NodePanelService implements FrontendApplicationContribution {
                 }
                 break;
 
+            case 'proficiency_proposals':
+                if (message.data) {
+                    this.onProficiencyProposalsEmitter.fire(message.data);
+                }
+                break;
+
+            case 'proficiency_history':
+                if (Array.isArray(message.data)) {
+                    this.onProficiencyHistoryEmitter.fire(message.data);
+                }
+                break;
+
+            case 'bottleneck_history':
+                if (Array.isArray(message.data)) {
+                    this.onBottleneckHistoryEmitter.fire(message.data);
+                }
+                break;
+
+            case 'mission_started':
+                if (message.data) {
+                    this.onMissionStartedEmitter.fire(message.data);
+                }
+                break;
+
+            case 'oracle_judgments':
+                if (message.data) {
+                    this.onOracleJudgmentsEmitter.fire(message.data);
+                }
+                break;
+
+            case 'mission_summary':
+                if (message.data) {
+                    this.onMissionSummaryEmitter.fire(message.data);
+                }
+                break;
+
             case 'gantt_plan_result':
             case 'bt_plan_result':
                 if (message.data) {
@@ -673,6 +812,13 @@ export class NodePanelService implements FrontendApplicationContribution {
                 }
                 break;
 
+            case 'bt_param_request':
+                if (message.data) {
+                    this.onBTParamRequestEmitter.fire(message.data);
+                    console.log(`[NodePanelService] BT param request: node=${message.data.node_id}, intent=${message.data.intent}, missing=${(message.data.missing_params || []).map((p: any) => p.name)}`);
+                }
+                break;
+
             case 'bt_completed':
                 if (message.data) {
                     this.onBTCompletedEmitter.fire(message.data);
@@ -680,9 +826,28 @@ export class NodePanelService implements FrontendApplicationContribution {
                 }
                 break;
 
-            case 'coze_api_log':
+            case 'phase_completed':
                 if (message.data) {
-                    this.onCozeApiLogEmitter.fire(message.data);
+                    this.onPhaseCompletedEmitter.fire(message.data);
+                    console.log(`[NodePanelService] Phase completed: ${message.data.phase_id} status=${message.data.status}`);
+                }
+                break;
+
+            case 'zone_coverage_update':
+                if (message.data) {
+                    this.onZoneCoverageChangedEmitter.fire(message.data);
+                }
+                break;
+
+            case 'scan_grid_update':
+                if (message.data) {
+                    this.onScanGridChangedEmitter.fire(message.data);
+                }
+                break;
+
+            case 'task_queue_update':
+                if (message.data) {
+                    this.onTaskQueueUpdateEmitter.fire(message.data);
                 }
                 break;
 
@@ -724,6 +889,7 @@ export class NodePanelService implements FrontendApplicationContribution {
                 if (message.data) {
                     this.nodes.clear();
                     this.navMeshData = null;
+                    this.sceneMapData = null;
                     this.historyStore.clear();
                     this.currentTaskContext = undefined;
                     this._pendingPathPlan = undefined;
@@ -1148,16 +1314,23 @@ export class NodePanelService implements FrontendApplicationContribution {
         }
     }
 
-    publishWorkflowToCoze(wf: any): void {
+    /**
+     * 下发遥控指令给指定实体（直接通过 Zenoh 发布到 UE）
+     */
+    dispatchEntityCommand(entityId: string, intent: string, params: Record<string, unknown> = {}): void {
         if (this.ws && this.ws.readyState === WebSocket.OPEN) {
             this.ws.send(JSON.stringify({
-                type: 'publish_workflow_coze',
-                data: wf,
+                type: 'entity_command',
+                data: { entityId, intent, params },
             }));
-            console.log(`[NodePanelService] Publish workflow to Coze: ${wf.name || wf.id}`);
+            console.log(`[NodePanelService] Entity command: ${entityId} → ${intent}`, params);
+            this.onHumanActionEmitter.fire({
+                action: 'entity_command',
+                entityId,
+                detail: `遥控指令 ${intent}`,
+            });
         }
     }
-
 
     /**
      * 回溯同步到UE：将一组实体传送到指定位置
@@ -1421,6 +1594,14 @@ export class NodePanelService implements FrontendApplicationContribution {
         this.sendMessage({ type: 'load_last_bt', data: {} });
     }
 
+    sendBTParamResponse(nodeId: string, treeId: string, params: Record<string, any>): void {
+        this.sendMessage({ type: 'bt_param_response', data: { node_id: nodeId, tree_id: treeId, params } });
+        this.onHumanActionEmitter.fire({
+            action: 'bt_param_response',
+            detail: `params for node ${nodeId}: ${Object.keys(params).join(', ')}`,
+        });
+    }
+
     sendBTHumanDecision(treeId: string, nodeId: string, decision: 'APPROVE' | 'REJECT'): void {
         this.sendMessage({ type: 'bt_human_decision', data: { treeId, nodeId, decision } });
         this.onHumanActionEmitter.fire({
@@ -1439,6 +1620,10 @@ export class NodePanelService implements FrontendApplicationContribution {
 
     getNavMeshData(): any {
         return this.navMeshData;
+    }
+
+    getSceneMapData(): SceneMapData | null {
+        return this.sceneMapData;
     }
 
     /**
@@ -1477,6 +1662,7 @@ export class NodePanelService implements FrontendApplicationContribution {
         }
         this.onNodesChangedEmitter.dispose();
         this.onNavMeshChangedEmitter.dispose();
+        this.onSceneMapChangedEmitter.dispose();
         this.onPathPlanResultEmitter.dispose();
         this.onPlanningRequestedEmitter.dispose();
         this.onExecutePathResultEmitter.dispose();
@@ -1504,13 +1690,20 @@ export class NodePanelService implements FrontendApplicationContribution {
         this.onBTNodeStatusUpdateEmitter.dispose();
         this.onBTHumanGateReachedEmitter.dispose();
         this.onBTContextPreviewEmitter.dispose();
+        this.onBTParamRequestEmitter.dispose();
         this.onBTCompletedEmitter.dispose();
         this.onGenerationProgressEmitter.dispose();
         this.onBTTickSnapshotEmitter.dispose();
+        this.onZoneCoverageChangedEmitter.dispose();
+        this.onScanGridChangedEmitter.dispose();
+        this.onTaskQueueUpdateEmitter.dispose();
         this.onHumanDirectiveEmitter.dispose();
         this.onProfilerGanttEmitter.dispose();
         this.onProfilerBottlenecksEmitter.dispose();
-        this.onCozeApiLogEmitter.dispose();
+        this.onProficiencyProposalsEmitter.dispose();
+        this.onProficiencyHistoryEmitter.dispose();
+        this.onBottleneckHistoryEmitter.dispose();
+        this.onOracleJudgmentsEmitter.dispose();
         this.onMessageTraceEmitter.dispose();
         this.onPatrolPointPickingEmitter.dispose();
         this.onPatrolPointsSelectedEmitter.dispose();

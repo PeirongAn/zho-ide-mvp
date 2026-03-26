@@ -60,6 +60,11 @@ profiles:
       max_concurrent_tasks: 3
       decision_accuracy: 0.85
       avg_response_sec: 8.0
+    proficiency_overrides:
+      approve: 0.95
+      path_planning: 0.70
+      observe: 0.85
+      quick_command: 0.90
     metadata:
       station: control-room-A
     # UE 端对接说明：
@@ -70,6 +75,37 @@ profiles:
     #     { "entity_id": "BP_FirstPersonCharacter1_C_0",
     #       "category": "ENTITY_HUMAN", "action": "REG_REGISTER",
     #       "metadata": { "profile": "operator-01" } }
+
+  # ── 操作员 B：分配对照实验（相对 operator-01）────────────────
+  # UE metadata: { "profile": "operator-01-alloc-contrast" }
+  # 特点：审批 proficiency 低、路径规划高 → allocator 更少把人绑在「审批」类子任务上
+  operator-01-alloc-contrast:
+    display_name: 操作员B（对照）
+    authority_level: operator
+    devices:
+      - device_id: ring_b
+        type: ring
+        channels: [tap_command, haptic_alert]
+        constraints: { battery: 1.0 }
+      - device_id: xr_b
+        type: xr_glasses
+        channels: [spatial_view, ar_marking, gaze_select, video_feed]
+        constraints: { battery: 1.0 }
+      - device_id: glove_b
+        type: glove
+        channels: [gesture_control, hand_tracking, force_feedback]
+        constraints: { battery: 1.0 }
+    cognitive_profile:
+      max_concurrent_tasks: 3
+      decision_accuracy: 0.82
+      avg_response_sec: 10.0
+    proficiency_overrides:
+      approve: 0.35
+      path_planning: 0.95
+      observe: 0.80
+      quick_command: 0.75
+    metadata:
+      station: control-room-B
 
   # ── 指挥员李四（示例，仅 XR 眼镜 + 平板）────────────────────
   commander-01:

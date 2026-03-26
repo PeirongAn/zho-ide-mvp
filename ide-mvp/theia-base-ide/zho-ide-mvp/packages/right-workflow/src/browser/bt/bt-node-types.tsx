@@ -49,6 +49,19 @@ const STATUS_ICON: Record<BTNodeStatus, string> = {
     running: '',
     success: '\u2714',
     failure: '\u2718',
+    waiting_params: '\u270F',
+};
+
+const SKILL_ICON: Record<string, string> = {
+    navigate: '\u2794',
+    move: '\u2794',
+    scan: '\uD83D\uDCE1',
+    detect: '\uD83C\uDFAF',
+    patrol: '\uD83D\uDD04',
+    follow_by_path: '\u27A1',
+    follow_path: '\u27A1',
+    disarm: '\uD83D\uDCA3',
+    wait: '\u23F8',
 };
 
 function ProgressBar({ startedAt, estimatedDurationSec }: { startedAt: number; estimatedDurationSec: number }): React.ReactElement | null {
@@ -113,6 +126,7 @@ function BTNodeComponent({ data, selected }: NodeProps): React.ReactElement {
     const isRunning = nodeData.status === 'running';
     const isSuccess = nodeData.status === 'success';
     const isFailure = nodeData.status === 'failure';
+    const isWaitingParams = nodeData.status === 'waiting_params';
 
     const borderColor = statusMeta.color;
     const baseBg = category === 'composite' ? '#2a2d3e' : category === 'decorator' ? '#2d2a3e' : '#1e2a3e';
@@ -128,12 +142,14 @@ function BTNodeComponent({ data, selected }: NodeProps): React.ReactElement {
         color: '#e0e0e0',
         fontSize: '12px',
         fontFamily: 'var(--theia-ui-font-family, sans-serif)',
-        boxShadow: isRunning
+        boxShadow: isRunning || isWaitingParams
             ? `0 0 12px ${borderColor}, 0 0 4px ${borderColor}`
             : selected ? `0 0 8px ${borderColor}` : 'none',
         transform: category === 'decorator' ? 'rotate(0deg)' : undefined,
         position: 'relative',
-        animation: isRunning ? 'bt-pulse 1.8s ease-in-out infinite' : isFailure ? 'bt-shake 0.4s ease-in-out' : undefined,
+        animation: isRunning ? 'bt-pulse 1.8s ease-in-out infinite'
+            : isWaitingParams ? 'bt-pulse 2.5s ease-in-out infinite'
+            : isFailure ? 'bt-shake 0.4s ease-in-out' : undefined,
         transition: 'background 0.4s ease, border-color 0.3s ease, box-shadow 0.3s ease',
     };
 
@@ -192,8 +208,11 @@ function BTNodeComponent({ data, selected }: NodeProps): React.ReactElement {
 
             {/* intent supersedes action for HMTA-generated BTs; show both if present */}
             {(nodeData.intent || nodeData.action) && (
-                <div style={{ fontSize: '10px', color: '#90caf9' } as any}>
-                    {nodeData.intent || nodeData.action}
+                <div style={{ fontSize: '10px', color: '#90caf9', display: 'flex', alignItems: 'center', gap: 3 } as any}>
+                    {SKILL_ICON[(nodeData.intent || nodeData.action || '').toLowerCase()] && (
+                        <span>{SKILL_ICON[(nodeData.intent || nodeData.action || '').toLowerCase()]}</span>
+                    )}
+                    <span>{nodeData.intent || nodeData.action}</span>
                 </div>
             )}
 
@@ -262,6 +281,26 @@ function BTNodeComponent({ data, selected }: NodeProps): React.ReactElement {
                     )}
                     {isRunning && nodeData.timeout_sec && (
                         <HumanGateCountdown timeoutSec={nodeData.timeout_sec} startedAt={nodeData.startedAt} />
+                    )}
+                </div>
+            )}
+
+            {nodeData.type === 'precondition' && (
+                <div style={{ fontSize: '10px', color: '#ce93d8' } as any}>
+                    <span className="codicon codicon-shield" style={{ fontSize: 10, marginRight: 3 } as any} />
+                    {nodeData.intent || nodeData.action || 'precondition'}
+                    {nodeData.entity && <span style={{ color: '#80cbc4', marginLeft: 4 } as any}>{nodeData.entity}</span>}
+                </div>
+            )}
+
+            {isWaitingParams && (
+                <div style={{ fontSize: '10px', color: '#e65100', display: 'flex', alignItems: 'center', gap: 3, marginTop: 2 } as any}>
+                    <span className="codicon codicon-edit" style={{ fontSize: 10 } as any} />
+                    等待参数输入
+                    {nodeData.feedback && (
+                        <span style={{ fontSize: 9, color: '#ffb74d', marginLeft: 2 } as any}>
+                            ({typeof nodeData.feedback === 'string' ? nodeData.feedback.substring(0, 30) : ''})
+                        </span>
                     )}
                 </div>
             )}

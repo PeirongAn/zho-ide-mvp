@@ -8,7 +8,462 @@
     font-size: var(--theia-ui-font-size1);
     color: var(--theia-foreground);
     background-color: var(--theia-editor-background);
+    overflow: hidden;
+}
+
+/* ===== Tab Navigation ===== */
+
+.perf-tabs {
+    display: flex;
+    flex-shrink: 0;
+    border-bottom: 1px solid var(--theia-panel-border);
+    background-color: var(--theia-sideBar-background);
+    padding: 0 4px;
+    gap: 2px;
+}
+
+.perf-tab-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 6px 10px;
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--theia-descriptionForeground);
+    background: none;
+    border: none;
+    border-bottom: 2px solid transparent;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: color 0.15s, border-color 0.15s;
+    margin-bottom: -1px;
+}
+
+.perf-tab-btn:hover {
+    color: var(--theia-foreground);
+    background-color: var(--theia-list-hoverBackground);
+    border-radius: 3px 3px 0 0;
+}
+
+.perf-tab-btn--active {
+    color: var(--theia-foreground);
+    border-bottom-color: #5D6FD4;
+    font-weight: 600;
+}
+
+.perf-tab-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 16px;
+    height: 16px;
+    padding: 0 4px;
+    font-size: 10px;
+    font-weight: 700;
+    border-radius: 8px;
+    background-color: #5D6FD4;
+    color: #fff;
+}
+
+.perf-tab-content {
+    flex: 1;
     overflow-y: auto;
+    min-height: 0;
+}
+
+.perf-tab-section {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    padding: 8px;
+}
+
+/* ===== Section blocks ===== */
+
+.perf-section {
+    border: 1px solid var(--theia-panel-border);
+    border-radius: 4px;
+    background-color: var(--theia-sideBar-background);
+    margin-bottom: 8px;
+    overflow: hidden;
+}
+
+.perf-section-title {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 10px;
+    border-bottom: 1px solid var(--theia-panel-border);
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--theia-foreground);
+    background-color: var(--theia-editor-background);
+}
+
+.perf-section-title--highlight {
+    background-color: rgba(93, 111, 212, 0.08);
+    border-bottom-color: rgba(93, 111, 212, 0.3);
+}
+
+.perf-section-badge {
+    margin-left: auto;
+    font-size: 10px;
+    font-weight: 600;
+    padding: 1px 6px;
+    border-radius: 8px;
+}
+
+.perf-section-badge--green {
+    color: #57a757;
+    background: rgba(87, 167, 87, 0.12);
+}
+
+.perf-section-badge--blue {
+    color: #42a5f5;
+    background: rgba(66, 165, 245, 0.12);
+}
+
+/* ===== Mission Status Banner ===== */
+
+.perf-mission-banner {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 10px;
+    border-radius: 4px;
+    margin-bottom: 8px;
+    font-size: 12px;
+    border: 1px solid;
+}
+
+.perf-mission-banner--running {
+    background: rgba(76, 175, 80, 0.08);
+    border-color: rgba(76, 175, 80, 0.25);
+    color: #4caf50;
+}
+
+.perf-mission-banner--success {
+    background: rgba(76, 175, 80, 0.12);
+    border-color: rgba(76, 175, 80, 0.3);
+    color: #4caf50;
+}
+
+.perf-mission-banner--complete {
+    background: rgba(66, 165, 245, 0.08);
+    border-color: rgba(66, 165, 245, 0.25);
+    color: #42a5f5;
+}
+
+.perf-mission-banner-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: currentColor;
+    flex-shrink: 0;
+}
+
+.perf-mission-banner-dot--pulse {
+    animation: perf-pulse 1.5s ease-in-out infinite;
+}
+
+@keyframes perf-pulse {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50%       { opacity: 0.5; transform: scale(0.7); }
+}
+
+.perf-mission-banner-label {
+    font-weight: 600;
+}
+
+.perf-mission-banner-meta {
+    margin-left: auto;
+    font-size: 11px;
+    opacity: 0.75;
+}
+
+/* ===== Metrics Grid ===== */
+
+.perf-metrics-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(90px, 1fr));
+    gap: 6px;
+    margin-bottom: 8px;
+}
+
+.perf-metric-card {
+    border: 1px solid var(--theia-panel-border);
+    border-radius: 4px;
+    background-color: var(--theia-sideBar-background);
+    padding: 7px 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.perf-metric-card--active {
+    border-color: rgba(66, 165, 245, 0.4);
+    background-color: rgba(66, 165, 245, 0.05);
+}
+
+.perf-metric-label {
+    font-size: 10px;
+    color: var(--theia-descriptionForeground);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.perf-metric-value {
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--theia-foreground);
+    white-space: nowrap;
+}
+
+.perf-metric-value--blue  { color: #42a5f5; }
+.perf-metric-value--green { color: #4caf50; }
+.perf-metric-value--orange { color: #ffb74d; }
+.perf-metric-value--red   { color: #ef5350; }
+
+.perf-metric-sub {
+    font-size: 10px;
+    color: var(--theia-descriptionForeground);
+}
+
+/* ===== Empty State ===== */
+
+.perf-empty-state {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 40px 20px;
+    color: var(--theia-descriptionForeground);
+}
+
+.perf-empty-text {
+    font-size: 14px;
+    font-weight: 600;
+    margin-bottom: 4px;
+}
+
+.perf-empty-sub {
+    font-size: 12px;
+    opacity: 0.7;
+    text-align: center;
+}
+
+/* ===== History Card ===== */
+
+.perf-history-card {
+    padding: 8px 10px;
+}
+
+/* Time breakdown bar */
+.perf-time-bar-container {
+    display: flex;
+    height: 20px;
+    border-radius: 4px;
+    overflow: hidden;
+    margin-bottom: 10px;
+    font-size: 10px;
+    font-weight: 600;
+}
+
+.perf-time-bar-segment {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    white-space: nowrap;
+    padding: 0 4px;
+    min-width: 0;
+    color: rgba(255,255,255,0.9);
+    transition: flex 0.3s ease;
+}
+
+.perf-time-bar-segment--plan  { background: #5D6FD4; }
+.perf-time-bar-segment--exec  { background: #00B05D; }
+.perf-time-bar-segment--human { background: #ffb74d; color: #333; }
+
+/* ===== Task Table ===== */
+
+.perf-task-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 11px;
+    margin: 0;
+}
+
+.perf-task-table th {
+    padding: 4px 8px;
+    font-weight: 600;
+    color: var(--theia-descriptionForeground);
+    text-align: left;
+    border-bottom: 1px solid var(--theia-panel-border);
+    white-space: nowrap;
+    background-color: var(--theia-editor-background);
+}
+
+.perf-task-table td {
+    padding: 4px 8px;
+    border-bottom: 1px solid rgba(255,255,255,0.04);
+    vertical-align: middle;
+}
+
+.perf-task-table tr:last-child td {
+    border-bottom: none;
+}
+
+.perf-task-table tr:hover td {
+    background-color: var(--theia-list-hoverBackground);
+}
+
+.perf-task-intent {
+    max-width: 120px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.perf-task-status {
+    display: inline-block;
+    padding: 1px 6px;
+    border-radius: 8px;
+    font-size: 10px;
+    font-weight: 600;
+}
+
+.perf-task-status--completed,
+.perf-task-status--success { background: rgba(0,176,93,0.15); color: #00B05D; }
+.perf-task-status--failed,
+.perf-task-status--failure  { background: rgba(239,83,80,0.15); color: #ef5350; }
+.perf-task-status--skipped  { background: rgba(255,183,77,0.12); color: #ffb74d; }
+.perf-task-status--unknown  { background: rgba(128,128,128,0.12); color: #888; }
+.perf-task-status--partial  { background: rgba(255,183,77,0.12); color: #ffb74d; }
+
+/* ===== Bottleneck History ===== */
+
+.perf-bottleneck-list {
+    padding: 4px 0;
+}
+
+.perf-bottleneck-item {
+    padding: 6px 10px;
+    border-bottom: 1px solid rgba(255,255,255,0.04);
+}
+
+.perf-bottleneck-item:last-child {
+    border-bottom: none;
+}
+
+.perf-bottleneck-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 3px;
+}
+
+.perf-bottleneck-task {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--theia-foreground);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    max-width: 160px;
+}
+
+.perf-bottleneck-time {
+    font-size: 10px;
+    color: var(--theia-descriptionForeground);
+}
+
+.perf-bottleneck-row {
+    font-size: 11px;
+    color: var(--theia-descriptionForeground);
+    margin-bottom: 2px;
+}
+
+.perf-bottleneck-summary {
+    font-size: 10px;
+    color: var(--theia-descriptionForeground);
+    font-style: italic;
+    margin-top: 2px;
+}
+
+/* ===== Proficiency Log ===== */
+
+.perf-proficiency-log {
+    padding: 4px 0;
+}
+
+.perf-prof-log-item {
+    padding: 5px 10px;
+    border-bottom: 1px solid rgba(255,255,255,0.04);
+}
+
+.perf-prof-log-item:last-child {
+    border-bottom: none;
+}
+
+.perf-prof-log-header {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 3px;
+}
+
+.perf-prof-entity {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--theia-foreground);
+}
+
+.perf-prof-cap {
+    font-size: 10px;
+    color: var(--theia-descriptionForeground);
+    padding: 1px 5px;
+    border-radius: 8px;
+    border: 1px solid var(--theia-panel-border);
+}
+
+.perf-prof-status {
+    font-size: 10px;
+    font-weight: 600;
+    margin-left: auto;
+}
+
+.perf-prof-status--ok      { color: #00B05D; }
+.perf-prof-status--reject  { color: #ef5350; }
+.perf-prof-status--pending { color: #ffb74d; }
+
+.perf-prof-time {
+    font-size: 10px;
+    color: var(--theia-descriptionForeground);
+}
+
+.perf-prof-log-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 11px;
+}
+
+.perf-prof-change {
+    display: flex;
+    align-items: center;
+    font-weight: 600;
+    color: var(--theia-foreground);
+}
+
+.perf-prof-reason {
+    font-size: 10px;
+    color: var(--theia-descriptionForeground);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    flex: 1;
 }
 
 /* ===== 仪表盘头部 ===== */
@@ -897,4 +1352,348 @@
 @keyframes bt-dot-blink {
     0%, 100% { opacity: 1; transform: scale(1); }
     50%      { opacity: 0.4; transform: scale(0.7); }
+}
+
+/* ── Bottleneck Panel (capability tab) ────────────────────────────────────── */
+
+.perf-section-title--bottleneck {
+    background-color: rgba(255, 152, 0, 0.07);
+    border-bottom-color: rgba(255, 152, 0, 0.25);
+}
+
+.perf-section-badge--warn {
+    background: rgba(255, 152, 0, 0.15);
+    color: #ff9800;
+    border: 1px solid rgba(255, 152, 0, 0.35);
+    border-radius: 8px;
+    font-size: 10px;
+    font-weight: 600;
+    padding: 1px 6px;
+}
+
+.perf-bottleneck-task-id {
+    margin-left: auto;
+    font-size: 10px;
+    color: var(--theia-descriptionForeground);
+    font-weight: 400;
+    opacity: 0.7;
+}
+
+/* ── Oracle Panel ─────────────────────────────────────────────────────────── */
+
+.perf-section-title--oracle {
+    background-color: rgba(103, 58, 183, 0.08);
+    border-bottom-color: rgba(103, 58, 183, 0.25);
+}
+
+.perf-oracle-empty {
+    padding: 10px 12px;
+    font-size: 11px;
+    color: var(--theia-descriptionForeground);
+    display: flex;
+    align-items: center;
+}
+
+/* Accuracy summary row */
+.perf-oracle-accuracy-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    padding: 8px 10px;
+    border-bottom: 1px solid var(--theia-panel-border);
+}
+
+.perf-oracle-accuracy-chip {
+    display: flex;
+    align-items: center;
+    gap: 3px;
+    padding: 3px 8px;
+    border-radius: 10px;
+    background: var(--theia-editor-background);
+    border: 1px solid var(--theia-panel-border);
+    font-size: 11px;
+}
+
+.perf-oracle-acc-entity {
+    font-weight: 600;
+    color: var(--theia-foreground);
+}
+
+.perf-oracle-acc-sep {
+    color: var(--theia-descriptionForeground);
+    opacity: 0.5;
+}
+
+.perf-oracle-acc-cap {
+    color: var(--theia-descriptionForeground);
+}
+
+.perf-oracle-acc-val {
+    font-weight: 700;
+    font-size: 12px;
+    margin-left: 4px;
+}
+
+.perf-oracle-acc-val--good { color: #4caf50; }
+.perf-oracle-acc-val--warn { color: #ff9800; }
+.perf-oracle-acc-val--bad  { color: #ef5350; }
+
+.perf-oracle-acc-detail {
+    font-size: 10px;
+    color: var(--theia-descriptionForeground);
+    margin-left: 2px;
+}
+
+/* Judgment list */
+.perf-oracle-list {
+    display: flex;
+    flex-direction: column;
+    padding: 4px 0;
+}
+
+.perf-oracle-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    padding: 6px 12px;
+    border-bottom: 1px solid var(--theia-panel-border);
+    font-size: 11px;
+}
+
+.perf-oracle-item:last-child {
+    border-bottom: none;
+}
+
+.perf-oracle-outcome-icon {
+    font-size: 14px;
+    margin-top: 1px;
+    flex-shrink: 0;
+}
+
+.perf-oracle-item-body {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    flex: 1;
+    min-width: 0;
+}
+
+.perf-oracle-item-header {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    flex-wrap: wrap;
+}
+
+.perf-oracle-entity {
+    font-weight: 600;
+    color: var(--theia-foreground);
+}
+
+.perf-oracle-cap-dot {
+    color: var(--theia-descriptionForeground);
+    opacity: 0.5;
+}
+
+.perf-oracle-cap {
+    color: var(--theia-descriptionForeground);
+}
+
+.perf-oracle-outcome-label {
+    font-weight: 600;
+    margin-left: 4px;
+}
+
+.perf-oracle-verdict {
+    font-size: 10px;
+    font-weight: 600;
+    padding: 1px 6px;
+    border-radius: 8px;
+    margin-left: auto;
+}
+
+.perf-oracle-verdict--human {
+    background: rgba(103, 58, 183, 0.15);
+    color: #9c27b0;
+    border: 1px solid rgba(103, 58, 183, 0.3);
+}
+
+.perf-oracle-verdict--robot {
+    background: rgba(33, 150, 243, 0.12);
+    color: #42a5f5;
+    border: 1px solid rgba(33, 150, 243, 0.25);
+}
+
+.perf-oracle-item-meta {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--theia-descriptionForeground);
+    font-size: 10px;
+}
+
+.perf-oracle-source {
+    font-style: italic;
+}
+
+.perf-oracle-time {
+    opacity: 0.7;
+}
+
+.perf-oracle-confidence {
+    opacity: 0.6;
+}
+
+/* ── Oracle Phase 1: mission goal card ───────────────────────── */
+.perf-oracle-goal-card {
+    margin: 4px 0;
+    padding: 8px 10px;
+    border-radius: 6px;
+    background: var(--theia-input-background);
+    border: 1px solid var(--theia-input-border);
+}
+.perf-oracle-goal-header {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--theia-foreground);
+    margin-bottom: 4px;
+}
+.perf-oracle-goal-title {
+    flex: 1;
+}
+.perf-oracle-goal-objective {
+    font-size: 12px;
+    color: var(--theia-foreground);
+    margin-bottom: 6px;
+    line-height: 1.4;
+}
+.perf-oracle-goal-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+}
+.perf-oracle-goal-chip {
+    display: inline-flex;
+    align-items: center;
+    font-size: 11px;
+    padding: 2px 8px;
+    border-radius: 10px;
+    background: var(--theia-sideBar-background);
+    color: var(--theia-descriptionForeground);
+    border: 1px solid var(--theia-input-border);
+}
+.perf-oracle-goal-chip--confirm {
+    color: #ff9800;
+    border-color: #ff9800;
+    background: rgba(255, 152, 0, 0.08);
+}
+
+/* ── Oracle Phase 3: result card ────────────────────────────── */
+.perf-oracle-result-card {
+    margin: 6px 0 2px;
+    padding: 10px 12px;
+    border-radius: 6px;
+    border-left: 4px solid;
+    animation: perf-outcome-in 0.2s ease-out;
+}
+.perf-oracle-result-card.outcome--success { background: rgba(40, 167, 69, 0.1); border-color: #28a745; }
+.perf-oracle-result-card.outcome--failure { background: rgba(220, 53, 69, 0.1); border-color: #dc3545; }
+.perf-oracle-result-card.outcome--timeout { background: rgba(255, 152, 0, 0.1); border-color: #ff9800; }
+.perf-oracle-result-header {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 6px;
+}
+.perf-oracle-result-label {
+    font-size: 13px;
+    font-weight: 600;
+}
+.perf-oracle-result-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+}
+.perf-oracle-result-chip {
+    font-size: 11px;
+    padding: 2px 8px;
+    border-radius: 10px;
+    background: var(--theia-input-background);
+    color: var(--theia-descriptionForeground);
+    border: 1px solid var(--theia-input-border);
+}
+.perf-oracle-result-chip--confirmed {
+    color: #28a745;
+    border-color: #28a745;
+    background: rgba(40, 167, 69, 0.08);
+}
+
+/* ── Oracle 任务结果判定 banner ─────────────────────────────────── */
+.perf-mission-outcome {
+    margin: 6px 0 2px;
+    padding: 10px 12px;
+    border-radius: 6px;
+    border-left: 4px solid;
+    animation: perf-outcome-in 0.2s ease-out;
+}
+@keyframes perf-outcome-in {
+    from { opacity: 0; transform: translateY(-6px); }
+    to   { opacity: 1; transform: translateY(0); }
+}
+.perf-mission-outcome.outcome--success { background: rgba(40, 167, 69, 0.1); border-color: #28a745; }
+.perf-mission-outcome.outcome--failure { background: rgba(220, 53, 69, 0.1); border-color: #dc3545; }
+.perf-mission-outcome.outcome--timeout { background: rgba(255, 152, 0, 0.1); border-color: #ff9800; }
+
+.perf-mission-outcome-header {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 6px;
+}
+.perf-mission-outcome-icon { font-size: 15px; flex-shrink: 0; }
+.outcome--success .perf-mission-outcome-icon { color: #28a745; }
+.outcome--failure .perf-mission-outcome-icon { color: #dc3545; }
+.outcome--timeout .perf-mission-outcome-icon { color: #ff9800; }
+
+.perf-mission-outcome-label {
+    font-size: 13px;
+    font-weight: 600;
+    flex: 1;
+}
+.outcome--success .perf-mission-outcome-label { color: #28a745; }
+.outcome--failure .perf-mission-outcome-label { color: #dc3545; }
+.outcome--timeout .perf-mission-outcome-label { color: #ff9800; }
+
+.perf-mission-outcome-dismiss {
+    background: none;
+    border: none;
+    cursor: pointer;
+    padding: 0 2px;
+    color: var(--theia-descriptionForeground);
+    line-height: 1;
+    display: flex;
+    align-items: center;
+}
+.perf-mission-outcome-dismiss:hover { color: var(--theia-foreground); }
+
+.perf-mission-outcome-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+}
+.perf-mission-outcome-chip {
+    font-size: 11px;
+    padding: 2px 8px;
+    border-radius: 10px;
+    background: var(--theia-input-background);
+    color: var(--theia-descriptionForeground);
+    border: 1px solid var(--theia-input-border);
+}
+.perf-mission-outcome-chip--confirmed {
+    color: #28a745;
+    border-color: #28a745;
+    background: rgba(40, 167, 69, 0.08);
 }

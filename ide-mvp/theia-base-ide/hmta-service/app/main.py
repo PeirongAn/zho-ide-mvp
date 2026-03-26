@@ -17,16 +17,27 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import ValidationError
 
+from app.api.capability import router as capability_router
+from app.api.experiment import experiment_router
 from app.api.health import router as health_router
 from app.capability.registry import CapabilityRegistry
 from app.config import settings
+from app.log_setup import setup_logging
+from app.capability.allocator import set_experiment_controller
+from app.experiment.collector import PerformanceCollector
+from app.experiment.controller import ExperimentController
+from app.experiment.proficiency_store import ProficiencyStore
+from app.experiment.store import ExperimentStore
 from app.execution.command.command_resolver import CommandResolver
 from app.execution.command.device_adapter import DeviceAdapter
 from app.execution.command.human_adapter import HumanAdapter
 from app.execution.command.response_resolver import ResponseResolver
 from app.execution.engine import ExecutionEngine
 from app.execution.fsm.fsm_manager import FSMManager
+from app.execution.human_interaction.edit_handler import EditHandler
+from app.execution.human_interaction.intervention_handler import InterventionHandler
 from app.generation.graph.coordinator import get_graph
+from app.generation.graph.feedback_pipeline import build_feedback_graph
 from app.generation.graph.progress import publish_step, set_context
 from app.generation.service import build_initial_state, build_result_payload, build_task_record
 from app.schemas.api import GenerationRequest, GenerationTaskRecord
@@ -34,11 +45,7 @@ from app.zenoh_bridge import ZenohBridge
 
 # ── Logging setup ──────────────────────────────────────────────────────────────
 
-logging.basicConfig(
-    level=getattr(logging, settings.log_level.upper(), logging.INFO),
-    format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
-    stream=sys.stdout,
-)
+_log_run_dir = setup_logging(log_level=settings.log_level, logs_root="logs")
 logger = logging.getLogger("hmta")
 
 # ── FastAPI app ────────────────────────────────────────────────────────────────
@@ -58,6 +65,13 @@ class AppState:
         self.command_resolver: CommandResolver | None = None
         self.response_resolver: ResponseResolver | None = None
         self.engine: ExecutionEngine | None = None
+        self.edit_handler: EditHandler | None = None
+        self.intervention_handler: InterventionHandler | None = None
+        self.experiment_store: ExperimentStore | None = None
+        self.proficiency_store: ProficiencyStore | None = None
+        self.experiment_controller: ExperimentController | None = None
+        self.performance_collector: PerformanceCollector | None = None
+        self.oracle_service = None
         self.task_registry: dict[str, dict] = {}
         self.main_loop: asyncio.AbstractEventLoop | None = None
 
@@ -97,12 +111,14 @@ _HUMAN_DIRECTIVE_CAPABILITIES = {
     "observe", "observation", "reconnaissance", "survey",
     "command.override", "override", "manual_control",
     "system.report", "report",
+    "goal_confirmation",
 }
 
 # ── Startup / Shutdown ─────────────────────────────────────────────────────────
 
 async def _startup() -> None:
     logger.info("HMTA Service starting…")
+    logger.info("📁 Log directory: %s", _log_run_dir.resolve())
     _state.main_loop = asyncio.get_running_loop()
     app_fastapi.state.main_loop = _state.main_loop
 
@@ -137,6 +153,81 @@ async def _startup() -> None:
         zenoh_bridge=_state.zenoh_bridge,
         response_resolver=_state.response_resolver,
     ).start()
+
+    # 4b. Start human interaction handlers (edit + intervention)
+    _state.edit_handler = EditHandler(
+        zenoh=_state.zenoh_bridge,
+        engine=_state.engine,
+    )
+    _state.edit_handler.start()
+
+    _state.intervention_handler = InterventionHandler(
+        zenoh=_state.zenoh_bridge,
+        engine=_state.engine,
+    )
+    _state.intervention_handler.start()
+
+    # 4c. Experiment data collection
+    _state.experiment_store = ExperimentStore()
+    _state.performance_collector = PerformanceCollector(
+        store=_state.experiment_store,
+        zenoh=_state.zenoh_bridge,
+    )
+    _state.engine.set_performance_collector(_state.performance_collector)
+
+    # 4d. Experiment controller (plan management + allocation overrides)
+    _state.experiment_controller = ExperimentController()
+    set_experiment_controller(_state.experiment_controller)
+
+    # 4e. Dynamic reallocation callback
+    _state.engine.set_reallocation_callback(_on_reallocation_trigger)
+    logger.info("Experiment store + controller + performance collector initialised")
+
+    # 4e-2. Unified proficiency store (same experiments.db, three new tables)
+    _state.proficiency_store = ProficiencyStore()
+    persisted_proficiency = _state.proficiency_store.load_all_current()
+    if persisted_proficiency:
+        _state.capability_registry.load_persisted_proficiency(persisted_proficiency)
+        logger.info(
+            "Restored %d persisted proficiency values into CapabilityRegistry",
+            len(persisted_proficiency),
+        )
+
+    # 4e-3. Oracle service (ground-truth capability judgment)
+    try:
+        _oracle_cfg = _load_capability_ontology_config()
+        from app.oracle.ground_truth_store import GroundTruthStore
+        from app.oracle.oracle_service import OracleService
+
+        _ground_truth_store = GroundTruthStore()
+        _state.oracle_service = OracleService(
+            zenoh=_state.zenoh_bridge,
+            ground_truth=_ground_truth_store,
+            config=_oracle_cfg,
+            store=_state.proficiency_store,
+        )
+        _state.engine.set_oracle_service(_state.oracle_service)
+        _state.zenoh_bridge.subscribe_ground_truth(
+            _state.oracle_service.on_ground_truth_received,
+        )
+        logger.info("OracleService initialised and wired")
+    except Exception:
+        logger.exception("OracleService setup failed — oracle judgments disabled")
+
+    # 4f. Feedback pipeline (capability learning after mission conclusion)
+    try:
+        _capability_ontology_cfg = _load_capability_ontology_config()
+        feedback_graph = build_feedback_graph(
+            _state.zenoh_bridge,
+            _state.capability_registry,
+            _capability_ontology_cfg,
+            store=_state.proficiency_store,
+        )
+        _state.engine.set_feedback_pipeline(feedback_graph)
+        _state.zenoh_bridge.subscribe_proposal_confirmations(_apply_confirmed_handler)
+        logger.info("Feedback pipeline compiled and wired")
+    except Exception:
+        logger.exception("Feedback pipeline setup failed — capability learning disabled")
 
     # 5. Warm up the LangGraph compilation (avoids "unhashable type: dict" on first call)
     try:
@@ -178,7 +269,11 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.zenoh_bridge = _state.zenoh_bridge
     app.state.fsm_manager = _state.fsm_manager
     app.state.task_registry = _state.task_registry
+    app.state.capability_registry = _state.capability_registry
     await _startup()
+    app.state.experiment_store = _state.experiment_store
+    app.state.proficiency_store = _state.proficiency_store
+    app.state.experiment_controller = _state.experiment_controller
     try:
         yield
     finally:
@@ -200,6 +295,8 @@ app_fastapi.add_middleware(
 )
 
 app_fastapi.include_router(health_router)
+app_fastapi.include_router(capability_router)
+app_fastapi.include_router(experiment_router)
 
 
 # ── Generation request handler ────────────────────────────────────────────────
@@ -277,9 +374,17 @@ def _store_task_record(record: GenerationTaskRecord) -> None:
 
 
 async def _run_generation(request: dict) -> GenerationTaskRecord:
+    import time as _time
+    mission_started_at = _time.time() * 1000  # epoch ms
+
     bridge = _state.zenoh_bridge
     task_id = request.get("task_id", "unknown")
-    logger.info("Generation request received: task_id=%s", task_id)
+    logger.info("Generation request received: task_id=%s (mission_started_at=%.0f)", task_id, mission_started_at)
+
+    bridge.publish("zho/bt/mission_started", {
+        "mission_started_at": mission_started_at,
+        "task_id": task_id,
+    })
 
     try:
         payload = GenerationRequest.model_validate(request)
@@ -301,13 +406,31 @@ async def _run_generation(request: dict) -> GenerationTaskRecord:
         bridge.publish_progress(task_id, "pipeline", "started",
                                 message="已发送请求到 HMTA Service，开始生成管线…")
 
+        planning_start = _time.monotonic()
         final_state = await graph.ainvoke(
             initial_state,
             config={"callbacks": [_make_progress_callback(task_id, bridge)]},
         )
+        planning_duration_ms = int((_time.monotonic() - planning_start) * 1000)
+        logger.info("Planning completed in %dms for task_id=%s", planning_duration_ms, task_id)
 
         result = build_task_record(task_id, final_state)
         _store_task_record(result)
+
+        n_alloc = len(result.allocation_trace or [])
+        if n_alloc:
+            logger.info(
+                "Generation allocation_trace: task_id=%s subtasks_traced=%d (see result payload / Zenoh)",
+                task_id,
+                n_alloc,
+            )
+
+        # Notify collector of generation results (extract f_i, x_i)
+        if _state.performance_collector:
+            try:
+                _state.performance_collector.on_generation_complete(task_id, final_state)
+            except Exception:
+                logger.exception("PerformanceCollector.on_generation_complete failed")
 
         if result.status != "loaded":
             logger.warning("Generation produced invalid BT: task_id=%s", task_id)
@@ -321,11 +444,49 @@ async def _run_generation(request: dict) -> GenerationTaskRecord:
             bt_json=result.behavior_tree or {},
             bb_init=result.blackboard_init,
             fsm_defs=result.fsm_definitions,
+            task_id=task_id,          # align engine._task_id with PerformanceCollector
         )
+
+        # Write mission timing to Blackboard for engine to read at conclusion
+        import py_trees
+        bb_storage = py_trees.blackboard.Blackboard.storage
+        bb_storage["/mission_started_at"] = mission_started_at
+        bb_storage["mission_started_at"] = mission_started_at
+        bb_storage["/planning_duration_ms"] = planning_duration_ms
+        bb_storage["planning_duration_ms"] = planning_duration_ms
+
+        # Inject planning phase into the Gantt profiler (system lane)
+        _state.engine.inject_planning_record(planning_duration_ms, mission_started_at)
+
+        # Sync capabilities from the HyperGraph-backed registry into
+        # CommandResolver so dispatch works even if UE registration
+        # events were published before this service subscribed.
+        if _state.command_resolver and _state.capability_registry:
+            _state.command_resolver.sync_capabilities_from_graph(
+                _state.capability_registry,
+            )
+
+        # Re-push detection config now that the schema is fully populated.
+        # (The first push inside engine.load() may have found an empty schema
+        # if entity registry events arrived after this service started.)
+        if _state.engine:
+            _state.engine.push_detection_configs_now()
 
         n_nodes = len((result.behavior_tree or {}).get("nodes", {}))
         publish_step("bt_loaded", "completed",
                      message=f"行为树已加载, {n_nodes} 个节点, 等待审批执行")
+
+        if _state.oracle_service:
+            _objective = (payload.task_context or {}).get("objective", "")
+            _mission_goal = final_state.get("mission_goal")
+            _entity_ids = [e.get("entity_id", e.get("entityId", "")) for e in (payload.entities or [])]
+            _task_queue = (result.blackboard_init or {}).get("entries", {}).get("task_queue", [])
+            _state.oracle_service.publish_mission_goal(
+                objective=_objective,
+                mission_goal=_mission_goal,
+                task_count=len(_task_queue) if isinstance(_task_queue, list) else 0,
+                entities=[e for e in _entity_ids if e],
+            )
 
         bridge.publish_generation_result(task_id, build_result_payload(result))
         logger.info(
@@ -460,6 +621,8 @@ def _on_entity_registry(entity_id: str, data: dict) -> None:
                 payload["devices"] = profile.get("devices", [])
                 if not payload.get("cognitive_profile"):
                     payload["cognitive_profile"] = profile.get("cognitive_profile", {})
+                if profile.get("proficiency_overrides"):
+                    payload["proficiency_overrides"] = profile["proficiency_overrides"]
                 # Preserve UE metadata but merge profile metadata for missing keys
                 merged_meta = {**profile.get("metadata", {}), **(payload.get("metadata") or {})}
                 payload["metadata"] = merged_meta
@@ -483,8 +646,26 @@ def _on_entity_registry(entity_id: str, data: dict) -> None:
     else:
         # Robot registration
         payload = {"entity_id": entity_id, **data}
-        if data.get("structured_capabilities") or data.get("capabilities"):
+        # Log the full raw payload to diagnose capability registration issues
+        sc = data.get("structured_capabilities") or data.get("structuredCapabilities", [])
+        flat = data.get("capabilities", [])
+        logger.info(
+            "[Registry] robot %s raw payload keys=%s  structured_caps=%s  flat_caps=%s",
+            entity_id,
+            sorted(data.keys()),
+            [c.get("name") or c.get("id") if isinstance(c, dict) else c for c in sc],
+            flat,
+        )
+        if sc or flat:
+            # Normalise: HMTA registry.register_entity only reads snake_case fields
+            if not data.get("structured_capabilities") and sc:
+                payload["structured_capabilities"] = list(sc)
             _state.capability_registry.register_entity(payload)
+        else:
+            logger.warning(
+                "[Registry] robot %s has NO capabilities in payload — check UE ZenohCap component field names",
+                entity_id,
+            )
 
     # Legacy sync for command_resolver
     if _state.command_resolver:
@@ -494,6 +675,9 @@ def _on_entity_registry(entity_id: str, data: dict) -> None:
             cr_payload["entity_type"] = "human"
         elif not is_object:
             cr_payload["entity_type"] = "robot"
+            # Normalise camelCase → snake_case so CommandResolver can find caps
+            if not cr_payload.get("structured_capabilities") and cr_payload.get("structuredCapabilities"):
+                cr_payload["structured_capabilities"] = cr_payload["structuredCapabilities"]
         _state.command_resolver.register_entity(cr_payload)
 
     logger.debug("[Registry] processed: %s (human=%s)", entity_id, is_human)
@@ -529,6 +713,96 @@ def _on_entity_state(entity_id: str, data: dict) -> None:
         else:
             payload["entity_type"] = "robot"
         _state.command_resolver.register_entity(payload)
+
+
+# ── Capability ontology config loader ─────────────────────────────────────────
+
+_CAPABILITY_ONTOLOGY_YAML = Path(__file__).resolve().parents[1] / "configs" / "capability-ontology.yaml"
+
+
+def _load_capability_ontology_config() -> dict:
+    """Load capability-ontology.yaml and return the full config dict."""
+    if not _CAPABILITY_ONTOLOGY_YAML.exists():
+        return {}
+    with open(_CAPABILITY_ONTOLOGY_YAML, encoding="utf-8") as f:
+        return yaml.safe_load(f) or {}
+
+
+# ── Feedback pipeline confirmation handler ─────────────────────────────────────
+
+def _apply_confirmed_handler(data: dict) -> None:
+    """Apply human-confirmed proficiency proposals to the CapabilityRegistry.
+
+    Expected payload::
+
+        {
+            "task_id": "...",
+            "confirmations": [
+                {"entity_id": "...", "capability_id": "...", "approved_proficiency": 0.72},
+                ...
+            ]
+        }
+    """
+    task_id = data.get("task_id", "unknown")
+    confirmations: list[dict] = data.get("confirmations") or []
+    registry = _state.capability_registry
+    store = _state.proficiency_store
+
+    applied = 0
+    for conf in confirmations:
+        entity_id = conf.get("entity_id", "")
+        cap_id = conf.get("capability_id", "")
+        new_prof = conf.get("approved_proficiency")
+        accepted = conf.get("accepted", True)  # default True when approved_proficiency is present
+        if not entity_id or not cap_id or new_prof is None:
+            continue
+        try:
+            registry.update_proficiency(entity_id, cap_id, float(new_prof))
+            applied += 1
+        except Exception:
+            logger.exception(
+                "[Feedback] update_proficiency failed: %s/%s", entity_id, cap_id
+            )
+        if store is not None:
+            try:
+                store.confirm_proposal(
+                    task_id=task_id,
+                    entity_id=entity_id,
+                    capability_id=cap_id,
+                    confirmed_value=float(new_prof),
+                    accepted=bool(accepted),
+                )
+            except Exception:
+                logger.exception(
+                    "[Feedback] confirm_proposal failed: %s/%s", entity_id, cap_id
+                )
+
+    logger.info(
+        "[Feedback] applied %d/%d confirmed proficiency updates for task_id=%s",
+        applied, len(confirmations), task_id,
+    )
+
+    # Publish the human_confirm step as done so the frontend step-strip updates
+    if _state.zenoh_bridge and task_id != "unknown":
+        _state.zenoh_bridge.publish_progress(task_id, "human_confirm", "completed",
+                                              message=f"已确认 {applied} 项能力更新")
+
+
+# ── Dynamic reallocation callback ──────────────────────────────────────────────
+
+def _on_reallocation_trigger(triggers: list[dict]) -> None:
+    """Called by ExecutionEngine when reallocation conditions are detected."""
+    for trigger in triggers:
+        reason = trigger.get("reason", "unknown")
+        entity_id = trigger.get("entity_id", "")
+        logger.warning(
+            "[Realloc] trigger: reason=%s entity=%s details=%s",
+            reason, entity_id, trigger,
+        )
+        _state.zenoh_bridge.publish(
+            "zho/allocation/reallocation_trigger",
+            {"reason": reason, "entity_id": entity_id, **trigger},
+        )
 
 
 # ── CLI entrypoint ─────────────────────────────────────────────────────────────

@@ -15,6 +15,9 @@ import { PlanReviewPanel } from './plan-review/plan-review-widget';
 import { PlanService, PlanServiceClient } from 'zho-ai/lib/common/plan-service';
 import { ProposedPlan, MissionGoal, DecisionType } from 'zho-ai/lib/common/plan-protocol';
 import { NodePanelService } from 'zho-node-panel/lib/browser/node-panel-service';
+import { MINIMAP_ID } from 'zho-node-panel/lib/common/protocol';
+import { ApplicationShell } from '@theia/core/lib/browser/shell/application-shell';
+import { WidgetManager } from '@theia/core/lib/browser/widget-manager';
 import { DisposableCollection } from '@theia/core';
 
 import './style.css';
@@ -70,6 +73,41 @@ interface BTHumanGateAction {
 /** @deprecated alias */
 type GanttHumanAction = BTHumanGateAction;
 
+interface ParamRequestItem {
+    name: string;
+    type: string;
+    input_mode?: string;
+    description: string;
+    enum?: string[];
+}
+
+interface BTParamRequest {
+    node_id: string;
+    tree_id: string;
+    intent: string;
+    entity_id: string;
+    missing_params: ParamRequestItem[];
+}
+
+interface ZoneSummary {
+    id: string;
+    display_name: string;
+    type: string;
+    floor: number;
+    shape: string;
+    center: { x: number; y: number; z?: number };
+    radius?: number;
+    navigable: boolean;
+    tags?: string[];
+}
+
+interface TopologyEdge {
+    from: string;
+    to: string;
+    type?: string;
+    connects_floors?: boolean;
+}
+
 interface ContextCheckResult {
     ready: boolean;
     context: {
@@ -79,6 +117,10 @@ interface ContextCheckResult {
             obstacles: any[];
             hasNavMesh?: boolean;
             navMeshSummary?: string;
+            zones?: ZoneSummary[];
+            topology?: TopologyEdge[];
+            floors?: { floor: number; name: string; z_range?: [number, number] }[];
+            sceneName?: string;
         };
         executors: {
             machines: any[];
@@ -136,6 +178,10 @@ export class TaskPanelWidget extends ReactWidget implements PlanServiceClient, E
     protected ganttHumanAction: BTHumanGateAction | null = null;
     protected ganttPlanReceived = false;
 
+    // 参数请求（Skill Model: waiting_params state）
+    protected pendingParamRequest: BTParamRequest | null = null;
+    protected paramFormValues: Record<string, any> = {};
+
     // 行为树规划上下文流程
     protected ganttPlanningState: GanttPlanningState = 'idle';
     protected ganttContextResult: ContextCheckResult | null = null;
@@ -165,6 +211,22 @@ export class TaskPanelWidget extends ReactWidget implements PlanServiceClient, E
         { id: 'bt_loaded',    name: '行为树加载 (BT Loaded)',    status: 'idle' },
     ];
 
+    // 回溯分析进度 (Feedback LangGraph)
+    protected feedbackSteps: Array<{
+        id: string;
+        name: string;
+        status: 'idle' | 'active' | 'done' | 'error';
+        durationMs?: number;
+        startedAt?: number;
+        message?: string;
+    }> = [
+        { id: 'metrics_aggregator',   name: '指标聚合 (Metrics)',       status: 'idle' },
+        { id: 'bottleneck_analyzer',  name: '瓶颈分析 (Bottleneck)',    status: 'idle' },
+        { id: 'proficiency_proposer', name: '能力评估 (Proficiency)',   status: 'idle' },
+        { id: 'human_confirm',        name: '人工确认 (Confirmation)',  status: 'idle' },
+    ];
+    protected feedbackProgressExpanded: boolean = true;
+
     // Allocator 分配结果
     protected allocationTrace: Array<{
         subtask_id: string;
@@ -183,6 +245,10 @@ export class TaskPanelWidget extends ReactWidget implements PlanServiceClient, E
     protected generationMaxIterations: number = 3;
     protected generationProgressExpanded: boolean = false;
 
+    // 规划阶段时间统计
+    protected planningStartedAt?: number;
+    protected planningTotalMs?: number;
+
     // 路径规划待确认
     protected pendingPathPlan: {
         entityId: string;
@@ -199,6 +265,12 @@ export class TaskPanelWidget extends ReactWidget implements PlanServiceClient, E
 
     @inject(NodePanelService) @optional()
     protected readonly nodePanelService: NodePanelService | undefined;
+
+    @inject(WidgetManager) @optional()
+    protected readonly widgetManager: WidgetManager | undefined;
+
+    @inject(ApplicationShell) @optional()
+    protected readonly shell: ApplicationShell | undefined;
 
     protected readonly taskMonitorDisposables = new DisposableCollection();
 
@@ -332,7 +404,7 @@ export class TaskPanelWidget extends ReactWidget implements PlanServiceClient, E
         this.isProcessing = true;
         this.update();
 
-        if (this.isBTPlanIntent(input)) {
+        if (this.nodePanelService) {
             await this.handleGanttPlanRequest(input);
         } else if (this.wsClient && this.wsClient.readyState === WebSocket.OPEN) {
             await this.handleAgentInput(input);
@@ -369,6 +441,10 @@ export class TaskPanelWidget extends ReactWidget implements PlanServiceClient, E
         this.ganttContextResult = null;
         this.ganttContextOverrides = null;
         this.agentState = 'thinking';
+
+        if (this.nodePanelService.signalMissionStarted) {
+            this.nodePanelService.signalMissionStarted(input);
+        }
 
         this.addAssistantMessage(
             `正在收集规划上下文...\n\n` +
@@ -541,6 +617,99 @@ export class TaskPanelWidget extends ReactWidget implements PlanServiceClient, E
         this.addSystemMessage(`[人机协同] 已拒绝: ${action.taskName || action.gateDescription || nodeId}`);
         this.logToOutput(`[行为树] 人工门控拒绝: ${nodeId}`);
         this.ganttHumanAction = null;
+        this.update();
+    };
+
+    // ===== 参数请求处理 =====
+
+    protected handleParamFormChange = (paramName: string, value: any): void => {
+        this.paramFormValues = { ...this.paramFormValues, [paramName]: value };
+        this.update();
+    };
+
+    /** 单个参数是否应在辅助地图上选路径点（与 HMTA capability input_mode 对齐） */
+    protected isMinimapWaypointParam(p: ParamRequestItem): boolean {
+        const mode = (p.input_mode || 'text_input').toLowerCase();
+        if (mode === 'path_draw' || mode === 'region_select' || mode === 'point_pick') return true;
+        if (p.name === 'waypoints' || p.name === 'end' || p.name === 'goal' || p.name === 'target' || p.name === 'destination') return true;
+        const t = (p.type || '').toLowerCase();
+        return (t.includes('array') && t.includes('vec3')) || t === 'vec3';
+    }
+
+    /** follow_by_path / patrol 等：waypoints 需在「辅助地图」上选点，不在此面板手输 JSON */
+    protected paramRequestNeedsMinimapWaypoints(req: BTParamRequest | null): boolean {
+        if (!req?.missing_params?.length) return false;
+        return req.missing_params.some(p => this.isMinimapWaypointParam(p));
+    }
+
+    protected async revealMinimapForParams(): Promise<void> {
+        if (!this.widgetManager || !this.shell) return;
+        try {
+            const w = await this.widgetManager.getOrCreateWidget(MINIMAP_ID);
+            this.shell.revealWidget(w.id);
+        } catch (e) {
+            console.warn('[TaskPanel] 无法打开辅助地图面板:', e);
+        }
+    }
+
+    protected handleParamMinimapPickAgain = (): void => {
+        if (!this.nodePanelService || !this.pendingParamRequest) return;
+        if (!this.paramRequestNeedsMinimapWaypoints(this.pendingParamRequest)) return;
+        this.nodePanelService.startPatrolPointPicking();
+        void this.revealMinimapForParams();
+        this.addSystemMessage('[参数] 请在「辅助地图」上依次点击添加路径点，完成后点击地图工具栏的「确认」。');
+        this.update();
+    };
+
+    private static readonly SINGLE_POINT_PARAMS = new Set(['end', 'goal', 'target', 'destination', 'start', 'point']);
+
+    protected handleParamSubmit = (): void => {
+        if (!this.pendingParamRequest || !this.nodePanelService) return;
+        const req = this.pendingParamRequest;
+        if (this.paramRequestNeedsMinimapWaypoints(req)) {
+            const wps = this.paramFormValues.waypoints;
+            if (!Array.isArray(wps) || wps.length === 0) {
+                this.addSystemMessage('[参数] 请先在「辅助地图」上选择至少一个路径点，或点击「在地图上选点」。');
+                this.update();
+                return;
+            }
+        }
+
+        const finalParams = { ...this.paramFormValues };
+        const wps = finalParams.waypoints;
+        if (Array.isArray(wps) && wps.length > 0) {
+            for (const mp of (req.missing_params || [])) {
+                if (TaskPanelWidget.SINGLE_POINT_PARAMS.has(mp.name)) {
+                    const pt = wps[0];
+                    if (pt && typeof pt === 'object' && 'x' in pt) {
+                        finalParams[mp.name] = { x: pt.x, y: pt.y, z: pt.z ?? 0 };
+                    }
+                }
+            }
+            const hasArrayParam = (req.missing_params || []).some(
+                p => p.name === 'waypoints' || ((p.type || '').toLowerCase().includes('array'))
+            );
+            if (!hasArrayParam) {
+                delete finalParams.waypoints;
+            }
+        }
+
+        this.nodePanelService.sendBTParamResponse(req.node_id, req.tree_id, finalParams);
+        this.addSystemMessage(
+            `[参数提交] 已提交参数: ${Object.keys(finalParams).join(', ')}`
+        );
+        this.logToOutput(`[行为树] 参数提交: node=${req.node_id}, params=${JSON.stringify(finalParams)}`);
+        this.pendingParamRequest = null;
+        this.paramFormValues = {};
+        this.update();
+    };
+
+    protected handleParamCancel = (): void => {
+        if (this.pendingParamRequest && this.paramRequestNeedsMinimapWaypoints(this.pendingParamRequest)) {
+            this.nodePanelService?.cancelPatrolPointPicking();
+        }
+        this.pendingParamRequest = null;
+        this.paramFormValues = {};
         this.update();
     };
 
@@ -819,6 +988,7 @@ export class TaskPanelWidget extends ReactWidget implements PlanServiceClient, E
                 this.update();
             })
         );
+
     }
 
     protected subscribeWorkflowCatalog(): void {
@@ -946,6 +1116,16 @@ export class TaskPanelWidget extends ReactWidget implements PlanServiceClient, E
         this.taskMonitorDisposables.push(
             this.nodePanelService.onPatrolPointsSelected((points: { x: number; y: number; z: number }[]) => {
                 console.log(`[TaskPanel] onPatrolPointsSelected: ${points.length} points, state=${this.ganttPlanningState}, hasContext=${!!this.ganttContextResult}`);
+                // BT 参数请求：follow_by_path 等 waypoints 由辅助地图选点写入
+                if (this.pendingParamRequest && this.paramRequestNeedsMinimapWaypoints(this.pendingParamRequest) && points.length > 0) {
+                    this.paramFormValues = { ...this.paramFormValues, waypoints: points };
+                    this.addSystemMessage(
+                        `[参数] 已在地图上选择 ${points.length} 个路径点，请在本卡片点击「提交参数」。`
+                    );
+                    this.logToOutput(`[行为树] 参数 waypoints: ${points.length} 点（来自辅助地图）`);
+                    this.update();
+                    return;
+                }
                 if (this.ganttPlanningState === 'context_preview') {
                     const patrolPoints = points.map((p, i) => ({
                         id: `patrol_${i}`,
@@ -978,16 +1158,21 @@ export class TaskPanelWidget extends ReactWidget implements PlanServiceClient, E
             this.nodePanelService.onBTPlanResult((data: any) => {
                 const plan = data.plan || data.tree;
                 if (data.success && plan) {
+                    if (this.planningStartedAt) {
+                        this.planningTotalMs = Date.now() - this.planningStartedAt;
+                    }
                     this.ganttPlanReceived = true;
                     this.ganttPlanningState = 'plan_received';
                     const nodeCount = Object.keys(plan.nodes || {}).length;
                     const source = data.fromCache ? '(从缓存加载)' : '';
+                    const timingStr = this.planningTotalMs !== undefined
+                        ? ` · 规划耗时 ${(this.planningTotalMs / 1000).toFixed(1)}s` : '';
                     this.addSystemMessage(
-                        `[行为树] 方案已生成${source}: 「${plan.name || '任务分配方案'}」\n` +
+                        `[行为树] 方案已生成${source}${timingStr}: 「${plan.name || '任务分配方案'}」\n` +
                         `  ${nodeCount} 个节点\n` +
                         `  → 请在右侧「任务」Tab 查看和编辑`
                     );
-                    this.logToOutput(`[行为树] 方案${source}: ${plan.name}, ${nodeCount} nodes`);
+                    this.logToOutput(`[行为树] 方案${source}: ${plan.name}, ${nodeCount} nodes${timingStr}`);
                 } else {
                     this.ganttPlanningState = 'idle';
                     this.addSystemMessage(`[行为树] 方案生成失败: ${data.error || '未知错误'}`);
@@ -1007,6 +1192,27 @@ export class TaskPanelWidget extends ReactWidget implements PlanServiceClient, E
                     `  动作: ${data.action} · 执行者: ${data.executorId}`
                 );
                 this.logToOutput(`[行为树] 人工门控触发: ${data.taskName} (${data.action})`);
+                this.update();
+            })
+        );
+
+        this.taskMonitorDisposables.push(
+            this.nodePanelService.onBTParamRequest((data: BTParamRequest) => {
+                this.pendingParamRequest = data;
+                this.paramFormValues = {};
+                const paramNames = (data.missing_params || []).map(p => p.name).join(', ');
+                this.addSystemMessage(
+                    `[参数请求] 技能「${data.intent}」(${data.entity_id}) 需要参数输入:\n` +
+                    `  ${paramNames}`
+                );
+                this.logToOutput(`[行为树] 参数请求: ${data.intent} (node=${data.node_id}), missing: ${paramNames}`);
+                if (this.paramRequestNeedsMinimapWaypoints(data) && this.nodePanelService) {
+                    this.nodePanelService.startPatrolPointPicking();
+                    void this.revealMinimapForParams();
+                    this.addSystemMessage(
+                        `[参数] 路径点请在右侧「辅助地图」中用鼠标依次点击添加，完成后在地图工具栏点击「确认」，再回此处提交。`
+                    );
+                }
                 this.update();
             })
         );
@@ -1048,6 +1254,8 @@ export class TaskPanelWidget extends ReactWidget implements PlanServiceClient, E
                 }
 
                 const foundStep = this.generationSteps.find(s => s.id === stepId);
+                const foundFeedbackStep = this.feedbackSteps.find(s => s.id === stepId);
+
                 if (foundStep) {
                     foundStep.status = status === 'started' ? 'active'
                         : status === 'completed' ? 'done'
@@ -1058,8 +1266,22 @@ export class TaskPanelWidget extends ReactWidget implements PlanServiceClient, E
                     if (message) foundStep.message = message;
                 }
 
-                if (status === 'started') {
+                if (foundFeedbackStep) {
+                    foundFeedbackStep.status = status === 'started' ? 'active'
+                        : status === 'completed' ? 'done'
+                        : status === 'error' ? 'error'
+                        : foundFeedbackStep.status;
+                    if (status === 'started') foundFeedbackStep.startedAt = Date.now();
+                    if (duration_ms !== undefined) foundFeedbackStep.durationMs = duration_ms;
+                    if (message) foundFeedbackStep.message = message;
+                }
+
+                // 只有已知规划步骤才切换状态和打点（过滤 goal_confirmation 等外部步骤）
+                if (status === 'started' && foundStep) {
                     this.ganttPlanningState = 'generating';
+                    if (!this.planningStartedAt) {
+                        this.planningStartedAt = Date.now();
+                    }
                 }
                 this.update();
             })
@@ -1094,6 +1316,53 @@ export class TaskPanelWidget extends ReactWidget implements PlanServiceClient, E
                 }
             })
         );
+
+        if ((this.nodePanelService as any).onMissionSummary) {
+            this.taskMonitorDisposables.push(
+                (this.nodePanelService as any).onMissionSummary((_data: any) => {
+                    this.ganttPlanningState = 'idle';
+                    this.ganttContextResult = null;
+                    this.ganttHumanAction = null;
+                    this.ganttPlanReceived = false;
+                    this.ganttObjective = '';
+                    this.ganttContextOverrides = null;
+                    this.pendingParamRequest = null;
+                    this.isProcessing = false;
+                    this.agentState = 'idle';
+                    this.resetGenerationSteps();
+                    this.addSystemMessage('[任务] 任务已结束');
+                    this.update();
+                })
+            );
+        }
+
+        this.taskMonitorDisposables.push(
+            this.nodePanelService.onBTCompleted((_data: any) => {
+                this.ganttPlanningState = 'idle';
+                this.ganttHumanAction = null;
+                this.pendingParamRequest = null;
+                this.isProcessing = false;
+                this.agentState = 'idle';
+                this.update();
+            })
+        );
+
+        // 反馈管道: proficiency proposals -> human_confirm step becomes active
+        if ((this.nodePanelService as any).onProficiencyProposals) {
+            this.taskMonitorDisposables.push(
+                (this.nodePanelService as any).onProficiencyProposals((data: any) => {
+                    if (data?.proposals?.length > 0) {
+                        const step = this.feedbackSteps.find(s => s.id === 'human_confirm');
+                        if (step) {
+                            step.status = 'active';
+                            step.startedAt = Date.now();
+                            step.message = `${data.proposals.length} 项待确认`;
+                        }
+                        this.update();
+                    }
+                })
+            );
+        }
     }
 
     protected updateMetaStep(stepId: string, status: 'idle' | 'active' | 'done'): void {
@@ -1119,7 +1388,15 @@ export class TaskPanelWidget extends ReactWidget implements PlanServiceClient, E
             delete step.startedAt;
             delete step.message;
         }
+        for (const step of this.feedbackSteps) {
+            step.status = 'idle';
+            delete step.durationMs;
+            delete step.startedAt;
+            delete step.message;
+        }
         this.generationIteration = 0;
+        this.planningStartedAt = undefined;
+        this.planningTotalMs = undefined;
     }
 
     protected handleWorkflowStatusUpdate(status: any): void {
@@ -1288,15 +1565,39 @@ export class TaskPanelWidget extends ReactWidget implements PlanServiceClient, E
                 this.updateMetaStep('llm_select', 'done');
                 this.updateMetaStep('execute', 'active');
             } else if (result.type === 'gantt_context_preview' || result.type === 'bt_context_preview') {
-                this.addAssistantMessage(result.message || '已收集规划上下文，请确认参数');
+                this.addAssistantMessage(result.message || '已收集规划上下文，请在下方确认执行者与参数后点击「确认并生成方案」');
             }
             if (result.type !== 'gantt_plan' && result.type !== 'bt_plan') {
                 this.isProcessing = false;
             }
             this.update();
+        } else if (msg.type === 'bt_context_preview' || msg.type === 'gantt_context_preview') {
+            const data = msg.data as ContextCheckResult;
+            if (data) {
+                console.log(`[TaskPanel] WS bt_context_preview (fallback): ready=${data.ready}`);
+                if (this.ganttContextOverrides?.patrolPoints && data.context?.scene) {
+                    data.context.scene.patrolPoints = this.ganttContextOverrides.patrolPoints;
+                    data.warnings = (data.warnings || []).filter(
+                        (w: string) => !w.includes('巡逻点') && !w.includes('patrol')
+                    );
+                }
+                this.ganttContextResult = data;
+                this.ganttPlanningState = 'context_preview';
+                this.agentState = 'waiting';
+                this.isProcessing = false;
+                this.update();
+            }
         } else if (msg.type === 'patrol_points_selected') {
             const points: { x: number; y: number; z: number }[] = msg.data?.points || [];
             console.log(`[TaskPanel] WS patrol_points_selected: ${points.length} points, state=${this.ganttPlanningState}`);
+            if (this.pendingParamRequest && this.paramRequestNeedsMinimapWaypoints(this.pendingParamRequest) && points.length > 0) {
+                this.paramFormValues = { ...this.paramFormValues, waypoints: points };
+                this.addSystemMessage(
+                    `[参数] 已在地图上选择 ${points.length} 个路径点，请在本卡片点击「提交参数」。`
+                );
+                this.update();
+                return;
+            }
             if (this.ganttPlanningState === 'context_preview' && points.length > 0) {
                 const patrolPoints = points.map((p: any, i: number) => ({
                     id: `patrol_${i}`,
@@ -1798,6 +2099,41 @@ export class TaskPanelWidget extends ReactWidget implements PlanServiceClient, E
             );
         }
 
+        if (this.ganttPlanningState === 'plan_received') {
+            const steps = this.generationSteps.filter(s => s.status === 'done' || s.status === 'error');
+            const fmtMs = (ms: number) =>
+                ms >= 60000 ? `${(ms / 60000).toFixed(1)}m` : ms >= 1000 ? `${(ms / 1000).toFixed(1)}s` : `${ms}ms`;
+
+            return (
+                <div className="gantt-context-panel" style={{ background: 'var(--theia-editor-background, #1e1e1e)', border: '1px solid #2ea043', borderRadius: 6 } as any}>
+                    <div className="gantt-context-header" style={{ background: 'rgba(46,160,67,0.1)', borderBottom: '1px solid #2ea043', color: 'var(--theia-foreground)' } as any}>
+                        <span className="codicon codicon-check" style={{ color: '#2ea043' } as any} />
+                        <span style={{ flex: 1 } as any}>方案已生成</span>
+                        {this.planningTotalMs !== undefined && (
+                            <span style={{ fontSize: 11, color: '#57a757', fontWeight: 600 } as any}>
+                                规划总耗时 {fmtMs(this.planningTotalMs)}
+                            </span>
+                        )}
+                    </div>
+                    {steps.length > 0 && (
+                        <div style={{ padding: '6px 12px 8px' } as any}>
+                            {steps.map(step => (
+                                <div key={step.id} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 11, marginBottom: 3 } as any}>
+                                    <span style={{ color: step.status === 'done' ? '#2ea043' : '#cf222e', width: 12, textAlign: 'center', flexShrink: 0 } as any}>
+                                        {step.status === 'done' ? '✓' : '✗'}
+                                    </span>
+                                    <span style={{ flex: 1, color: 'var(--theia-foreground)' } as any}>{step.name}</span>
+                                    {step.durationMs !== undefined && (
+                                        <span style={{ color: '#888', fontSize: 10 } as any}>{fmtMs(step.durationMs)}</span>
+                                    )}
+                                </div>
+                            ))}
+                        </div>
+                    )}
+                </div>
+            );
+        }
+
         if (this.ganttPlanningState !== 'context_preview' || !this.ganttContextResult) {
             return null;
         }
@@ -1817,7 +2153,8 @@ export class TaskPanelWidget extends ReactWidget implements PlanServiceClient, E
 
         const collapsed = this.ganttContextCollapsed;
         const toggleCollapse = () => { this.ganttContextCollapsed = !this.ganttContextCollapsed; this.update(); };
-        const summaryText = `${machines.length} 机器 · ${humans.length} 人员 · ${scene?.obstacles?.length ?? 0} 障碍物`;
+        const zoneCount = scene?.zones?.length ?? 0;
+        const summaryText = `${machines.length} 机器 · ${humans.length} 人员 · ${zoneCount} 区域 · ${scene?.obstacles?.length ?? 0} 障碍物`;
 
         // proto MachineType 枚举映射
         const MACHINE_TYPE_OPTIONS = [
@@ -2139,6 +2476,9 @@ export class TaskPanelWidget extends ReactWidget implements PlanServiceClient, E
                             <div className="gantt-context-section-title ctx-section-title-light">
                                 <span className="codicon codicon-map" style={{ color: '#0969da' }} />
                                 <span>场景信息</span>
+                                {scene?.sceneName && (
+                                    <span style={{ fontSize: 11, color: '#57606a', marginLeft: 8 }}>({scene.sceneName})</span>
+                                )}
                             </div>
                             <div className="gantt-context-scene ctx-scene-light">
                                 <div>范围: ({scene?.bounds?.minX}, {scene?.bounds?.minY}) ~ ({scene?.bounds?.maxX}, {scene?.bounds?.maxY})</div>
@@ -2155,6 +2495,68 @@ export class TaskPanelWidget extends ReactWidget implements PlanServiceClient, E
                                 {(scene?.patrolPoints?.length ?? 0) > 0 ? ' 重新选择巡逻点' : ' 在地图中选择巡逻点'}
                             </button>
                         </div>
+
+                        {/* 区域 (Zones) */}
+                        {(scene?.zones?.length ?? 0) > 0 && (
+                            <div className="gantt-context-section ctx-section-light">
+                                <div className="gantt-context-section-title ctx-section-title-light">
+                                    <span className="codicon codicon-symbol-namespace" style={{ color: '#0969da' }} />
+                                    <span>场景区域 ({scene!.zones!.length})</span>
+                                    {scene!.floors && scene!.floors.length > 1 && (
+                                        <span style={{ fontSize: 11, color: '#57606a', marginLeft: 8 }}>
+                                            {scene!.floors.length} 层
+                                        </span>
+                                    )}
+                                </div>
+                                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, padding: '4px 8px' }}>
+                                    {scene!.zones!.map((zone: ZoneSummary) => (
+                                        <div key={zone.id}
+                                            style={{
+                                                display: 'inline-flex', alignItems: 'center', gap: 4,
+                                                padding: '2px 8px', borderRadius: 4,
+                                                background: zone.navigable ? '#dafbe1' : '#fff8c5',
+                                                border: `1px solid ${zone.navigable ? '#aceebb' : '#ecd670'}`,
+                                                fontSize: 11, color: '#24292f',
+                                            }}
+                                            title={`ID: ${zone.id}\n形状: ${zone.shape}${zone.radius ? ` r=${zone.radius}` : ''}\n中心: (${zone.center.x}, ${zone.center.y}${zone.center.z !== undefined ? `, ${zone.center.z}` : ''})\n楼层: ${zone.floor}\n类型: ${zone.type}`}
+                                        >
+                                            <span style={{ fontWeight: 500 }}>{zone.display_name}</span>
+                                            <span style={{ color: '#57606a', fontSize: 10 }}>
+                                                {zone.shape === 'circle' ? `○` : `▭`}
+                                                {zone.floor > 0 ? ` F${zone.floor}` : ''}
+                                            </span>
+                                            {!zone.navigable && (
+                                                <span style={{ color: '#9a6700', fontSize: 10 }}>⊘</span>
+                                            )}
+                                        </div>
+                                    ))}
+                                </div>
+                                {/* Topology summary */}
+                                {(scene!.topology?.length ?? 0) > 0 && (
+                                    <div style={{ padding: '2px 8px 4px', fontSize: 11, color: '#57606a' }}>
+                                        拓扑连接: {scene!.topology!.length} 条
+                                        {scene!.topology!.some((e: TopologyEdge) => e.connects_floors) && (
+                                            <span style={{ marginLeft: 6, color: '#0969da' }}>
+                                                (含跨层连接)
+                                            </span>
+                                        )}
+                                    </div>
+                                )}
+                            </div>
+                        )}
+
+                        {/* No zones warning */}
+                        {(scene?.zones?.length ?? 0) === 0 && (
+                            <div className="gantt-context-section ctx-section-light">
+                                <div className="gantt-context-section-title ctx-section-title-light">
+                                    <span className="codicon codicon-symbol-namespace" style={{ color: '#8c959f' }} />
+                                    <span style={{ color: '#8c959f' }}>场景区域</span>
+                                </div>
+                                <div style={{ padding: '4px 8px', fontSize: 12, color: '#8c959f' }}>
+                                    未加载场景地图 (scene_map)，导航任务将缺少区域坐标
+                                </div>
+                            </div>
+                        )}
                     </>
                 )}
 
@@ -2171,6 +2573,59 @@ export class TaskPanelWidget extends ReactWidget implements PlanServiceClient, E
                         <span className="codicon codicon-close" /> 取消
                     </button>
                 </div>
+            </div>
+        );
+    }
+
+    protected renderFeedbackProgress(): React.ReactNode {
+        const steps = this.feedbackSteps;
+        const anyNonIdle = steps.some(s => s.status !== 'idle');
+        if (!anyNonIdle) return null;
+
+        const anyActive = steps.some(s => s.status === 'active');
+        const expanded = this.feedbackProgressExpanded;
+
+        return (
+            <div className="gantt-context-panel" style={{ background: '#0e1620', border: '1px solid #1a4a1a', borderRadius: 6, marginTop: 4 } as any}>
+                <div
+                    className="gantt-context-header"
+                    style={{ cursor: 'pointer', background: 'rgba(0,176,93,0.08)', borderBottom: '1px solid #1a4a1a', color: '#cde' } as any}
+                    onClick={() => { this.feedbackProgressExpanded = !this.feedbackProgressExpanded; this.update(); }}
+                >
+                    <span
+                        className={`codicon ${anyActive ? 'codicon-loading codicon-modifier-spin' : 'codicon-graph'}`}
+                        style={{ color: '#00B05D' } as any}
+                    />
+                    <span style={{ flex: 1, color: '#a0cca0' } as any}>回溯分析进度</span>
+                    <span className={`codicon codicon-chevron-${expanded ? 'up' : 'down'}`} style={{ color: '#57606a' } as any} />
+                </div>
+                {expanded && (
+                    <div style={{ padding: '6px 12px 8px', background: '#0a1a12', borderRadius: '0 0 6px 6px' } as any}>
+                        {steps.map(step => {
+                            const icon = step.status === 'done' ? '✓'
+                                : step.status === 'active' ? '●'
+                                : step.status === 'error' ? '✗'
+                                : '○';
+                            const color = step.status === 'done' ? '#00B05D'
+                                : step.status === 'active' ? '#4caf50'
+                                : step.status === 'error' ? '#cf222e'
+                                : '#445544';
+                            const suffix = step.status === 'active'
+                                ? (step.message || ' 进行中...')
+                                : step.durationMs !== undefined ? ` ${(step.durationMs / 1000).toFixed(1)}s`
+                                : step.message ? ` ${step.message}` : '';
+                            return (
+                                <div key={step.id} style={{ marginBottom: 4 } as any}>
+                                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12 } as any}>
+                                        <span style={{ color, width: 12, textAlign: 'center', flexShrink: 0 } as any}>{icon}</span>
+                                        <span style={{ color: step.status === 'idle' ? '#445544' : '#9ec49e', flex: 1 } as any}>{step.name}</span>
+                                        <span style={{ color: '#57606a', fontSize: 11 } as any}>{suffix}</span>
+                                    </div>
+                                </div>
+                            );
+                        })}
+                    </div>
+                )}
             </div>
         );
     }
@@ -2208,6 +2663,100 @@ export class TaskPanelWidget extends ReactWidget implements PlanServiceClient, E
                     </button>
                     <button className="gantt-action-reject" onClick={this.handleGanttRejectTask}>
                         <span className="codicon codicon-close" /> 拒绝
+                    </button>
+                </div>
+            </div>
+        );
+    }
+
+    protected renderParamRequestCard(): React.ReactNode {
+        const req = this.pendingParamRequest;
+        if (!req) return null;
+
+        return (
+            <div className="gantt-human-action-panel" style={{ borderColor: '#e65100' } as any}>
+                <div className="gantt-human-action-header" style={{ background: '#e65100' } as any}>
+                    <span className="codicon codicon-edit" />
+                    <span>参数输入 — {req.intent} ({req.entity_id})</span>
+                </div>
+                <div className="gantt-human-action-body">
+                    {(req.missing_params || []).map(param => {
+                        if (this.isMinimapWaypointParam(param)) {
+                            const wps = this.paramFormValues.waypoints;
+                            const n = Array.isArray(wps) ? wps.length : 0;
+                            return (
+                                <div key={param.name} style={{ marginBottom: '10px' } as any}>
+                                    <label style={{ display: 'block', fontSize: '11px', fontWeight: 600, marginBottom: '4px' } as any}>
+                                        {param.name}
+                                        <span style={{ fontWeight: 400, opacity: 0.7 } as any}> ({param.type})</span>
+                                    </label>
+                                    {param.description && (
+                                        <div style={{ fontSize: '10px', opacity: 0.75, marginBottom: '6px', lineHeight: 1.4 } as any}>
+                                            {param.description}
+                                        </div>
+                                    )}
+                                    <div style={{
+                                        padding: '8px', borderRadius: '4px', marginBottom: '8px',
+                                        background: 'var(--theia-editor-background, #252526)',
+                                        border: '1px solid var(--theia-input-border, #444)',
+                                        fontSize: '11px', lineHeight: 1.5,
+                                    } as any}>
+                                        <div style={{ marginBottom: '6px', color: 'var(--theia-descriptionForeground, #aaa)' } as any}>
+                                            在右侧<strong>「辅助地图」</strong>中用鼠标依次点击添加路径点；
+                                            点错可点工具栏<strong>「撤销」</strong>。选完后点击<strong>「确认」</strong>。
+                                        </div>
+                                        <div style={{ fontWeight: 600, color: n > 0 ? '#4caf50' : '#ff9800' } as any}>
+                                            {n > 0 ? `已记录 ${n} 个路径点（UE 世界坐标 cm）` : '尚未选点 — 请点击下方按钮并开始在小地图上打点'}
+                                        </div>
+                                    </div>
+                                    <button
+                                        type="button"
+                                        className="gantt-action-approve"
+                                        style={{ width: '100%', marginBottom: '4px', justifyContent: 'center' } as any}
+                                        onClick={this.handleParamMinimapPickAgain}
+                                    >
+                                        <span className="codicon codicon-map" /> 在辅助地图上选点 / 重新选点
+                                    </button>
+                                </div>
+                            );
+                        }
+                        return (
+                            <div key={param.name} style={{ marginBottom: '8px' } as any}>
+                                <label style={{ display: 'block', fontSize: '11px', fontWeight: 600, marginBottom: '3px' } as any}>
+                                    {param.name}
+                                    <span style={{ fontWeight: 400, opacity: 0.7 } as any}> ({param.type})</span>
+                                </label>
+                                {param.description && (
+                                    <div style={{ fontSize: '10px', opacity: 0.6, marginBottom: '3px' } as any}>{param.description}</div>
+                                )}
+                                {param.enum && param.enum.length > 0 ? (
+                                    <select
+                                        value={this.paramFormValues[param.name] || ''}
+                                        onChange={e => this.handleParamFormChange(param.name, e.target.value)}
+                                        style={{ width: '100%', padding: '4px', fontSize: '12px', background: 'var(--theia-input-background)', color: 'var(--theia-input-foreground)', border: '1px solid var(--theia-input-border)' } as any}
+                                    >
+                                        <option value="">-- 请选择 --</option>
+                                        {param.enum.map(opt => <option key={opt} value={opt}>{opt}</option>)}
+                                    </select>
+                                ) : (
+                                    <input
+                                        type={param.type === 'float' ? 'number' : 'text'}
+                                        value={this.paramFormValues[param.name] || ''}
+                                        onChange={e => this.handleParamFormChange(param.name, e.target.value)}
+                                        placeholder={param.input_mode === 'point_pick' ? '点击地图选点或输入坐标' : `输入 ${param.name}`}
+                                        style={{ width: '100%', padding: '4px', fontSize: '12px', background: 'var(--theia-input-background)', color: 'var(--theia-input-foreground)', border: '1px solid var(--theia-input-border)' } as any}
+                                    />
+                                )}
+                            </div>
+                        );
+                    })}
+                </div>
+                <div className="gantt-human-action-buttons">
+                    <button className="gantt-action-approve" onClick={this.handleParamSubmit}>
+                        <span className="codicon codicon-check" /> 提交参数
+                    </button>
+                    <button className="gantt-action-reject" onClick={this.handleParamCancel}>
+                        <span className="codicon codicon-close" /> 取消
                     </button>
                 </div>
             </div>
@@ -2362,7 +2911,9 @@ export class TaskPanelWidget extends ReactWidget implements PlanServiceClient, E
                 {this.renderAllocationTrace()}
                 {this.renderBuildSection()}
                 {this.renderPlanningContextPreview()}
+                {this.renderFeedbackProgress()}
                 {this.renderGanttHumanAction()}
+                {this.renderParamRequestCard()}
 
                 {this.viewMode === 'chat' ? (
                     <div className="chat-section">
