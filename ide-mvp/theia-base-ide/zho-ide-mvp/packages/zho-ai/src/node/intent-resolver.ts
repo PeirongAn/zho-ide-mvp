@@ -8,7 +8,6 @@
 import { injectable, inject, optional } from '@theia/core/shared/inversify';
 import { ParsedIntent, IntentActions, AIService } from '../common/protocol';
 import { LocalIntentParser } from './local-intent-parser';
-import { CozeWorkflowClient } from './coze-workflow-client';
 import {
     MissionGoal,
     MissionType,
@@ -69,9 +68,6 @@ export class IntentResolver {
     @inject(AIService) @optional()
     protected aiService?: AIService;
 
-    @inject(CozeWorkflowClient) @optional()
-    protected cozeClient?: CozeWorkflowClient;
-
     /**
      * 解析用户输入为 MissionGoal
      */
@@ -98,19 +94,7 @@ export class IntentResolver {
             }
         }
 
-        // Step 3: Coze 工作流增强（如果 Coze Runtime 可用）
-        if (this.cozeClient) {
-            try {
-                const cozeAvailable = await this.cozeClient.isAvailable();
-                if (cozeAvailable) {
-                    console.log('[IntentResolver] Coze Runtime available, can delegate complex tasks');
-                }
-            } catch (error) {
-                console.warn('[IntentResolver] Coze check failed:', error);
-            }
-        }
-
-        // Step 4: 使用本地结果兜底
+        // Step 3: 使用本地结果兜底
         return this.buildMissionGoal(localResult, input);
     }
 

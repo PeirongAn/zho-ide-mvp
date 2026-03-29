@@ -18,10 +18,6 @@ import { ConstraintSolver } from './planner/constraint-solver';
 import { ShadowProposer } from './planner/shadow-proposer';
 import { PlanModeOrchestrator } from './plan-mode-orchestrator';
 
-// Coze 工作流
-import { CozeWorkflowClient } from './coze-workflow-client';
-import { CozeClientToken } from 'zho-core';
-
 // RPC 服务
 import { PlanService, PlanServicePath, PlanServiceClient } from '../common/plan-service';
 import { PlanServiceImpl } from './plan-service-impl';
@@ -34,10 +30,6 @@ export default new ContainerModule(bind => {
     bind(OllamaService).toSelf().inSingletonScope();
     bind(LocalAIService).toSelf().inSingletonScope();
     bind(AIService).toService(LocalAIService);
-
-    // ===== Coze Workflow =====
-    bind(CozeWorkflowClient).toSelf().inSingletonScope();
-    bind(CozeClientToken).toService(CozeWorkflowClient);
 
     // ===== Plan Mode Pipeline =====
     bind(IntentResolver).toSelf().inSingletonScope();

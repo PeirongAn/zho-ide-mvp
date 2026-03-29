@@ -10,8 +10,6 @@ import { PlanService, PlanServiceClient, PlanServiceResult } from '../common/pla
 import { DecisionType, ProposedPlan, MissionGoal } from '../common/plan-protocol';
 import { IntentResolver } from './intent-resolver';
 import { PlanSynthesizer } from './planner/plan-synthesizer';
-import { CozeWorkflowClient } from './coze-workflow-client';
-import { CozeSSEEvent } from '../common/coze-protocol';
 
 @injectable()
 export class PlanServiceImpl implements PlanService {
@@ -26,12 +24,6 @@ export class PlanServiceImpl implements PlanService {
 
     @inject(PlanSynthesizer)
     protected readonly planSynthesizer!: PlanSynthesizer;
-
-    @inject(CozeWorkflowClient) @optional()
-    protected readonly cozeClient?: CozeWorkflowClient;
-
-    // Coze 流式执行状态
-    protected currentExecuteId: string | null = null;
 
     // 当前状态
     protected state: string = 'IDLE';
@@ -48,157 +40,12 @@ export class PlanServiceImpl implements PlanService {
 
     async processInput(input: string): Promise<PlanServiceResult> {
         try {
-            // 优先通过 Agent LLM 工作流解析意图
-            if (this.cozeClient) {
-                try {
-                    const cozeAvailable = await this.cozeClient.isAvailable();
-                    const config = this.cozeClient.getConfig();
-                    if (cozeAvailable && config.agentLlmWorkflowId) {
-                        this.logger.info('[PlanService] Using Agent LLM workflow for intent parsing');
-                        return this.processViaAgentLlm(input);
-                    }
-                } catch {
-                    this.logger.info('[PlanService] Agent LLM not available, falling back');
-                }
-            }
-
-            // 本地管线兜底
             return this.processViaLocalPipeline(input);
         } catch (error) {
             const message = `处理失败: ${error}`;
             this.setState('FAILED', message);
             return { success: false, message };
         }
-    }
-
-    /**
-     * 通过 Agent LLM 工作流解析意图并处理
-     */
-    protected async processViaAgentLlm(input: string): Promise<PlanServiceResult> {
-        this.setState('PARSING_INTENT', '正在通过 Agent LLM 解析意图...');
-
-        const config = this.cozeClient!.getConfig();
-        const systemPrompt = `You are an intent parser for a human-machine collaborative OS.
-Given a user message, extract the intent. Available actions: path_plan, execute_path, teleport, zenoh_publish, get_entity_status, llm_query.
-Keywords: 路径/规划→path_plan, 移动→execute_path, 瞬移/传送→teleport, 状态/查询→get_entity_status.
-Respond in JSON: {"action":"action_id or unknown","params":{},"confidence":0.0-1.0,"description":"brief description in Chinese"}`;
-
-        try {
-            const resp = await this.cozeClient!.runWorkflow(config.agentLlmWorkflowId, {
-                system_prompt: systemPrompt,
-                input: input,
-                temperature: '0.2',
-            });
-
-            let output = '';
-            let data: any = resp.data;
-            if (typeof data === 'string') {
-                try { data = JSON.parse(data); } catch { /* use as-is */ }
-            }
-            output = data?.output || (typeof data === 'string' ? data : JSON.stringify(data));
-
-            this.logger.info(`[PlanService] Agent LLM output: ${output}`);
-
-            let intent: { action: string; params: Record<string, any>; confidence: number; description?: string } | null = null;
-            try {
-                const cleaned = output.replace(/```json\s*/g, '').replace(/```/g, '').trim();
-                const firstBrace = cleaned.indexOf('{');
-                const lastBrace = cleaned.lastIndexOf('}');
-                if (firstBrace !== -1 && lastBrace > firstBrace) {
-                    intent = JSON.parse(cleaned.slice(firstBrace, lastBrace + 1));
-                }
-            } catch {
-                this.logger.warn('[PlanService] Failed to parse Agent LLM intent JSON');
-            }
-
-            this.setState('COMPLETED', 'Agent 意图解析完成');
-
-            const actionName = intent?.action || 'unknown';
-            const description = intent?.description || output.slice(0, 200);
-            const confidence = intent?.confidence ?? 0;
-
-            return {
-                success: true,
-                message: description,
-                type: 'IMMEDIATE',
-                executed: true,
-                agentAction: actionName,
-                agentReasoning: `LLM 意图解析: ${actionName} (置信度: ${(confidence * 100).toFixed(0)}%)`,
-                goal: {
-                    id: `agent-${Date.now()}`,
-                    action: actionName,
-                    type: confidence > 0.7 ? 'IMMEDIATE' : 'PLANNING',
-                    confidence,
-                    targets: [],
-                    params: intent?.params || {},
-                    constraints: [],
-                    rawInput: input,
-                } as any,
-            };
-        } catch (err) {
-            const errMsg = err instanceof Error ? err.message : String(err);
-            this.logger.warn(`[PlanService] Agent LLM failed: ${errMsg}, falling back to local`);
-            return this.processViaLocalPipeline(input);
-        }
-    }
-
-    /**
-     * 通过 Coze 工作流处理（流式 SSE）
-     */
-    protected async processViaCoze(input: string): Promise<PlanServiceResult> {
-        this.setState('PARSING_INTENT', '正在通过 Coze 工作流处理...');
-
-        const events: CozeSSEEvent[] = [];
-        const result = await this.cozeClient!.runPlanWorkflow(input, (event) => {
-            events.push(event);
-
-            if (this.client) {
-                switch (event.event) {
-                    case 'node_start':
-                        this.client.onStateChanged(
-                            'PLANNING',
-                            `${event.data.node_name || event.data.node_id}: 开始`,
-                            this.currentPlan?.id
-                        );
-                        break;
-                    case 'node_output':
-                        if (event.data.node_id === 'intent_resolver' && event.data.output?.goal) {
-                            this.currentGoal = event.data.output.goal;
-                        }
-                        break;
-                }
-            }
-        });
-
-        this.currentExecuteId = result.executeId;
-
-        if (result.interrupted && result.interruptData?.data?.plan) {
-            const plan = result.interruptData.data.plan as ProposedPlan;
-            this.currentPlan = plan;
-            this.setState('AWAITING_APPROVAL', '等待操作员审批...');
-
-            if (this.client) {
-                this.client.onPlanProposed(plan, this.currentGoal!);
-            }
-
-            return {
-                success: true,
-                message: `Coze 工作流已生成计划（${plan.steps.length} 步），等待审批`,
-                goal: this.currentGoal || undefined,
-                plan,
-                type: 'PLANNING',
-            };
-        }
-
-        // 工作流直接完成（IMMEDIATE 类型）
-        this.setState('COMPLETED', 'Coze 工作流执行完成');
-        return {
-            success: true,
-            message: '指令已通过 Coze 工作流执行',
-            goal: this.currentGoal || undefined,
-            executed: true,
-            type: 'IMMEDIATE',
-        };
     }
 
     /**
@@ -227,11 +74,6 @@ Respond in JSON: {"action":"action_id or unknown","params":{},"confidence":0.0-1
     ): Promise<PlanServiceResult> {
         if (!this.currentPlan || this.currentPlan.id !== planId) {
             return { success: false, message: `计划 ${planId} 不存在或已过期` };
-        }
-
-        // 如果有 Coze 执行上下文，通过 Coze resume 恢复
-        if (this.currentExecuteId && this.cozeClient) {
-            return this.submitDecisionViaCoze(planId, decision, reason, modifiedParams);
         }
 
         const decisionRecord = {
@@ -378,57 +220,6 @@ Respond in JSON: {"action":"action_id or unknown","params":{},"confidence":0.0-1
             plan,
             type: 'PLANNING',
         };
-    }
-
-    /**
-     * 通过 Coze resume API 提交审批决策
-     */
-    protected async submitDecisionViaCoze(
-        planId: string,
-        decision: DecisionType,
-        reason?: string,
-        modifiedParams?: Record<string, any>
-    ): Promise<PlanServiceResult> {
-        try {
-            this.setState('EXECUTING', `通过 Coze 工作流 ${decision}...`);
-
-            await this.cozeClient!.resumeWorkflow(
-                this.cozeClient!.getConfig().planWorkflowId,
-                this.currentExecuteId!,
-                decision,
-                'user',
-                reason,
-                modifiedParams,
-                (event) => {
-                    if (this.client && event.event === 'node_output') {
-                        this.client.onStateChanged(
-                            'EXECUTING',
-                            `${event.data.node_name || event.data.node_id}: 完成`,
-                            planId
-                        );
-                    }
-                }
-            );
-
-            this.currentExecuteId = null;
-            const message = decision === 'APPROVE' ? '计划已通过 Coze 工作流执行' :
-                            decision === 'REJECT' ? `计划被拒绝: ${reason || ''}` :
-                            '计划已修改并重新提交';
-
-            this.setState(decision === 'REJECT' ? 'IDLE' : 'COMPLETED', message);
-
-            return {
-                success: true,
-                message,
-                decision: { planId, decision, operator: 'user', reason, modifiedParams, timestamp: Date.now() },
-                executed: decision === 'APPROVE',
-                type: 'PLANNING',
-            };
-        } catch (error) {
-            const message = `Coze resume 失败: ${error}`;
-            this.setState('FAILED', message);
-            return { success: false, message };
-        }
     }
 
     protected getDefaultContexts(goal: MissionGoal) {

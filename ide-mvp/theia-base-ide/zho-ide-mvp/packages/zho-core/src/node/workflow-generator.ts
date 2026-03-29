@@ -1,12 +1,11 @@
 /**
  * WorkflowGenerator — LLM 驱动的 DAG 生成器
  *
- * 根据用户意图和上下文，通过 CozeLlmAdapter 让 LLM 生成 WorkflowDefinition DAG。
+ * 根据用户意图和上下文生成 WorkflowDefinition DAG（当前 LLM 不可用，抛出错误）。
  * 生成后进行结构验证（start/end 存在、无环、边连通）。
  */
 
 import { WorkflowDefinition, WfNode, WfEdge, WfNodeType } from '../common/agent-protocol';
-import { CozeLlmAdapter } from './coze-llm-adapter';
 import { ToolRegistry } from './tool-registry';
 
 const VALID_NODE_TYPES: WfNodeType[] = ['start', 'end', 'llm', 'code', 'question', 'condition'];
@@ -61,16 +60,11 @@ Output ONLY valid JSON matching this schema:
 
 export class WorkflowGenerator {
     constructor(
-        private llm: CozeLlmAdapter,
         private toolRegistry: ToolRegistry,
     ) {}
 
-    async generate(request: GenerateRequest): Promise<WorkflowDefinition> {
-        const toolsDesc = request.availableTools || this.toolRegistry.toPromptDescription();
-        const userMessage = this.buildUserMessage(request.intent, request.context, toolsDesc);
-
-        const generated = await this.llm.queryJSON<LLMGeneratedDAG>(SYSTEM_PROMPT, userMessage);
-        return this.convertAndValidate(generated);
+    async generate(_request: GenerateRequest): Promise<WorkflowDefinition> {
+        throw new Error('Workflow generation requires LLM — not available');
     }
 
     private buildUserMessage(intent: string, context?: Record<string, unknown>, tools?: string): string {

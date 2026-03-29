@@ -5,7 +5,7 @@ import { ZenohClient } from '../zenoh/client';
 import { NodeRegistry, NodeInfo } from '../registry/node-registry';
 import { ZhoWebSocketServer, WsMessage } from '../websocket/server';
 import { ContextIndexer } from '../context/context-indexer';
-import { PathPlanningService, CozeClientToken, CozeWorkflowClientLike } from './path-planning-service';
+import { PathPlanningService } from './path-planning-service';
 import { WorkflowRegistry } from './workflow-registry';
 import { WorkflowRouter } from './workflow-router';
 import { AutomationTracker } from './automation-tracker';
@@ -15,7 +15,6 @@ import { TaskEntity } from '../common/task-context';
 import { ApprovalDecisionEngine } from './approval-decision-engine';
 import { DashboardConfigGenerator } from './dashboard-config-generator';
 import { AgentCore } from './agent-core';
-import { CozeLlmAdapter } from './coze-llm-adapter';
 import { ToolRegistry } from './tool-registry';
 import { DAGExecutor } from './dag-executor';
 import { WorkflowGenerator } from './workflow-generator';
@@ -94,7 +93,6 @@ export class ZhoCoreBackendService implements BackendApplicationContribution {
     private approvalEngine: ApprovalDecisionEngine;
     private dashboardGen: DashboardConfigGenerator;
     private agentCore: AgentCore | null = null;
-    private cozeLlmAdapter: CozeLlmAdapter | null = null;
     private agentToolRegistry: ToolRegistry;
     private workflowCatalogService: WorkflowCatalogService;
     private isInitialized = false;
@@ -131,9 +129,6 @@ export class ZhoCoreBackendService implements BackendApplicationContribution {
     private currentSession?: ScenarioSession;
     private ueClientId?: string;
     private ueDisconnected = false;
-
-    @inject(CozeClientToken) @optional()
-    private readonly cozeClient?: CozeWorkflowClientLike;
 
     // 空间打点事件 — 供 PlanModeOrchestrator 等外部模块订阅
     private readonly onSpatialPointEmitter = new Emitter<SpatialPointMessage>();
@@ -177,9 +172,6 @@ export class ZhoCoreBackendService implements BackendApplicationContribution {
         this.workflowCatalogService = new WorkflowCatalogService(this.zenohClient);
         this.agentToolRegistry = new ToolRegistry();
         this.agentToolRegistry.registerBuiltins();
-        if (this.cozeClient) {
-            this.approvalEngine.setCozeClient(this.cozeClient as any);
-        }
         this.setupAutomationEvents();
         this.setupTaskContextEvents();
     }
@@ -205,7 +197,6 @@ export class ZhoCoreBackendService implements BackendApplicationContribution {
                 id: 'path_planning',
                 name: '路径规划',
                 taskType: 'path_planning',
-                cozeWorkflowId: undefined,
                 requiredCapabilities: ['locomotion'],
                 inputSchema: {
                     startPos: { type: 'position', label: '起点', required: true },
@@ -224,13 +215,8 @@ export class ZhoCoreBackendService implements BackendApplicationContribution {
                 },
             });
 
-            // 0b. 注入 Coze 客户端（如果可用）
-            if (this.cozeClient) {
-                this.pathPlanningService.setCozeClient(this.cozeClient);
-                console.log('[ZhoCore] CozeWorkflowClient injected into PathPlanningService');
-            } else {
-                console.log('[ZhoCore] No CozeWorkflowClient available, path planning will use fallback');
-            }
+            // 0b. Path planning uses direct-path fallback only
+            console.log('[ZhoCore] Path planning using direct-path fallback');
 
             // 0c. 初始化 AgentCore
             this.initAgentCore();
@@ -1322,10 +1308,6 @@ export class ZhoCoreBackendService implements BackendApplicationContribution {
                 this.handleRegisterAgentWorkflow(clientId, message.data);
                 break;
 
-            case 'publish_workflow_coze':
-                this.handlePublishWorkflowToCoze(clientId, message.data);
-                break;
-
             case 'publish_metadata':
                 this.handlePublishMetadata(clientId, message.data);
                 break;
@@ -1674,26 +1656,16 @@ export class ZhoCoreBackendService implements BackendApplicationContribution {
      */
     private initAgentCore(): void {
         try {
-            this.cozeLlmAdapter = new CozeLlmAdapter(
-                (this.cozeClient as any) || {
-                    getConfig: () => ({ agentLlmWorkflowId: '' }),
-                    runWorkflow: async () => ({ code: -1, msg: 'no client', data: { execute_id: '', output: '', execute_status: 'Failed' } }),
-                    isAvailable: async () => false,
-                }
-            );
-
             this.wireToolExecutors();
 
-            const dagExecutor = new DAGExecutor(this.cozeLlmAdapter, this.agentToolRegistry);
-            const workflowGenerator = new WorkflowGenerator(this.cozeLlmAdapter, this.agentToolRegistry);
+            const dagExecutor = new DAGExecutor(this.agentToolRegistry);
+            const workflowGenerator = new WorkflowGenerator(this.agentToolRegistry);
 
             this.agentCore = new AgentCore({
-                llm: this.cozeLlmAdapter,
                 toolRegistry: this.agentToolRegistry,
                 dagExecutor,
                 workflowGenerator,
                 catalogService: this.workflowCatalogService,
-                cozeClient: this.cozeClient as any,
                 approvalCallback: async (nodeId, promptData) => {
                     return new Promise(resolve => {
                         const approvalId = `agent-approval-${Date.now()}`;
@@ -1713,8 +1685,6 @@ export class ZhoCoreBackendService implements BackendApplicationContribution {
                 },
             });
 
-            const cozePathPlanId = (this.cozeClient as any)?.getConfig?.()?.pathPlanningWorkflowId || '';
-            const existingCoze = this.workflowCatalogService.getById(`coze_${cozePathPlanId}`);
             const pathPlanEntry: ZenohWorkflowEntry = {
                 id: 'wf_path_planning',
                 name: '路径规划',
@@ -1724,8 +1694,7 @@ export class ZhoCoreBackendService implements BackendApplicationContribution {
                 actions: ['path_plan', 'path_planning'],
                 keywords: ['路径', '规划', 'path', 'plan', 'navigate'],
                 applicableEntityTypes: ['machine'],
-                cozeWorkflowId: cozePathPlanId,
-                dag: existingCoze?.dag ?? {
+                dag: {
                     nodes: [
                         { id: 'start_0', type: 'start', position: { x: 250, y: 0 }, data: { label: '开始' } },
                         { id: 'code_1', type: 'code', position: { x: 250, y: 150 }, data: { label: '路径计算' } },
@@ -1746,7 +1715,6 @@ export class ZhoCoreBackendService implements BackendApplicationContribution {
                 description: pathPlanEntry.description,
                 actions: pathPlanEntry.actions,
                 keywords: pathPlanEntry.keywords,
-                cozeWorkflowId: pathPlanEntry.cozeWorkflowId,
             });
 
             this.agentCore.onAgentEvent(event => {
@@ -1892,20 +1860,6 @@ export class ZhoCoreBackendService implements BackendApplicationContribution {
             };
         }
 
-        if (this.cozeLlmAdapter) {
-            const llmTool = this.agentToolRegistry.get('llm_query');
-            if (llmTool) {
-                const adapter = this.cozeLlmAdapter;
-                llmTool.execute = async (params) => {
-                    const result = await adapter.query(
-                        params.systemPrompt as string,
-                        params.userMessage as string,
-                        { temperature: params.temperature as number },
-                    );
-                    return { output: result };
-                };
-            }
-        }
     }
 
     /**
@@ -2048,120 +2002,6 @@ export class ZhoCoreBackendService implements BackendApplicationContribution {
         }
     }
 
-    private async handlePublishWorkflowToCoze(clientId: string, data: any): Promise<void> {
-        if (!data) {
-            this.wsServer.sendToClient(clientId, {
-                type: 'publish_workflow_result',
-                data: { success: false, error: 'No workflow data' },
-            });
-            return;
-        }
-
-        try {
-            const config = this.loadCozeConfig();
-            if (!config.runtimeUrl || !config.token || !config.spaceId) {
-                throw new Error('Coze config incomplete: runtimeUrl, token, spaceId required');
-            }
-
-            const result = await this.publishToCozeStudio(config, data);
-
-            this.wsServer.broadcast({
-                type: 'publish_workflow_result',
-                data: result,
-            });
-
-            if (result.success && result.workflowId) {
-                const name: string = data.name || 'Published Workflow';
-                const keywords = this.extractKeywords(name, data.description || '');
-                const wfId = data.id || `wf_coze_${Date.now()}`;
-
-                const catalogEntry: ZenohWorkflowEntry = {
-                    id: wfId,
-                    name,
-                    description: data.description || '',
-                    version: data.version || 1,
-                    source: 'coze',
-                    actions: keywords,
-                    keywords,
-                    cozeWorkflowId: result.workflowId,
-                    dag: data.nodes ? { nodes: data.nodes, edges: data.edges || [], inputSchema: data.inputSchema } : undefined,
-                    createdAt: data.createdAt || Date.now(),
-                    updatedAt: Date.now(),
-                };
-                this.workflowCatalogService.register(catalogEntry);
-
-                if (this.agentCore) {
-                    this.agentCore.registerWorkflow({
-                        id: wfId,
-                        name,
-                        description: data.description || '',
-                        actions: keywords,
-                        keywords,
-                        cozeWorkflowId: result.workflowId,
-                        dag: data,
-                    });
-                }
-                console.log(`[ZhoCore] Published & registered Coze workflow: ${name} → ${result.workflowId}`);
-            }
-        } catch (err) {
-            console.error('[ZhoCore] Coze publish failed:', err);
-            this.wsServer.sendToClient(clientId, {
-                type: 'publish_workflow_result',
-                data: { success: false, error: String(err) },
-            });
-        }
-    }
-
-    private async publishToCozeStudio(config: any, wf: any): Promise<{ success: boolean; workflowId?: string; error?: string }> {
-        const fetchModule = await import('node-fetch');
-        const fetch = fetchModule.default;
-
-        const cozeApi = async (path: string, body: Record<string, unknown>) => {
-            const url = `${config.runtimeUrl}${path}`;
-            const res = await fetch(url, {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'Authorization': `Bearer ${config.token}`,
-                },
-                body: JSON.stringify(body),
-            });
-            if (!res.ok) {
-                const text = await res.text();
-                throw new Error(`Coze API ${path}: ${res.status} ${text}`);
-            }
-            const json = await res.json() as any;
-            return json.data ?? json;
-        };
-
-        const createRes = await cozeApi('/api/workflow_api/create', {
-            space_id: config.spaceId,
-            name: wf.name || 'IDE Workflow',
-            desc: wf.description || '',
-        });
-
-        if (!createRes?.workflow_id) {
-            return { success: false, error: 'Coze API did not return workflow_id' };
-        }
-        const workflowId = createRes.workflow_id;
-
-        const schema = this.workflowToFDL(wf);
-        await cozeApi('/api/workflow_api/save', {
-            workflow_id: workflowId,
-            space_id: config.spaceId,
-            schema: JSON.stringify(schema),
-            name: wf.name || 'IDE Workflow',
-            desc: wf.description || '',
-        });
-
-        await cozeApi('/api/workflow_api/publish', {
-            workflow_id: workflowId,
-            space_id: config.spaceId,
-        });
-
-        return { success: true, workflowId };
-    }
-
     private workflowToFDL(wf: any): Record<string, unknown> {
         const nodeTypeMap: Record<string, string> = {
             start: 'Start', end: 'End', llm: 'LLM',
@@ -2203,19 +2043,6 @@ export class ZhoCoreBackendService implements BackendApplicationContribution {
                 source_handle: e.sourceHandle, label: e.label,
             })),
         };
-    }
-
-    private loadCozeConfig(): any {
-        try {
-            const path = require('path');
-            const fs = require('fs');
-            const configPath = path.resolve(__dirname, '../../../../configs/coze-config.json');
-            const raw = fs.readFileSync(configPath, 'utf-8');
-            return JSON.parse(raw);
-        } catch (err) {
-            console.warn('[ZhoCore] Failed to load coze-config.json:', err);
-            return {};
-        }
     }
 
     /**
@@ -2290,290 +2117,12 @@ export class ZhoCoreBackendService implements BackendApplicationContribution {
 
         console.log(`[ZhoCore] Path plan request: ${data.entityId} → (${data.endPos.x?.toFixed(0)}, ${data.endPos.y?.toFixed(0)})`);
 
-        const canStream = this.cozeClient
-            && typeof this.cozeClient.streamWorkflow === 'function'
-            && typeof this.cozeClient.resumeWorkflow === 'function'
-            && await this.cozeClient.isAvailable();
-
-        if (canStream) {
-            await this.handlePathPlanStream(clientId, data);
-        } else {
-            await this.handlePathPlanSync(clientId, data);
-        }
+        await this.handlePathPlanSync(clientId, data);
     }
 
-    /**
-     * 流式路径规划：通过 Coze streamWorkflow SSE，实时广播节点事件到前端
-     * 同样由 TaskContext 驱动——如果 Coze 失败则 fallback 到 handlePathPlanSync，
-     * 后者会自己创建一个新的 TaskContext。
-     */
-    private async handlePathPlanStream(clientId: string, data: any): Promise<void> {
-        const executionId = `pp-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-        const config = this.cozeClient!.getConfig?.() || {} as any;
-        const workflowId = config.pathPlanningWorkflowId || '7610608537433014272';
-
-        const entityId = data.entityId;
-        const displayName = this.resolveDisplayName(entityId);
-
-        const entities: TaskEntity[] = [{
-            entityId,
-            role: 'primary',
-            category: 'machine',
-            displayName,
-        }];
-
-        const taskCtx = this.taskContextManager.createTask(
-            'path_planning',
-            { startPos: data.startPos, endPos: data.endPos, entityType: data.entityType },
-            entities,
-            { source: 'coze_stream', clientId, cozeWorkflowId: workflowId },
-        );
-        const taskId = taskCtx.id;
-        this.activeTaskByExecution.set(executionId, taskId);
-
-        if (this.agentCore) {
-            this.agentCore.notifyExternalTask({
-                source: 'minimap',
-                taskType: 'path_planning',
-                entityId,
-                phase: 'created',
-                detail: { startPos: data.startPos, endPos: data.endPos, taskContextId: taskId, cozeWorkflowId: workflowId },
-            });
-        }
-
-        this.taskContextManager.transitionPhase(taskId, 'planning');
-
-        const params: Record<string, string> = {
-            start: JSON.stringify(data.startPos),
-            end: JSON.stringify(data.endPos),
-            entity_type: data.entityType || 'robot',
-            nav_mesh_bounds: JSON.stringify(this.navMeshCache?.bounds || {}),
-            obstacles: JSON.stringify([]),
-        };
-
-        try {
-            let isFirstNode = true;
-            const result = await this.cozeClient!.streamWorkflow!(
-                workflowId,
-                params,
-                (event) => {
-                    if (event.event === 'node_start') {
-                        this.taskContextManager.recordMachineStep(taskId, {
-                            stepId: event.data.node_id || 'unknown',
-                            stepName: event.data.node_name || event.data.node_id || 'Node',
-                            startedAt: Date.now(),
-                            success: true,
-                        });
-                        this.wsServer.broadcast({
-                            type: 'workflow_node',
-                            data: {
-                                executionId,
-                                nodeId: event.data.node_id || 'unknown',
-                                nodeName: event.data.node_name || event.data.node_id || 'Node',
-                                status: 'started',
-                                taskContextId: taskId,
-                                ...(isFirstNode ? { workflowName: '路径规划', entityDisplayName: displayName } : {}),
-                            }
-                        });
-                        isFirstNode = false;
-                    } else if (event.event === 'node_output') {
-                        this.wsServer.broadcast({
-                            type: 'workflow_node',
-                            data: {
-                                executionId,
-                                nodeId: event.data.node_id || 'unknown',
-                                nodeName: event.data.node_name || event.data.node_id || 'Node',
-                                status: 'completed',
-                                output: event.data.output,
-                                taskContextId: taskId,
-                            }
-                        });
-                    }
-                }
-            );
-
-            if (result.interrupted && result.interruptData) {
-                this.taskContextManager.transitionPhase(taskId, 'awaiting_approval');
-                const approvalPresentedAt = Date.now();
-
-                this.wsServer.broadcast({
-                    type: 'workflow_interrupt',
-                    data: {
-                        executionId,
-                        workflowName: '路径规划',
-                        entityId,
-                        entityDisplayName: displayName,
-                        taskContextId: taskId,
-                        interruptData: result.interruptData,
-                    }
-                });
-
-                const decision = await new Promise<{ decision: string; reason?: string }>((resolve) => {
-                    this.pendingInterrupts.set(executionId, {
-                        resolve,
-                        workflowId,
-                        executeId: result.executeId,
-                    });
-                });
-                this.pendingInterrupts.delete(executionId);
-
-                const decisionLatencyMs = Date.now() - approvalPresentedAt;
-
-                if (decision.decision === 'APPROVE') {
-                    this.taskContextManager.recordDecision(taskId, {
-                        decision: 'approve', decidedBy: 'human',
-                        decidedAt: Date.now(), latencyMs: decisionLatencyMs, reason: decision.reason,
-                    });
-                    this.taskContextManager.recordHumanIntervention(taskId, 'approve', decisionLatencyMs);
-                    this.taskContextManager.transitionPhase(taskId, 'approved');
-
-                    const resumeResult = await this.cozeClient!.resumeWorkflow!(
-                        workflowId,
-                        result.executeId,
-                        'APPROVE',
-                        'ide-user',
-                        decision.reason,
-                    );
-                    console.log(`[ZhoCore] Workflow resumed: executeId=${resumeResult.executeId}`);
-                } else {
-                    this.taskContextManager.recordDecision(taskId, {
-                        decision: 'reject', decidedBy: 'human',
-                        decidedAt: Date.now(), latencyMs: decisionLatencyMs, reason: decision.reason,
-                    });
-                    this.taskContextManager.recordHumanIntervention(taskId, 'reject', decisionLatencyMs);
-                    this.taskContextManager.completeTask(taskId, 'failed', { message: 'Rejected by user' });
-
-                    this.wsServer.broadcast({
-                        type: 'workflow_complete',
-                        data: { executionId, status: 'failed', output: { message: 'Rejected by user' }, taskContextId: taskId }
-                    });
-                    this.wsServer.sendToClient(clientId, {
-                        type: 'path_plan_result',
-                        data: { status: 'failed', waypoints: [], message: 'Rejected by user', entityId, taskContextId: taskId }
-                    });
-                    this.activeTaskByExecution.delete(executionId);
-                    return;
-                }
-            }
-
-            const waypoints = this.extractWaypointsFromCozeOutput(result);
-            if (!waypoints || waypoints.length < 2) {
-                console.warn('[ZhoCore] Coze 未返回有效路径点，降级到本地计算。Coze output:', JSON.stringify(result).slice(0, 500));
-                this.taskContextManager.completeTask(taskId, 'failed', { message: 'Coze 无有效路径，降级' });
-                this.activeTaskByExecution.delete(executionId);
-                this.wsServer.broadcast({
-                    type: 'workflow_node',
-                    data: { executionId, nodeId: 'coze_fallback', nodeName: 'Coze 无路径 → 本地计算', status: 'started', taskContextId: taskId }
-                });
-                await this.handlePathPlanSync(clientId, data);
-                return;
-            }
-
-            this.taskContextManager.setPlanResult(taskId, { waypoints, source: 'coze' });
-
-            if (!result.interrupted) {
-                this.taskContextManager.transitionPhase(taskId, 'awaiting_approval');
-                const approvalPresentedAt = Date.now();
-
-                this.wsServer.broadcast({
-                    type: 'workflow_node',
-                    data: { executionId, nodeId: 'approval', nodeName: '人工审批', status: 'started', taskContextId: taskId }
-                });
-
-                const startPt = waypoints[0];
-                const endPt = waypoints[waypoints.length - 1];
-                this.wsServer.broadcast({
-                    type: 'workflow_interrupt',
-                    data: {
-                        executionId,
-                        workflowName: '路径规划 (Coze)',
-                        entityId,
-                        entityDisplayName: displayName,
-                        taskContextId: taskId,
-                        interruptData: {
-                            实体: displayName,
-                            起点: `(${this.fmtNum(startPt.x)}, ${this.fmtNum(startPt.y)}, ${this.fmtNum(startPt.z)})`,
-                            终点: `(${this.fmtNum(endPt.x)}, ${this.fmtNum(endPt.y)}, ${this.fmtNum(endPt.z)})`,
-                            路径点数: waypoints.length,
-                            waypoints,
-                        },
-                    }
-                });
-
-                const localDecision = await new Promise<{ decision: string; reason?: string }>((resolve) => {
-                    this.pendingInterrupts.set(executionId, { resolve, workflowId, executeId: executionId });
-                });
-                this.pendingInterrupts.delete(executionId);
-
-                const decisionLatencyMs = Date.now() - approvalPresentedAt;
-
-                if (localDecision.decision !== 'APPROVE') {
-                    this.taskContextManager.recordDecision(taskId, {
-                        decision: 'reject', decidedBy: 'human',
-                        decidedAt: Date.now(), latencyMs: decisionLatencyMs, reason: localDecision.reason,
-                    });
-                    this.taskContextManager.recordHumanIntervention(taskId, 'reject', decisionLatencyMs);
-                    this.taskContextManager.completeTask(taskId, 'failed', { message: `用户拒绝: ${localDecision.reason || ''}` });
-
-                    this.wsServer.broadcast({
-                        type: 'workflow_node',
-                        data: { executionId, nodeId: 'approval', nodeName: '人工审批', status: 'failed', taskContextId: taskId }
-                    });
-                    this.wsServer.broadcast({
-                        type: 'workflow_complete',
-                        data: { executionId, status: 'failed', output: { message: `用户拒绝: ${localDecision.reason || ''}` }, taskContextId: taskId }
-                    });
-                    this.wsServer.sendToClient(clientId, {
-                        type: 'path_plan_result',
-                        data: { status: 'rejected', waypoints: [], entityId, message: localDecision.reason || '用户拒绝', taskContextId: taskId }
-                    });
-                    this.activeTaskByExecution.delete(executionId);
-                    return;
-                }
-
-                this.taskContextManager.recordDecision(taskId, {
-                    decision: 'approve', decidedBy: 'human',
-                    decidedAt: Date.now(), latencyMs: decisionLatencyMs, reason: localDecision.reason,
-                });
-                this.taskContextManager.recordHumanIntervention(taskId, 'approve', decisionLatencyMs);
-                this.taskContextManager.transitionPhase(taskId, 'approved');
-
-                this.wsServer.broadcast({
-                    type: 'workflow_node',
-                    data: { executionId, nodeId: 'approval', nodeName: '人工审批', status: 'completed', taskContextId: taskId }
-                });
-            }
-
-            this.wsServer.broadcast({
-                type: 'workflow_complete',
-                data: { executionId, status: 'completed', output: { waypointCount: waypoints.length }, taskContextId: taskId }
-            });
-            this.wsServer.sendToClient(clientId, {
-                type: 'path_plan_result',
-                data: { status: 'success', waypoints, entityId, taskContextId: taskId }
-            });
-        } catch (error) {
-            console.error('[ZhoCore] Stream workflow failed, falling back to local planning:', error);
-            try { this.taskContextManager.completeTask(taskId, 'failed', { error: String(error) }); } catch { /* may already be completed */ }
-            this.activeTaskByExecution.delete(executionId);
-            await this.handlePathPlanSync(clientId, data);
-        }
-    }
-
-    private extractWaypointsFromCozeOutput(result: any): any[] | null {
-        try {
-            if (result.interruptData?.waypoints) return result.interruptData.waypoints;
-            if (result.output?.waypoints) return result.output.waypoints;
-            if (typeof result.output === 'string') {
-                const parsed = JSON.parse(result.output);
-                if (parsed.result && typeof parsed.result === 'string') {
-                    const inner = JSON.parse(parsed.result);
-                    return inner.waypoints || null;
-                }
-                return parsed.waypoints || null;
-            }
-        } catch { /* ignore */ }
-        return null;
+    /** @deprecated Removed — was Coze stream path planning */
+    private async handlePathPlanStream(_clientId: string, _data: any): Promise<void> {
+        throw new Error('handlePathPlanStream: Coze stream not available');
     }
 
     /**
@@ -3625,15 +3174,7 @@ export class ZhoCoreBackendService implements BackendApplicationContribution {
                 };
             }
 
-            // ── 后端路由：HMTA Service（默认）或 Coze ─────────────────────────
-            const config = this.loadCozeConfig();
-            const btBackend: string = config.btBackend ?? 'hmta';
-
-            if (btBackend === 'hmta') {
-                await this.generateBTViaHMTA(clientId, objective, planningContext, currentPhaseId);
-            } else {
-                await this.generateBTViaCoze(clientId, objective, planningContext);
-            }
+            await this.generateBTViaHMTA(clientId, objective, planningContext, currentPhaseId);
         } catch (err) {
             console.error('[ZhoCore] BT plan generation failed:', err);
             this.wsServer.sendToClient(clientId, {
@@ -3915,23 +3456,10 @@ export class ZhoCoreBackendService implements BackendApplicationContribution {
     }
 
     /**
-     * 通过 Coze Workflow 生成行为树（旧路径，btBackend = "coze" 时使用）。
+     * 通过 Coze Workflow 生成行为树（旧路径，已弃用）。
      */
     private async generateBTViaCoze(clientId: string, objective: string, planningContext: any): Promise<void> {
-        const contextJson = JSON.stringify(planningContext);
-        console.log(`[ZhoCore] Routing BT generation to Coze: context ${contextJson.length} chars`);
-
-        const tree = await this.generateBTFromLLM(objective, planningContext, contextJson);
-
-        if (tree) {
-            this.activeBehaviorTree = tree;
-            this.persistLastBT(tree, objective);
-            console.log(`[ZhoCore] BehaviorTree saved: ${tree.id}, ${Object.keys(tree.nodes).length} nodes`);
-        }
-        this.wsServer.broadcast({
-            type: 'bt_plan_result',
-            data: { success: !!tree, tree, planningContext, error: tree ? undefined : 'Failed to parse BehaviorTree from LLM output' },
-        });
+        throw new Error('Coze BT generation not available');
     }
 
     private async handleRequestBTPlan(clientId: string, data: any): Promise<void> {
@@ -3951,14 +3479,7 @@ export class ZhoCoreBackendService implements BackendApplicationContribution {
             const serializer = this.getOrCreateSerializer();
             const planningContext = serializer.serializeForLLM(objective, 10);
 
-            const config = this.loadCozeConfig();
-            const btBackend: string = config.btBackend ?? 'hmta';
-
-            if (btBackend === 'hmta') {
-                await this.generateBTViaHMTA(clientId, objective, planningContext);
-            } else {
-                await this.generateBTViaCoze(clientId, objective, planningContext);
-            }
+            await this.generateBTViaHMTA(clientId, objective, planningContext);
         } catch (err) {
             console.error('[ZhoCore] BT plan generation failed:', err);
             this.wsServer.sendToClient(clientId, {
@@ -4030,46 +3551,7 @@ export class ZhoCoreBackendService implements BackendApplicationContribution {
     }
 
     private async generateBTFromLLM(objective: string, planningContext: any, contextJson: string): Promise<any> {
-        const config = this.loadCozeConfig();
-        const btWorkflowId = config.ganttPlannerWorkflowId;
-
-        if (btWorkflowId && this.cozeClient) {
-            const result = await this.runCozeWorkflowWithLog(btWorkflowId, {
-                planning_context: contextJson,
-                task_objective: objective,
-            }, 'bt_planner');
-
-            const cozeError = this.checkCozeError(result);
-            if (cozeError) throw new Error(`Coze workflow error: ${cozeError}`);
-
-            const llmText = this.extractCozeOutput(result);
-            return this.extractBehaviorTreeFromText(llmText);
-        }
-
-        const promptTemplate = this.loadBTPromptTemplate();
-
-        const performanceHistory = this.getBTPerformanceHistory();
-
-        const systemPrompt = promptTemplate
-            .replace('{{executors_json}}', JSON.stringify(planningContext.executors, null, 2))
-            .replace('{{scene_json}}', JSON.stringify(planningContext.scene, null, 2))
-            .replace('{{task_objective}}', objective)
-            .replace('{{performance_history}}', performanceHistory);
-
-        if (config.agentLlmWorkflowId && this.cozeClient) {
-            const result = await this.runCozeWorkflowWithLog(config.agentLlmWorkflowId, {
-                input: `根据以下信息生成人机协同行为树方案:\n任务目标: ${objective}`,
-                system_prompt: systemPrompt,
-            }, 'bt_llm');
-
-            const cozeError = this.checkCozeError(result);
-            if (cozeError) throw new Error(`Coze workflow error: ${cozeError}`);
-
-            const llmText = this.extractCozeOutput(result);
-            return this.extractBehaviorTreeFromText(llmText);
-        }
-
-        throw new Error('No Coze workflow configured for BT planning');
+        throw new Error('LLM is unavailable — BT planning requires an LLM service');
     }
 
     private getBTPerformanceHistory(): string {
@@ -4096,47 +3578,7 @@ export class ZhoCoreBackendService implements BackendApplicationContribution {
         params: Record<string, string>,
         endpoint: string
     ): Promise<any> {
-        this.wsServer.broadcast({
-            type: 'coze_api_log',
-            data: {
-                direction: 'request',
-                endpoint,
-                payload: { workflowId, params: this.truncateForLog(params) },
-            },
-        });
-        this.emitTrace('http', 'outbound', 'coze', endpoint, `Coze Workflow 请求 ${workflowId}`);
-
-        const startMs = Date.now();
-        try {
-            const result = await this.cozeClient!.runWorkflow(workflowId, params);
-            const durationMs = Date.now() - startMs;
-
-            this.wsServer.broadcast({
-                type: 'coze_api_log',
-                data: {
-                    direction: 'response',
-                    endpoint,
-                    payload: this.truncateForLog(result),
-                    durationMs,
-                },
-            });
-            this.emitTrace('http', 'inbound', 'coze', endpoint, `Coze 响应 (${durationMs}ms)`);
-            return result;
-        } catch (err: any) {
-            const durationMs = Date.now() - startMs;
-            this.wsServer.broadcast({
-                type: 'coze_api_log',
-                data: {
-                    direction: 'response',
-                    endpoint,
-                    payload: null,
-                    durationMs,
-                    error: String(err),
-                },
-            });
-            this.emitTrace('http', 'inbound', 'coze', endpoint, `Coze 错误 (${durationMs}ms): ${String(err).substring(0, 100)}`);
-            throw err;
-        }
+        throw new Error('LLM/Coze client not available');
     }
 
     private truncateForLog(obj: any, maxLen = 2000): any {

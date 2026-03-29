@@ -3,43 +3,17 @@
  *
  * 策略：
  *  1. 优先使用 TaskTemplate.defaultDashboardConfig 作为基础
- *  2. 若配置了 Coze perfWorkflow，异步调用获取 AI 生成的仪表盘布局
- *  3. 根据任务特征（实体数量、距离等）进行规则增强
+ *  2. 根据任务特征（实体数量、距离等）进行规则增强
  */
 
-import type { DashboardConfig, DashboardComponentConfig, TaskContext, TaskTemplate } from '../common/task-context';
-
-export interface DashboardCozeClient {
-    runWorkflow(workflowId: string, parameters: Record<string, any>): Promise<any>;
-}
+import type { DashboardConfig, TaskContext, TaskTemplate } from '../common/task-context';
 
 export class DashboardConfigGenerator {
-
-    private cozeClient: DashboardCozeClient | null = null;
-    private perfWorkflowId: string = '';
-
-    setCozeClient(client: DashboardCozeClient, perfWorkflowId: string): void {
-        this.cozeClient = client;
-        this.perfWorkflowId = perfWorkflowId;
-    }
 
     async generate(taskContext: TaskContext, template: TaskTemplate): Promise<DashboardConfig> {
         const base = template.defaultDashboardConfig ?? this.defaultConfig();
 
-        const enhanced = this.applyRuleEnhancements(base, taskContext);
-
-        if (this.cozeClient && this.perfWorkflowId) {
-            try {
-                const aiConfig = await this.fetchFromCoze(taskContext);
-                if (aiConfig) {
-                    return this.mergeConfigs(enhanced, aiConfig);
-                }
-            } catch (err) {
-                console.warn('[DashboardGen] Coze workflow failed, using rule-based config:', err);
-            }
-        }
-
-        return enhanced;
+        return this.applyRuleEnhancements(base, taskContext);
     }
 
     private applyRuleEnhancements(base: DashboardConfig, ctx: TaskContext): DashboardConfig {
@@ -81,55 +55,6 @@ export class DashboardConfigGenerator {
         }
 
         return { layout, components };
-    }
-
-    private async fetchFromCoze(ctx: TaskContext): Promise<DashboardConfig | null> {
-        if (!this.cozeClient || !this.perfWorkflowId) return null;
-
-        const result = await this.cozeClient.runWorkflow(this.perfWorkflowId, {
-            task_context: JSON.stringify({
-                taskType: ctx.taskType,
-                taskName: ctx.taskName,
-                entities: ctx.entities.map(e => ({ id: e.entityId, category: e.category, role: e.role })),
-                phase: ctx.phase,
-                contextFeatures: ctx.contextFeatures,
-            }),
-        });
-
-        const output = typeof result?.data?.output === 'string'
-            ? JSON.parse(result.data.output)
-            : result?.data?.output;
-
-        if (output?.layout && Array.isArray(output?.components)) {
-            return {
-                layout: output.layout,
-                components: output.components.map((c: any): DashboardComponentConfig => ({
-                    id: c.id || `ai_${Date.now()}`,
-                    type: c.type || 'InfoCard',
-                    title: c.title || '',
-                    dataKey: c.dataKey,
-                    props: c.props,
-                })),
-            };
-        }
-
-        return null;
-    }
-
-    private mergeConfigs(base: DashboardConfig, aiConfig: DashboardConfig): DashboardConfig {
-        const baseIds = new Set(base.components.map(c => c.id));
-        const merged = [...base.components];
-
-        for (const aiComp of aiConfig.components) {
-            if (!baseIds.has(aiComp.id)) {
-                merged.push(aiComp);
-            }
-        }
-
-        return {
-            layout: aiConfig.layout || base.layout,
-            components: merged,
-        };
     }
 
     private defaultConfig(): DashboardConfig {

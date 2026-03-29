@@ -34,7 +34,6 @@ export interface EntityProfile {
 
 export interface ApprovalPolicy {
     mode: 'always' | 'never' | 'auto';
-    cozeDecisionWorkflowId?: string;
     riskThreshold?: number;
 }
 
@@ -74,7 +73,6 @@ export interface TaskTemplate {
     id: string;
     name: string;
     taskType: TaskType;
-    cozeWorkflowId?: string;
     requiredCapabilities?: string[];
     inputSchema: Record<string, FieldSchema>;
     defaultAllocation: AllocationTarget;

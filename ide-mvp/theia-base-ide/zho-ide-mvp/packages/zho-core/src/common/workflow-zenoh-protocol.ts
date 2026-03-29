@@ -7,7 +7,7 @@
  * 数据流：
  *   right-workflow 设计/保存 → Zenoh → AgentCore 感知
  *   AgentCore 选择/执行工作流 → Zenoh → right-workflow 可视化
- *   Coze 同步 → Zenoh → 两端同时更新
+ *   AgentCore 决策 → Zenoh → 两端同时更新
  */
 
 // ============ Zenoh 主题 ============
@@ -21,9 +21,6 @@ export namespace WorkflowZenohTopics {
 
     /** 移除工作流 */
     export const UNREGISTER = 'zho/workflow/unregister';
-
-    /** 从 Coze 同步的工作流列表 */
-    export const COZE_SYNC = 'zho/workflow/sync/coze';
 
     /** 单个工作流定义查询（按 ID） */
     export function definition(wfId: string): string {
@@ -65,8 +62,8 @@ export interface ZenohWorkflowEntry {
     description: string;
     version: number;
 
-    /** 来源：本地设计器 / Coze 同步 / Agent 生成 */
-    source: 'designer' | 'coze' | 'agent' | 'config';
+    /** 来源：本地设计器 / Agent 生成 */
+    source: 'designer' | 'agent' | 'config';
 
     /** Agent 匹配用关键词 */
     keywords: string[];
@@ -76,9 +73,6 @@ export interface ZenohWorkflowEntry {
 
     /** 适用实体类型 */
     applicableEntityTypes?: string[];
-
-    /** Coze 工作流 ID（如果已发布到 Coze） */
-    cozeWorkflowId?: string;
 
     /** DAG 定义（节点+边，与 right-workflow schema 兼容） */
     dag?: {
@@ -120,14 +114,6 @@ export interface WorkflowRegisterMessage {
 export interface WorkflowUnregisterMessage {
     type: 'unregister';
     workflowId: string;
-    timestamp: number;
-}
-
-/** Coze 同步消息 */
-export interface WorkflowCozeSyncMessage {
-    type: 'coze_sync';
-    workflows: ZenohWorkflowEntry[];
-    spaceId: string;
     timestamp: number;
 }
 

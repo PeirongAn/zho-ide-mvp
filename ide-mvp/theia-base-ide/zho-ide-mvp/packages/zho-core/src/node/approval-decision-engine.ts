@@ -6,7 +6,6 @@
  *  2. GraduationRule — 已毕业（HOTL）的工作流免审批
  *  3. HistoryRule  — 相似任务历史审批成功率
  *  4. RiskRule     — 基于 contextFeatures 评估风险分
- *  5. CozeRule     — 以上规则 confidence < threshold 时调 Coze 工作流兜底
  */
 
 import type { TaskContext, ApprovalPolicy } from '../common/task-context';
@@ -16,7 +15,7 @@ export interface ApprovalDecision {
     needsApproval: boolean;
     confidence: number;
     reason: string;
-    decidedBy: 'policy' | 'graduation' | 'history' | 'risk' | 'coze' | 'fallback';
+    decidedBy: 'policy' | 'graduation' | 'history' | 'risk' | 'fallback';
 }
 
 interface RuleResult {
@@ -24,23 +23,13 @@ interface RuleResult {
     decision?: ApprovalDecision;
 }
 
-export interface CozeDecisionClient {
-    isAvailable(): Promise<boolean>;
-    runWorkflow(workflowId: string, parameters: Record<string, any>): Promise<any>;
-}
-
 export class ApprovalDecisionEngine {
 
-    private cozeClient: CozeDecisionClient | null = null;
     private taskHistory: TaskContext[] = [];
 
     constructor(
         private automationTracker?: AutomationTracker,
     ) {}
-
-    setCozeClient(client: CozeDecisionClient): void {
-        this.cozeClient = client;
-    }
 
     setTaskHistory(history: TaskContext[]): void {
         this.taskHistory = history;
@@ -60,13 +49,6 @@ export class ApprovalDecisionEngine {
                 if (result.decision.confidence >= 0.7) {
                     return result.decision;
                 }
-            }
-        }
-
-        if (policy.cozeDecisionWorkflowId && this.cozeClient) {
-            const cozeResult = await this.cozeRule(taskContext, policy.cozeDecisionWorkflowId);
-            if (cozeResult.decided && cozeResult.decision) {
-                return cozeResult.decision;
             }
         }
 
@@ -211,46 +193,5 @@ export class ApprovalDecisionEngine {
         return { decided: false };
     }
 
-    // ── Rule 5: Coze (fallback) ──
-
-    private async cozeRule(ctx: TaskContext, workflowId: string): Promise<RuleResult> {
-        if (!this.cozeClient) return { decided: false };
-
-        try {
-            const available = await this.cozeClient.isAvailable();
-            if (!available) return { decided: false };
-
-            const result = await this.cozeClient.runWorkflow(workflowId, {
-                task_context: JSON.stringify({
-                    taskType: ctx.taskType,
-                    taskName: ctx.taskName,
-                    entities: ctx.entities,
-                    input: ctx.input,
-                    contextFeatures: ctx.contextFeatures,
-                    phase: ctx.phase,
-                    allocation: ctx.allocation,
-                }),
-            });
-
-            const output = typeof result?.data?.output === 'string'
-                ? JSON.parse(result.data.output)
-                : result?.data?.output;
-
-            if (output && typeof output.approve === 'boolean') {
-                return {
-                    decided: true,
-                    decision: {
-                        needsApproval: !output.approve,
-                        confidence: output.confidence ?? 0.7,
-                        reason: output.reason ?? 'Coze 大模型裁决',
-                        decidedBy: 'coze',
-                    },
-                };
-            }
-        } catch (err) {
-            console.warn('[ApprovalEngine] Coze decision workflow failed:', err);
-        }
-
-        return { decided: false };
-    }
 }
+

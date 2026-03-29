@@ -3,10 +3,7 @@
  */
 
 import { injectable } from '@theia/core/shared/inversify';
-import { CozeService, CozeConfig, ParsedIntent } from './coze-service';
-import { TaskDispatcher, TaskResult, NodeInfo } from './task-dispatcher';
-import * as fs from 'fs';
-import * as path from 'path';
+import { TaskDispatcher, TaskResult, NodeInfo, ParsedIntent } from './task-dispatcher';
 
 export interface ChatMessage {
     id: string;
@@ -25,34 +22,19 @@ export interface AIControllerState {
 
 @injectable()
 export class AIController {
-    private cozeService: CozeService;
     private taskDispatcher: TaskDispatcher;
     private messages: ChatMessage[] = [];
     private messageCounter = 0;
     private isInitialized = false;
 
     constructor() {
-        this.cozeService = new CozeService();
         this.taskDispatcher = new TaskDispatcher();
     }
 
     /**
      * 初始化
      */
-    async initialize(configPath?: string): Promise<boolean> {
-        try {
-            const config = await this.loadConfig(configPath);
-            if (config) {
-                this.cozeService.initialize(config);
-                this.isInitialized = true;
-                this.addSystemMessage('AI 助手已连接，可以开始对话');
-                return true;
-            }
-        } catch (error) {
-            console.error('[AIController] Init failed:', error);
-        }
-
-        // 使用模拟模式
+    async initialize(_configPath?: string): Promise<boolean> {
         this.isInitialized = true;
         this.addSystemMessage('AI 助手已启动（模拟模式）');
         return true;
@@ -65,20 +47,12 @@ export class AIController {
         // 添加用户消息
         this.addMessage('user', userInput);
 
-        // 调用 Coze API
         let responseText: string;
         let intent: ParsedIntent | null = null;
 
-        try {
-            const response = await this.cozeService.chat(userInput);
-            responseText = response.messages[0]?.content || '抱歉，我没有理解您的意思';
-            intent = this.cozeService.parseIntent(responseText);
-        } catch {
-            // 模拟模式
-            const result = this.simulateResponse(userInput);
-            responseText = result.text;
-            intent = result.intent;
-        }
+        const result = this.simulateResponse(userInput);
+        responseText = result.text;
+        intent = result.intent;
 
         // 如果解析出意图，执行任务
         let taskResult: TaskResult | undefined;
@@ -127,7 +101,6 @@ export class AIController {
      */
     clearHistory(): void {
         this.messages = [];
-        this.cozeService.resetConversation();
         this.addSystemMessage('对话历史已清空');
     }
 
@@ -151,30 +124,6 @@ export class AIController {
 
     private addSystemMessage(content: string): void {
         this.addMessage('system', content);
-    }
-
-    private async loadConfig(configPath?: string): Promise<CozeConfig | null> {
-        const paths = [
-            configPath,
-            path.join(process.cwd(), 'configs', 'coze-config.json'),
-            path.join(__dirname, '..', '..', '..', 'configs', 'coze-config.json')
-        ].filter(Boolean) as string[];
-
-        for (const p of paths) {
-            try {
-                if (fs.existsSync(p)) {
-                    const content = fs.readFileSync(p, 'utf-8');
-                    const config = JSON.parse(content) as CozeConfig;
-                    if (config.apiKey && config.apiKey !== 'YOUR_COZE_API_KEY') {
-                        console.log('[AIController] Loaded config from:', p);
-                        return config;
-                    }
-                }
-            } catch {
-                continue;
-            }
-        }
-        return null;
     }
 
     private simulateResponse(input: string): { text: string; intent: ParsedIntent | null } {

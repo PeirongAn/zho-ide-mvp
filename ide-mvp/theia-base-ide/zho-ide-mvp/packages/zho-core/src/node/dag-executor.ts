@@ -4,14 +4,13 @@
  * 接收 WorkflowDefinition（来自 workflow-schema.ts），按拓扑序执行节点：
  *  - start: 注入输入参数
  *  - end: 收集输出
- *  - llm: 通过 CozeLlmAdapter 调用 LLM
+ *  - llm: LLM 节点（暂不支持，抛出错误）
  *  - code: new Function() 沙盒执行
  *  - question: 暂停等待人工审批
  *  - condition: 表达式求值走分支
  */
 
 import { WfNode, WfEdge, WfNodeType } from '../common/agent-protocol';
-import { CozeLlmAdapter } from './coze-llm-adapter';
 import { ToolRegistry } from './tool-registry';
 
 export type DAGEventType =
@@ -47,7 +46,6 @@ interface InternalNode {
 
 export class DAGExecutor {
     constructor(
-        private llm: CozeLlmAdapter,
         _toolRegistry?: ToolRegistry,
     ) {}
 
@@ -138,19 +136,8 @@ export class DAGExecutor {
         return result;
     }
 
-    private async executeLLM(node: WfNode, ctx: DAGExecutionContext, inEdges: WfEdge[]): Promise<unknown> {
-        const prevOutput = this.gatherInputs(ctx, inEdges);
-        const systemPrompt = this.resolveTemplate(node.data.systemPrompt || 'You are a helpful assistant.', ctx, prevOutput);
-        const userMessage = this.resolveTemplate(node.data.prompt || JSON.stringify(prevOutput), ctx, prevOutput);
-        const temperature = node.data.temperature ?? 0.3;
-
-        const raw = await this.llm.query(systemPrompt, userMessage, { temperature });
-
-        try {
-            return JSON.parse(raw);
-        } catch {
-            return raw;
-        }
+    private async executeLLM(node: WfNode, _ctx: DAGExecutionContext, _inEdges: WfEdge[]): Promise<unknown> {
+        throw new Error(`[DAGExecutor] LLM node "${node.id}" cannot be executed — LLM is not available`);
     }
 
     private async executeCode(node: WfNode, ctx: DAGExecutionContext, inEdges: WfEdge[]): Promise<unknown> {

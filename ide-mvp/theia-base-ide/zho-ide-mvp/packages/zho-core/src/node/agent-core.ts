@@ -15,43 +15,10 @@ import {
     AgentEventType,
     WorkflowDefinition,
 } from '../common/agent-protocol';
-import { CozeLlmAdapter } from './coze-llm-adapter';
 import { ToolRegistry } from './tool-registry';
 import { DAGExecutor, DAGEvent } from './dag-executor';
 import { WorkflowGenerator } from './workflow-generator';
 import { WorkflowCatalogService } from './workflow-catalog-service';
-
-export interface CozeSSEEventLike {
-    event: string;
-    data: {
-        node_id?: string;
-        node_name?: string;
-        status?: string;
-        output?: unknown;
-        interrupt_type?: string;
-        execute_id?: string;
-        error?: string;
-        [key: string]: unknown;
-    };
-}
-
-export interface CozeClientForAgent {
-    isAvailable(): Promise<boolean>;
-    streamWorkflow(
-        workflowId: string,
-        parameters: Record<string, any>,
-        onEvent: (event: CozeSSEEventLike) => void,
-    ): Promise<{ executeId: string; interrupted: boolean; interruptData?: any }>;
-    resumeWorkflow(
-        workflowId: string,
-        executeId: string,
-        decision: 'APPROVE' | 'MODIFY' | 'REJECT',
-        operator: string,
-        reason?: string,
-        modifiedParams?: Record<string, any>,
-        onEvent?: (event: CozeSSEEventLike) => void,
-    ): Promise<{ executeId: string; interrupted: boolean }>;
-}
 
 export interface WorkflowRegistryEntry {
     id: string;
@@ -64,12 +31,10 @@ export interface WorkflowRegistryEntry {
 }
 
 export interface AgentCoreOptions {
-    llm: CozeLlmAdapter;
     toolRegistry: ToolRegistry;
     dagExecutor: DAGExecutor;
     workflowGenerator: WorkflowGenerator;
     catalogService?: WorkflowCatalogService;
-    cozeClient?: CozeClientForAgent;
     approvalCallback?: (nodeId: string, promptData: unknown) => Promise<{ approved: boolean; data?: unknown }>;
 }
 
@@ -96,12 +61,10 @@ export function createAgentMetaWorkflowDAG(): WorkflowDefinition {
 }
 
 export class AgentCore {
-    private llm: CozeLlmAdapter;
     private dagExecutor: DAGExecutor;
     private workflowGenerator: WorkflowGenerator;
     private workflowRegistry: WorkflowRegistryEntry[] = [];
     private catalogService?: WorkflowCatalogService;
-    private cozeClient?: CozeClientForAgent;
     private approvalCallback?: (nodeId: string, promptData: unknown) => Promise<{ approved: boolean; data?: unknown }>;
 
     readonly metaWorkflow: WorkflowDefinition;
@@ -110,11 +73,9 @@ export class AgentCore {
     readonly onAgentEvent: Event<AgentEvent> = this.onAgentEventEmitter.event;
 
     constructor(options: AgentCoreOptions) {
-        this.llm = options.llm;
         this.dagExecutor = options.dagExecutor;
         this.workflowGenerator = options.workflowGenerator;
         this.catalogService = options.catalogService;
-        this.cozeClient = options.cozeClient;
         this.approvalCallback = options.approvalCallback;
         this.metaWorkflow = createAgentMetaWorkflowDAG();
     }
@@ -201,70 +162,37 @@ ${lines.join('\n')}
                 return { type: 'ask_user', message: '请描述你想执行的任务。', reasoning: 'No input provided' };
             }
 
-            // Step 2: 构造 prompt，调用 LLM
+            // Step 2: 关键词匹配选择工作流（LLM 不可用）
             const allWf = this.getAllWorkflows();
-            console.log(`[AgentCore] Available workflows (${allWf.length}):`, allWf.map(w => `${w.id}(${w.name}, coze=${w.cozeWorkflowId || 'none'})`));
+            console.log(`[AgentCore] Available workflows (${allWf.length}):`, allWf.map(w => `${w.id}(${w.name})`));
 
-            const systemPrompt = this.buildWorkflowSelectionPrompt();
-            this.emitEvent(requestId, 'node_started', 'LLM 推理选择工作流', 'llm_select');
+            const llmResult = this.fallbackSelection(request.naturalLanguage);
+            console.log(`[AgentCore] Keyword selection: workflow_id=${llmResult.workflow_id}, reasoning=${llmResult.reasoning}`);
 
-            let llmResult: { workflow_id: string | null; params: Record<string, unknown>; reasoning: string };
-
-            const llmReady = await this.llm.isReady();
-            if (llmReady) {
-                console.log('[AgentCore] LLM ready, sending for workflow selection...');
-                try {
-                    llmResult = await this.llm.queryJSON<typeof llmResult>(systemPrompt, request.naturalLanguage);
-                    console.log('[AgentCore] LLM selection result:', JSON.stringify(llmResult));
-                } catch (llmErr) {
-                    console.warn('[AgentCore] LLM queryJSON failed, using fallback:', llmErr);
-                    llmResult = this.fallbackSelection(request.naturalLanguage);
-                }
-            } else {
-                console.log('[AgentCore] LLM not ready, using keyword fallback');
-                llmResult = this.fallbackSelection(request.naturalLanguage);
-            }
-
-            console.log(`[AgentCore] Selection: workflow_id=${llmResult.workflow_id}, reasoning=${llmResult.reasoning}`);
-
-            this.emitEvent(requestId, 'node_completed', `LLM 选择: ${llmResult.workflow_id ?? '无匹配'}`, 'llm_select', {
-                workflow_id: llmResult.workflow_id,
-                reasoning: llmResult.reasoning,
-                params: llmResult.params,
-            });
-
-            // Step 3: 根据 LLM 结果执行
+            // Step 3: 根据关键词结果执行
             if (llmResult.workflow_id) {
-                const selected = allWf.find(wf => wf.id === llmResult.workflow_id)
-                    || allWf.find(wf => wf.cozeWorkflowId === llmResult.workflow_id);
+                const selected = allWf.find(wf => wf.id === llmResult.workflow_id);
 
                 if (selected) {
-                    console.log(`[AgentCore] Matched workflow: ${selected.name} (id=${selected.id}, cozeId=${selected.cozeWorkflowId}), cozeClient=${!!this.cozeClient}`);
+                    console.log(`[AgentCore] Matched workflow: ${selected.name} (id=${selected.id})`);
                     this.emitEvent(requestId, 'workflow_selected', `已选择: ${selected.name}`, undefined, {
                         workflowId: selected.id,
                         workflowName: selected.name,
-                        cozeWorkflowId: selected.cozeWorkflowId,
                         reasoning: llmResult.reasoning,
                     });
                     return this.dispatchWorkflow(requestId, selected, llmResult.params, llmResult.reasoning);
                 }
 
-                console.warn(`[AgentCore] workflow_id="${llmResult.workflow_id}" NOT found in catalog. Available IDs:`, allWf.map(w => w.id));
+                console.warn(`[AgentCore] workflow_id="${llmResult.workflow_id}" NOT found in catalog.`);
             }
 
-            // Step 4: 无匹配 → 仅在 LLM 可用时才生成新工作流
-            if (llmReady) {
-                console.log('[AgentCore] No match → generating new workflow');
-                this.emitEvent(requestId, 'thinking', '未找到匹配工作流，正在生成...');
-                return this.generateAndExecute(request);
-            }
-
-            console.log('[AgentCore] No match and LLM not available → returning guidance');
-            this.emitEvent(requestId, 'completed', '无匹配工作流，且 LLM 不可用');
+            // Step 4: 无匹配
+            console.log('[AgentCore] No keyword match — returning guidance');
+            this.emitEvent(requestId, 'completed', '无匹配工作流');
             return {
                 type: 'ask_user',
-                message: '当前无可用 LLM 服务。任务分配/巡逻/行为树相关意图请使用关键词（如"任务分配"、"巡逻"、"找炸弹"等），将通过 HMTA 服务处理。',
-                reasoning: 'No LLM configured and no workflow keyword match',
+                message: '无匹配工作流。任务分配/巡逻/行为树相关意图请使用关键词（如"任务分配"、"巡逻"、"找炸弹"等），将通过 HMTA 服务处理。',
+                reasoning: 'No workflow keyword match',
             };
 
         } catch (err) {
@@ -310,7 +238,7 @@ ${lines.join('\n')}
     }
 
     /**
-     * 分发执行：优先 Coze streamWorkflow，其次本地 DAG
+     * 分发执行：本地 DAG
      */
     private async dispatchWorkflow(
         requestId: string,
@@ -318,11 +246,7 @@ ${lines.join('\n')}
         params: Record<string, unknown>,
         selectionReasoning?: string,
     ): Promise<AgentAction> {
-        console.log(`[AgentCore] dispatchWorkflow: ${entry.name} (cozeId=${entry.cozeWorkflowId}, hasDag=${!!entry.dag}, hasCozeClient=${!!this.cozeClient})`);
-        if (entry.cozeWorkflowId && this.cozeClient) {
-            console.log(`[AgentCore] → executeCozeWorkflow (${entry.cozeWorkflowId})`);
-            return this.executeCozeWorkflow(requestId, entry, params, selectionReasoning);
-        }
+        console.log(`[AgentCore] dispatchWorkflow: ${entry.name} (hasDag=${!!entry.dag})`);
         if (entry.dag) {
             console.log(`[AgentCore] → executeDAG (${entry.dag.id || entry.id})`);
             return this.executeDAG(requestId, entry.dag, params);
@@ -330,111 +254,10 @@ ${lines.join('\n')}
         console.log(`[AgentCore] → No execution channel available`);
         return {
             type: 'use_workflow',
-            workflowId: entry.cozeWorkflowId || entry.id,
+            workflowId: entry.id,
             message: `已选择工作流「${entry.name}」，但无可用执行通道`,
             reasoning: selectionReasoning || `匹配到工作流 "${entry.name}"`,
         };
-    }
-
-    /**
-     * 通过 Coze Runtime 执行真实工作流（streamWorkflow SSE）
-     */
-    private async executeCozeWorkflow(
-        requestId: string,
-        entry: WorkflowRegistryEntry,
-        params: Record<string, unknown>,
-        selectionReasoning?: string,
-    ): Promise<AgentAction> {
-        const cozeId = entry.cozeWorkflowId!;
-        this.emitEvent(requestId, 'node_started', `正在执行工作流「${entry.name}」`, cozeId, {
-            workflowId: cozeId,
-            workflowName: entry.name,
-        });
-
-        try {
-            const stringParams: Record<string, string> = {};
-            for (const [k, v] of Object.entries(params)) {
-                stringParams[k] = typeof v === 'string' ? v : JSON.stringify(v);
-            }
-
-            const result = await this.cozeClient!.streamWorkflow(
-                cozeId,
-                stringParams,
-                (event) => {
-                    if (event.event === 'node_start') {
-                        this.emitEvent(requestId, 'node_started',
-                            event.data.node_name || 'Node', event.data.node_id || cozeId, {
-                                workflowId: cozeId,
-                                workflowName: entry.name,
-                                nodeType: 'coze',
-                            });
-                    } else if (event.event === 'node_output') {
-                        this.emitEvent(requestId, 'node_completed',
-                            event.data.node_name || 'Node', event.data.node_id || cozeId, {
-                                workflowId: cozeId,
-                                workflowName: entry.name,
-                                output: event.data.output,
-                            });
-                    }
-                },
-            );
-
-            if (result.interrupted && result.interruptData) {
-                this.emitEvent(requestId, 'approval_needed',
-                    'Workflow requires approval', cozeId, {
-                        workflowId: cozeId,
-                        workflowName: entry.name,
-                        interruptData: result.interruptData,
-                        executeId: result.executeId,
-                    });
-
-                if (this.approvalCallback) {
-                    const approval = await this.approvalCallback(cozeId, {
-                        prompt: `工作流 "${entry.name}" 需要审批`,
-                        interruptData: result.interruptData,
-                    });
-
-                    if (approval.approved) {
-                        await this.cozeClient!.resumeWorkflow(
-                            cozeId, result.executeId, 'APPROVE', 'agent',
-                            undefined, undefined,
-                            (event) => {
-                                if (event.event === 'node_start') {
-                                    this.emitEvent(requestId, 'node_started',
-                                        event.data.node_name || 'Node', event.data.node_id || cozeId);
-                                } else if (event.event === 'node_output') {
-                                    this.emitEvent(requestId, 'node_completed',
-                                        event.data.node_name || 'Node', event.data.node_id || cozeId,
-                                        { output: event.data.output });
-                                }
-                            },
-                        );
-                    } else {
-                        this.emitEvent(requestId, 'failed', `Workflow "${entry.name}" rejected by user`);
-                        return {
-                            type: 'error',
-                            message: `Workflow "${entry.name}" was rejected`,
-                            reasoning: 'User rejected the approval request',
-                        };
-                    }
-                }
-            }
-
-            this.emitEvent(requestId, 'completed', `工作流「${entry.name}」执行完成`, undefined, {
-                workflowId: cozeId,
-                workflowName: entry.name,
-            });
-            return {
-                type: 'use_workflow',
-                workflowId: cozeId,
-                message: `工作流「${entry.name}」已执行完成`,
-                reasoning: selectionReasoning || `执行 Coze 工作流 ${entry.name}`,
-            };
-        } catch (err) {
-            const msg = err instanceof Error ? err.message : String(err);
-            this.emitEvent(requestId, 'failed', `Coze workflow failed: ${msg}`);
-            return { type: 'error', message: `Coze workflow "${entry.name}" failed: ${msg}` };
-        }
     }
 
     /**

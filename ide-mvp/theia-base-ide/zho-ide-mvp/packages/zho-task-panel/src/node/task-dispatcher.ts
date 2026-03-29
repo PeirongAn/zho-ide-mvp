@@ -3,7 +3,13 @@
  */
 
 import { injectable } from '@theia/core/shared/inversify';
-import { ParsedIntent } from './coze-service';
+
+export interface ParsedIntent {
+    action: string;
+    target?: string;
+    parameters?: Record<string, unknown>;
+    rawText: string;
+}
 
 export interface TaskResult {
     success: boolean;
