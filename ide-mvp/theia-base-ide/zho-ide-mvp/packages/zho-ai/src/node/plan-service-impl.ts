@@ -4,7 +4,7 @@
  * 桥接 Theia RPC 和 PlanModeOrchestrator
  */
 
-import { injectable, inject, optional } from '@theia/core/shared/inversify';
+import { injectable, inject } from '@theia/core/shared/inversify';
 import { ILogger } from '@theia/core/lib/common';
 import { PlanService, PlanServiceClient, PlanServiceResult } from '../common/plan-service';
 import { DecisionType, ProposedPlan, MissionGoal } from '../common/plan-protocol';

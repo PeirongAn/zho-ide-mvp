@@ -48,6 +48,9 @@ export namespace WorkflowZenohTopics {
 
     /** Agent 元工作流定义 */
     export const AGENT_META_WORKFLOW = 'zho/agent/meta-workflow';
+
+    /** Coze 工作流同步 */
+    export const COZE_SYNC = 'zho/workflow/coze_sync';
 }
 
 // ============ 消息类型 ============
@@ -62,8 +65,11 @@ export interface ZenohWorkflowEntry {
     description: string;
     version: number;
 
-    /** 来源：本地设计器 / Agent 生成 */
-    source: 'designer' | 'agent' | 'config';
+    /** 来源：本地设计器 / Agent 生成 / Coze 同步 */
+    source: 'designer' | 'agent' | 'config' | 'coze';
+
+    /** Coze 平台工作流 ID（source === 'coze' 时有值） */
+    cozeWorkflowId?: string;
 
     /** Agent 匹配用关键词 */
     keywords: string[];
@@ -114,6 +120,14 @@ export interface WorkflowRegisterMessage {
 export interface WorkflowUnregisterMessage {
     type: 'unregister';
     workflowId: string;
+    timestamp: number;
+}
+
+/** Coze 工作流同步消息 */
+export interface WorkflowCozeSyncMessage {
+    type: 'coze_sync';
+    workflows: ZenohWorkflowEntry[];
+    spaceId: string;
     timestamp: number;
 }
 

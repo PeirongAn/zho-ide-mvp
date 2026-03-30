@@ -198,19 +198,6 @@ export class DAGExecutor {
     }
 
     /**
-     * 简易模板替换：将 {{key}} 替换为上下文中的值
-     */
-    private resolveTemplate(template: string, ctx: DAGExecutionContext, prevOutput: unknown): string {
-        return template.replace(/\{\{(\w+)\}\}/g, (_, key) => {
-            if (key === 'input') return JSON.stringify(ctx.input);
-            if (key === 'prevOutput') return JSON.stringify(prevOutput);
-            const inputVal = (ctx.input as Record<string, unknown>)[key];
-            if (inputVal !== undefined) return typeof inputVal === 'string' ? inputVal : JSON.stringify(inputVal);
-            return `{{${key}}}`;
-        });
-    }
-
-    /**
      * 拓扑排序（Kahn's algorithm）
      * condition 节点的分支通过 edge label/sourceHandle 处理
      */

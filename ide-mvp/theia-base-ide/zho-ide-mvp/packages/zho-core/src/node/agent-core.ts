@@ -33,7 +33,7 @@ export interface WorkflowRegistryEntry {
 export interface AgentCoreOptions {
     toolRegistry: ToolRegistry;
     dagExecutor: DAGExecutor;
-    workflowGenerator: WorkflowGenerator;
+    workflowGenerator?: WorkflowGenerator;
     catalogService?: WorkflowCatalogService;
     approvalCallback?: (nodeId: string, promptData: unknown) => Promise<{ approved: boolean; data?: unknown }>;
 }
@@ -62,7 +62,6 @@ export function createAgentMetaWorkflowDAG(): WorkflowDefinition {
 
 export class AgentCore {
     private dagExecutor: DAGExecutor;
-    private workflowGenerator: WorkflowGenerator;
     private workflowRegistry: WorkflowRegistryEntry[] = [];
     private catalogService?: WorkflowCatalogService;
     private approvalCallback?: (nodeId: string, promptData: unknown) => Promise<{ approved: boolean; data?: unknown }>;
@@ -74,7 +73,6 @@ export class AgentCore {
 
     constructor(options: AgentCoreOptions) {
         this.dagExecutor = options.dagExecutor;
-        this.workflowGenerator = options.workflowGenerator;
         this.catalogService = options.catalogService;
         this.approvalCallback = options.approvalCallback;
         this.metaWorkflow = createAgentMetaWorkflowDAG();
@@ -93,29 +91,6 @@ export class AgentCore {
      */
     async process(request: AgentRequest): Promise<AgentAction> {
         return this.selectAndExecute(request);
-    }
-
-    // ============ Prompt 构造 ============
-
-    private buildWorkflowSelectionPrompt(): string {
-        const allWorkflows = this.getAllWorkflows();
-        if (allWorkflows.length === 0) {
-            return '当前没有已注册的工作流。请直接回复用户的问题。';
-        }
-
-        const lines = allWorkflows.map((wf, i) => {
-            const cozeId = wf.cozeWorkflowId ? ` (cozeId: ${wf.cozeWorkflowId})` : '';
-            return `${i + 1}. [${wf.id}] ${wf.name} — ${wf.description}${cozeId} (actions: ${wf.actions.join(', ')})`;
-        });
-
-        return `你是一个工作流调度 Agent。用户会给你一段自然语言任务描述。
-你需要从以下已注册的工作流中选择最匹配的一个来执行。如果没有匹配的，返回 null。
-
-可选工作流列表：
-${lines.join('\n')}
-
-请严格以 JSON 格式返回（不要包含其他文字）：
-{"workflow_id": "选中的工作流 id（如 coze_xxx 或 wf_xxx），无匹配则为 null", "params": {"从用户输入中提取的参数"}, "reasoning": "选择理由"}`;
     }
 
     private getAllWorkflows(): WorkflowRegistryEntry[] {
@@ -303,41 +278,6 @@ ${lines.join('\n')}
             return {
                 type: 'error',
                 message: `DAG execution failed: ${err instanceof Error ? err.message : String(err)}`,
-            };
-        }
-    }
-
-    /**
-     * 生成新 DAG 并执行
-     */
-    private async generateAndExecute(request: AgentRequest): Promise<AgentAction> {
-        try {
-            const intent = request.naturalLanguage || request.structuredIntent?.action || 'unknown';
-            this.emitEvent(request.id, 'thinking', `Generating workflow for: ${intent}`);
-
-            const dag = await this.workflowGenerator.generate({
-                intent,
-                context: request.context as Record<string, unknown>,
-            });
-
-            this.emitEvent(request.id, 'workflow_generated', `Generated workflow: ${dag.name} (${dag.nodes.length} nodes)`, undefined, {
-                dagId: dag.id,
-                dagName: dag.name,
-                nodeCount: dag.nodes.length,
-                edgeCount: dag.edges.length,
-                nodes: dag.nodes.map(n => `${n.id}(${n.type}: ${n.data.label})`),
-                workflowDefinition: dag,
-            });
-
-            const params = request.structuredIntent?.params || { input: request.naturalLanguage };
-            return this.executeDAG(request.id, dag, params);
-        } catch (err) {
-            const errorMsg = err instanceof Error ? err.message : String(err);
-            this.emitEvent(request.id, 'failed', `Workflow generation failed: ${errorMsg}`);
-            return {
-                type: 'error',
-                message: `Failed to generate workflow: ${errorMsg}`,
-                reasoning: 'WorkflowGenerator.generate() threw an error',
             };
         }
     }

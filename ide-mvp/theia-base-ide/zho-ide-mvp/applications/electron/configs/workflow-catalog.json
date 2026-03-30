@@ -19,7 +19,6 @@
     "applicableEntityTypes": [
       "machine"
     ],
-    "cozeWorkflowId": "",
     "dag": {
       "nodes": [
         {
@@ -69,8 +68,8 @@
         }
       ]
     },
-    "createdAt": 1774754470379,
-    "updatedAt": 1774754470379
+    "createdAt": 1774840484287,
+    "updatedAt": 1774840484287
   },
   {
     "id": "coze_7610608537433014272",

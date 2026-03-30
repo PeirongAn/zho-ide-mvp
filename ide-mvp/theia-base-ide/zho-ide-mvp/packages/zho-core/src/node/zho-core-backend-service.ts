@@ -1,4 +1,4 @@
-import { injectable, inject, optional, postConstruct } from '@theia/core/shared/inversify';
+import { injectable, postConstruct } from '@theia/core/shared/inversify';
 import { Emitter, Event } from '@theia/core';
 import { BackendApplicationContribution } from '@theia/core/lib/node';
 import { ZenohClient } from '../zenoh/client';
@@ -1659,7 +1659,7 @@ export class ZhoCoreBackendService implements BackendApplicationContribution {
             this.wireToolExecutors();
 
             const dagExecutor = new DAGExecutor(this.agentToolRegistry);
-            const workflowGenerator = new WorkflowGenerator(this.agentToolRegistry);
+            const workflowGenerator = new WorkflowGenerator();
 
             this.agentCore = new AgentCore({
                 toolRegistry: this.agentToolRegistry,
@@ -2002,49 +2002,6 @@ export class ZhoCoreBackendService implements BackendApplicationContribution {
         }
     }
 
-    private workflowToFDL(wf: any): Record<string, unknown> {
-        const nodeTypeMap: Record<string, string> = {
-            start: 'Start', end: 'End', llm: 'LLM',
-            code: 'Code', question: 'Question', condition: 'If',
-        };
-
-        const fdlNodes = (wf.nodes || []).map((n: any) => {
-            const base: Record<string, unknown> = {
-                id: n.id,
-                type: nodeTypeMap[n.type] || n.type,
-                name: n.data?.label || n.id,
-                position: n.position,
-            };
-            if (n.type === 'llm') {
-                base.config = {
-                    model: n.data?.model || 'qwen2.5:7b',
-                    system_prompt: n.data?.systemPrompt || '',
-                    temperature: n.data?.temperature ?? 0.3,
-                };
-            } else if (n.type === 'code') {
-                base.config = { code: n.data?.code || '' };
-            } else if (n.type === 'question') {
-                base.config = {
-                    prompt: n.data?.prompt || '',
-                    options: n.data?.options || ['APPROVE', 'REJECT'],
-                    interrupt_type: 'question',
-                };
-            } else if (n.type === 'condition') {
-                base.config = { expression: n.data?.expression || '' };
-            }
-            return base;
-        });
-
-        return {
-            version: '1.0',
-            nodes: fdlNodes,
-            edges: (wf.edges || []).map((e: any) => ({
-                id: e.id, source: e.source, target: e.target,
-                source_handle: e.sourceHandle, label: e.label,
-            })),
-        };
-    }
-
     /**
      * 辅助地图 plan_path → 经 AgentCore 统一调度（与 task-panel 对等）
      */
@@ -2118,11 +2075,6 @@ export class ZhoCoreBackendService implements BackendApplicationContribution {
         console.log(`[ZhoCore] Path plan request: ${data.entityId} → (${data.endPos.x?.toFixed(0)}, ${data.endPos.y?.toFixed(0)})`);
 
         await this.handlePathPlanSync(clientId, data);
-    }
-
-    /** @deprecated Removed — was Coze stream path planning */
-    private async handlePathPlanStream(_clientId: string, _data: any): Promise<void> {
-        throw new Error('handlePathPlanStream: Coze stream not available');
     }
 
     /**
@@ -3455,13 +3407,6 @@ export class ZhoCoreBackendService implements BackendApplicationContribution {
         }
     }
 
-    /**
-     * 通过 Coze Workflow 生成行为树（旧路径，已弃用）。
-     */
-    private async generateBTViaCoze(clientId: string, objective: string, planningContext: any): Promise<void> {
-        throw new Error('Coze BT generation not available');
-    }
-
     private async handleRequestBTPlan(clientId: string, data: any): Promise<void> {
         const objective = data?.objective || data?.taskObjective || '';
         if (!objective) {
@@ -3548,142 +3493,6 @@ export class ZhoCoreBackendService implements BackendApplicationContribution {
             console.warn('[ZhoCore] Failed to load last BT:', err);
             return null;
         }
-    }
-
-    private async generateBTFromLLM(objective: string, planningContext: any, contextJson: string): Promise<any> {
-        throw new Error('LLM is unavailable — BT planning requires an LLM service');
-    }
-
-    private getBTPerformanceHistory(): string {
-        try {
-            const store = this._feedbackStore;
-            if (!store) return '';
-            const recent = store.getAll?.() ?? [];
-            if (recent.length === 0) return '';
-
-            const lines = recent.slice(-10).map((r: any) => {
-                const outcome = r.auto?.outcome ?? 'unknown';
-                const dur = r.auto?.actualDurationSec ?? '?';
-                return `- ${r.capabilityId}(${r.entityId}): ${outcome}, 耗时 ${dur}s`;
-            });
-
-            return `## 上次执行绩效\n${lines.join('\n')}`;
-        } catch {
-            return '';
-        }
-    }
-
-    private async runCozeWorkflowWithLog(
-        workflowId: string,
-        params: Record<string, string>,
-        endpoint: string
-    ): Promise<any> {
-        throw new Error('LLM/Coze client not available');
-    }
-
-    private truncateForLog(obj: any, maxLen = 2000): any {
-        const str = typeof obj === 'string' ? obj : JSON.stringify(obj);
-        if (!str || str.length <= maxLen) return obj;
-        return str.substring(0, maxLen) + `...(truncated, total ${str.length} chars)`;
-    }
-
-    private checkCozeError(result: any): string | null {
-        let parsed = result;
-        if (typeof parsed === 'string') {
-            try { parsed = JSON.parse(parsed); } catch { return null; }
-        }
-        if (parsed?.data && typeof parsed.data === 'string') {
-            try { parsed = JSON.parse(parsed.data); } catch { /* keep original */ }
-        }
-        if (parsed && typeof parsed === 'object') {
-            const code = parsed.code;
-            if (code && code !== 0) {
-                const msg = parsed.msg || 'Unknown error';
-                console.error(`[ZhoCore] Coze workflow error: code=${code}, msg=${msg}`);
-                if (msg.includes('Range of input length')) {
-                    return '输入内容超过 LLM 长度限制 (30720 字符)，请减少障碍物或简化场景';
-                }
-                return msg;
-            }
-        }
-        return null;
-    }
-
-    private extractCozeOutput(result: any): string {
-        let data: any = typeof result === 'string' ? result : result?.data;
-        if (typeof data === 'string') {
-            try { data = JSON.parse(data); } catch { /* use raw string */ }
-        }
-        if (data && typeof data === 'object' && 'output' in data) {
-            return String(data.output);
-        }
-        if (typeof data === 'string') return data;
-        if (result && typeof result === 'object' && 'output' in result) {
-            return String(result.output);
-        }
-        return typeof result === 'string' ? result : JSON.stringify(result);
-    }
-
-    private extractBehaviorTreeFromText(text: string): any {
-        console.log(`[ZhoCore] extractBehaviorTreeFromText: input length=${text.length}`);
-
-        const tryParse = (json: string, source: string): any => {
-            try {
-                const parsed = JSON.parse(json);
-                if (parsed.rootId && parsed.nodes) {
-                    const nodeCount = typeof parsed.nodes === 'object' ? Object.keys(parsed.nodes).length : 0;
-                    console.log(`[ZhoCore] Parsed BehaviorTree from ${source}, ${nodeCount} nodes`);
-                    if (!parsed.id) parsed.id = `bt_${Date.now()}`;
-                    if (!parsed.version) parsed.version = 1;
-                    if (!parsed.status) parsed.status = 'draft';
-                    if (!parsed.createdAt) parsed.createdAt = new Date().toISOString();
-                    if (!parsed.updatedAt) parsed.updatedAt = new Date().toISOString();
-                    for (const node of Object.values(parsed.nodes) as any[]) {
-                        if (!node.status) node.status = 'idle';
-                    }
-                    return parsed;
-                }
-            } catch { /* continue */ }
-            return null;
-        };
-
-        // Step 1: markdown code block
-        const codeBlockMatch = text.match(/```(?:json)?\s*\n?([\s\S]*?)\n?\s*```/);
-        if (codeBlockMatch) {
-            const result = tryParse(codeBlockMatch[1].trim(), 'code block');
-            if (result) return result;
-        }
-
-        // Step 2: direct JSON
-        let result = tryParse(text, 'direct');
-        if (result) return result;
-
-        // Step 3: nested data field
-        try {
-            const outer = JSON.parse(text);
-            if (outer.data && typeof outer.data === 'string') {
-                result = tryParse(outer.data, 'nested data');
-                if (result) return result;
-            }
-        } catch { /* continue */ }
-
-        // Step 4: greedy regex for "nodes"
-        const nodesMatch = text.match(/\{[\s\S]*"nodes"\s*:\s*\{[\s\S]*\}[\s\S]*\}/);
-        if (nodesMatch) {
-            result = tryParse(nodesMatch[0], 'greedy regex');
-            if (result) return result;
-        }
-
-        // Step 5: first { to last }
-        const firstBrace = text.indexOf('{');
-        const lastBrace = text.lastIndexOf('}');
-        if (firstBrace >= 0 && lastBrace > firstBrace) {
-            result = tryParse(text.substring(firstBrace, lastBrace + 1), 'brace extraction');
-            if (result) return result;
-        }
-
-        console.error(`[ZhoCore] Failed to extract BehaviorTree. LLM output (first 500):\n${text.substring(0, 500)}`);
-        throw new Error('No valid BehaviorTree JSON found in output');
     }
 
     private async handleBTApprove(clientId: string, data: any): Promise<void> {
@@ -4387,25 +4196,6 @@ export class ZhoCoreBackendService implements BackendApplicationContribution {
         this._capabilitySerializer!.setFeedbackStore(store);
         this._capabilitySerializer!.setCapabilityAdjuster(adjuster);
         return this._capabilitySerializer!;
-    }
-
-    private loadBTPromptTemplate(): string {
-        try {
-            const fs = require('fs');
-            const path = require('path');
-            const configPaths = [
-                path.join(process.cwd(), 'configs', 'bt-planner-prompt.md'),
-                path.join(__dirname, '..', '..', '..', '..', 'configs', 'bt-planner-prompt.md'),
-            ];
-            for (const p of configPaths) {
-                if (fs.existsSync(p)) {
-                    return fs.readFileSync(p, 'utf-8');
-                }
-            }
-        } catch (err) {
-            console.warn('[ZhoCore] Failed to load BT prompt template:', err);
-        }
-        return '你是一个人机协同行为树规划器。请根据场景信息和执行者能力，输出 JSON 格式的 BehaviorTree 方案。根节点为 sequence，多实体用 parallel，异常处理用 selector + condition(abortMode:self)，必须包含 humanGate 节点。';
     }
 
     getWebSocketServer(): ZhoWebSocketServer {

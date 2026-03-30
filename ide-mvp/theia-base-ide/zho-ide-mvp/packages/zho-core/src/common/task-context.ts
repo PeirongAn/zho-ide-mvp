@@ -17,9 +17,10 @@ export type TaskType = 'path_planning' | 'patrol' | 'inspection' | 'transport' |
 
 export interface EntityCapability {
     id: string;
-    type: 'sensor' | 'actuator' | 'locomotion' | 'compute' | (string & {});
+    type?: 'sensor' | 'actuator' | 'locomotion' | 'compute' | (string & {});
     name: string;
     params?: Record<string, unknown>;
+    enabled?: boolean
 }
 
 export interface EntityProfile {

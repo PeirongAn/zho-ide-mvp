@@ -1,10 +1,15 @@
-import * as React from 'react';
-import { EntityMeta } from '../common/protocol';
+import * as React from "react";
+import { useEffect } from "react";
+import { EntityMeta } from "../common/protocol";
+import { HumanCard } from "./HumanCard";
+import { MachineCard } from "./MachineCard";
+import { ObjectCard } from "./ObjectCard";
+import { HumanProfile } from "./proto-types";
 
 const CATEGORY_ICONS: Record<string, string> = {
-    human: 'codicon codicon-person',
-    machine: 'codicon codicon-server',
-    object: 'codicon codicon-package',
+  human: "codicon codicon-person",
+  machine: "codicon codicon-server",
+  object: "codicon codicon-package",
 };
 
 // ── FSM state color coding ──────────────────────────────────────────────────
@@ -119,7 +124,7 @@ function deviceIcon(deviceType?: string): string {
 function DeviceRow({ device }: { device: EntityMeta }): React.ReactElement {
     const isOnline = device.state?.toUpperCase() !== 'OFFLINE' && device.state !== 'disconnected';
     const dotColor = isOnline ? '#4caf50' : '#616161';
-    const label = device.name || device.id;
+    const label = device.display_name || device.id;
     const icon = deviceIcon(device.deviceType);
 
     return (
@@ -152,112 +157,88 @@ function DeviceRow({ device }: { device: EntityMeta }): React.ReactElement {
 // ── Main component ────────────────────────────────────────────────────────────
 
 interface EntityCardProps {
-    entity: EntityMeta;
-    isHistorical?: boolean;
+  entity: EntityMeta;
+  isHistorical?: boolean;
 }
 
-export const EntityCard: React.FC<EntityCardProps> = ({ entity, isHistorical }) => {
-    const icon = CATEGORY_ICONS[entity.category] || CATEGORY_ICONS.object;
-    const [capsExpanded, setCapsExpanded] = React.useState(false);
+const categoryColors = {
+  human: "#2196F3",
+  machine: "#4CAF50",
+  object: "#FF9800",
+  task: "#4F39F6",
+};
 
-    const caps = entity.capabilities ?? [];
-    const hasCaps = caps.length > 0;
-    const visibleCaps = capsExpanded ? caps : caps.slice(0, 4);
-    const hiddenCount = caps.length - 4;
+export const EntityCard: React.FC<EntityCardProps> = ({
+  entity,
+  isHistorical,
+}) => {
+  const icon = CATEGORY_ICONS[entity.category] || CATEGORY_ICONS.object;
+  const category = entity?.category || "human";
 
-    const fsmState = entity.fsmState;
-    const fsmColor = fsmState ? fsmStateColor(fsmState) : undefined;
-
-    const entityState = entity.state;
-
-    return (
-        <div className={`entity-card ${isHistorical ? 'historical' : ''}`}>
-            {/* Header row */}
-            <div className="entity-card-header">
-                <span className={`entity-card-icon ${icon}`} />
-                <span className="entity-card-name" title={entity.id}>{entity.name}</span>
-                {entityState && (
-                    <span style={{
-                        fontSize: 9, marginLeft: 'auto', padding: '1px 5px',
-                        borderRadius: 3, background: '#2a2a3a',
-                        color: '#aaa', flexShrink: 0,
-                    } as any}>{entityState}</span>
-                )}
-            </div>
-
-            {/* Position */}
-            {entity.position && typeof entity.position.x === 'number' && !isNaN(entity.position.x) && (
-                <div className="entity-card-pos" title={`x=${entity.position.x}, y=${entity.position.y}, z=${entity.position.z}`}>
-                    <span className="codicon codicon-location" style={{ fontSize: 10, marginRight: 3, opacity: 0.6 } as any} />
-                    ({entity.position.x.toFixed(0)}, {(entity.position.y ?? 0).toFixed(0)}, {(entity.position.z ?? 0).toFixed(0)})
-                </div>
-            )}
-
-            {/* FSM state badge (from HMTA py_trees) */}
-            {fsmState && (
-                <div style={{ display: 'flex', alignItems: 'center', gap: 5, marginTop: 3 } as any}>
-                    {fsmState === 'waiting_params' ? (
-                        <span className="codicon codicon-edit" style={{ fontSize: 10, color: fsmColor, flexShrink: 0 } as any} />
-                    ) : (
-                        <span style={{
-                            width: 7, height: 7, borderRadius: '50%',
-                            background: fsmColor, flexShrink: 0,
-                            boxShadow: `0 0 4px ${fsmColor}`,
-                        } as any} />
-                    )}
-                    <span style={{ fontSize: 10, color: fsmColor, fontWeight: 600 } as any}>
-                        {fsmState === 'waiting_params' ? '等待参数' : fsmState.replace(/_/g, ' ')}
-                    </span>
-                    <span style={{ fontSize: 9, color: '#555', marginLeft: 'auto' } as any}>FSM</span>
-                </div>
-            )}
-
-            {/* Capabilities */}
-            {hasCaps && (
-                <div style={{ marginTop: 4 } as any}>
-                    <div
-                        style={{ display: 'flex', flexWrap: 'wrap', lineHeight: 1.4 } as any}
-                        onClick={e => { e.stopPropagation(); setCapsExpanded(v => !v); }}
-                    >
-                        {visibleCaps.map(cap => {
-                            const isStr = typeof cap === 'string';
-                            const key = isStr ? cap : cap.id;
-                            const label = isStr ? cap : (cap.name || cap.id);
-                            const mode = isStr ? undefined : (cap.params?.mode as string);
-                            const prof = isStr ? undefined : (cap.params?.proficiency as number);
-                            return (
-                                <CapTag
-                                    key={key}
-                                    label={label}
-                                    enabled={true}
-                                    mode={mode}
-                                    proficiency={prof}
-                                />
-                            );
-                        })}
-                        {!capsExpanded && hiddenCount > 0 && (
-                            <span
-                                style={{ fontSize: 9, color: '#666', cursor: 'pointer', alignSelf: 'center' } as any}
-                                title="点击展开全部">
-                                +{hiddenCount}
-                            </span>
-                        )}
-                        {capsExpanded && hiddenCount > 0 && (
-                            <span style={{ fontSize: 9, color: '#666', cursor: 'pointer' } as any}>收起</span>
-                        )}
-                    </div>
-                </div>
-            )}
-
-            {/* Owned devices */}
-            {entity.devices && entity.devices.length > 0 && (
-                <div style={{ marginTop: 5, paddingTop: 4, borderTop: '1px solid #1e1e2e' } as any}>
-                    <div style={{ fontSize: 9, color: '#555', marginBottom: 2 } as any}>设备</div>
-                    {entity.devices.map(dev => (
-                        <DeviceRow key={dev.id} device={dev} />
-                    ))}
-                </div>
-            )}
+  const humanData = {
+    ...entity,
+    entity_id: entity?.id,
+  };
+  const machineData = {
+    ...entity,
+    entity_id: entity?.id,
+  };
+  const objectData = {
+    ...entity,
+    entity_id: entity?.id,
+  };
+  const cardContent = (category: string) => {
+    if (category === "human") {
+      //@ts-ignore
+      return <HumanCard human={humanData} />;
+    } else if (category === "machine") {
+      //@ts-ignore
+      return <MachineCard machine={machineData} />;
+    } else if (category === "object") {
+      //@ts-ignore
+      return <ObjectCard object={objectData} />;
+    } else {
+      return (
+        <div className={`entity-card ${isHistorical ? "historical" : ""}`}>
+          <div className="entity-card-header">
+            <span className={`entity-card-icon ${icon}`} />
+            <span className="entity-card-name" title={entity.id}>
+              {entity.display_name}
+            </span>
+          </div>
         </div>
-    );
+      );
+    }
+  };
+
+  return (
+    <div
+      style={{
+        backgroundColor: "#f9f9f9",
+        borderRadius: "8px",
+        width: "100%",
+        boxSizing: "border-box",
+        overflow: "hidden",
+        transition: "box-shadow 0.2s",
+      }}
+    >
+      <div
+        style={{
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "space-between",
+          backgroundColor: categoryColors[category],
+          color: "white",
+          fontWeight: 600,
+        }}
+      >
+        <div
+          className="w-full"
+          style={{ display: "flex", alignItems: "center", gap: "8px" }}
+        >
+          {cardContent(category)}
+        </div>
+      </div>
+    </div>
+  );
 };

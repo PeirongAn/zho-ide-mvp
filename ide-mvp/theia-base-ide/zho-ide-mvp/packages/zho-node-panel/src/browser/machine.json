@@ -1,0 +1,66 @@
+{
+  "entity_id": "uav-007",
+  "display_name": "侦察无人机",
+  "machine_type": "MT_UAV",
+  "capabilities": [
+    {
+      "id": "cap_gimbal_camera",
+      "type": "sensor",
+      "name": "三轴云台相机",
+      "params": {
+        "resolution": "4K",
+        "zoom": "30x",
+        "fov": "60°"
+      }
+    },
+    {
+      "id": "cap_gps",
+      "type": "sensor",
+      "name": "GPS定位模块",
+      "params": {
+        "accuracy": "0.5m",
+        "constellation": "GPS+北斗"
+      }
+    },
+    {
+      "id": "cap_rotor",
+      "type": "actuator",
+      "name": "四旋翼动力",
+      "params": {
+        "count": "4",
+        "max_thrust": "1200g"
+      }
+    }
+  ],
+  "constraints": {
+    "max_speed": 15.0,
+    "max_payload": 2.5,
+    "max_range": 5000.0,
+    "max_climb": 10.0
+  },
+  "properties": {
+    "color": "dark gray",
+    "manufacturer": "DJI",
+    "model": "M300 RTK",
+    "category": "ENTITY_MACHINE"
+  },
+  "pose": {
+    "x": 123.45,
+    "y": 678.90,
+    "z": 120.0
+  },
+  "yaw": 45.0,
+  "state": "ELS_MOVING",
+  "velocity": {
+    "linear_x": 5.0,
+    "linear_y": 0.0,
+    "angular_z": 0.1
+  },
+  "battery": 0.85,
+  "sensor_status": {
+    "gimbal_camera": "OK",
+    "gps": "OK",
+    "lidar": "WARNING"
+  },
+  "timestamp": 1640995200000
+}

@@ -92,25 +92,6 @@ export class WorkflowCatalogService {
         }
     }
 
-    private extractKeywordsFromName(name: string): string[] {
-        const keywords: string[] = [];
-        const text = name.toLowerCase();
-        const patterns: Array<[RegExp, string]> = [
-            [/路径|规划|path|plan|navigate/g, 'path_plan'],
-            [/审批|approve|approval/g, 'approval'],
-            [/分析|analyze|analysis/g, 'analyze'],
-            [/安全|safety|security/g, 'safety_check'],
-            [/监控|monitor/g, 'monitor'],
-            [/报告|report/g, 'report'],
-        ];
-        for (const [regex, action] of patterns) {
-            if (regex.test(text)) keywords.push(action);
-        }
-        const tokens = name.split(/[\s_\-,，]+/).filter(t => t.length >= 2);
-        keywords.push(...tokens);
-        return [...new Set(keywords)];
-    }
-
     private async setupSubscriptions(): Promise<void> {
         await this.zenohClient.subscribe(WorkflowZenohTopics.REGISTER, (data) => {
             try {
